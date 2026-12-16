@@ -252,6 +252,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 #setup input[type=text]{background:var(--s-bg);color:var(--s-ink);border-color:var(--s-line)}
 #setup label{color:var(--s-mute)}
 #setup .hint{background:var(--s-card);border-left-color:#b45309}
+#setup .hint.ruhig{border-left-color:var(--s-mute)}
+#setup .tupf{display:inline-block;width:14px;height:14px;border-radius:4px;
+  margin-right:7px;vertical-align:-2px;border:1px solid var(--s-line)}
 /* .chip kommt aus dem Hauptblatt und bringt --card und --ink mit. Im
    Einstellungsdialog gelten aber die neutralen --s-Farben, sonst mischen
    sich beide Welten und die Beschriftung wird unleserlich. */
@@ -886,6 +889,18 @@ const FREIE_FARBEN=[
 ];
 
 /** Die Paare, die lesbar sein müssen: [vorn, hinten, mindestens, wofür]. */
+/** Welche einzeln setzbare Farbe hinter einer abgeleiteten steckt. Wird die
+    abgeleitete beanstandet, muss „Anpassen“ an der Stellschraube drehen, die
+    es wirklich gibt – nicht an der Karte, nur weil die zufällig im Paar steht. */
+const ABGELEITET={'hero-gold':'gold','gold-t':'gold','acc2':'gold','acc-t':'acc',
+  'on-acc':'acc','on-brand':'brand','hero-ink':'hero','hero-mute':'hero',
+  'hero-track':'hero','hero-ring':'hero'};
+function freierSchluessel(k){
+  if(FREIE_FARBEN.some(([f])=>f===k)) return k;
+  const z=ABGELEITET[k];
+  return z&&FREIE_FARBEN.some(([f])=>f===z) ? z : null;
+}
+
 const PAARE=[
   ['ink','bg',4.5,'Text auf der Seite'],
   ['ink','card',4.5,'Text auf einer Karte'],
@@ -999,7 +1014,10 @@ function paletteAusFreien(c){
     'hero-ink':lesbarAuf(hero),
     'hero-mute':sicherAuf(hslToHex(hexToHsl(hero).h,20,aufHell?30:80),hero,4.5),
     'on-acc':lesbarAuf(acc),'on-brand':lesbarAuf(brand),
-    'hero-gold':sicherAuf(gold,hero,3),
+    // Hier NICHT korrigieren: Unter „alle einzeln“ gilt die Wahl wörtlich,
+    // und was nicht lesbar ist, soll gemeldet werden statt heimlich zu
+    // verrutschen. Die Korrektur bietet der Dialog an, auf Knopfdruck.
+    'hero-gold':gold,
     'hero-track':sp.track,'hero-ring':sp.ring,
     over:sicherAuf(hslToHex(14,85,aufHell?45:72),hero,3),
     bad:sicherAuf(hslToHex(0,72,luminanz(card)>0.35?42:75),card,4.5),
@@ -2259,12 +2277,38 @@ function pruefeUndWarne(){
   const p=themePalette(setupTheme,schema);
   const schlecht=pruefePalette(p);
   const w=F('setupWarn');
-  if(!schlecht.length){ w.hidden=true; w.innerHTML=''; return }
-  w.hidden=false;
-  w.innerHTML='<b>Schwer zu lesen</b><br>'+schlecht.slice(0,4).map(x=>
-    `${esc(x.was)}: ${x.ist} statt ${x.soll} zu eins.`).join('<br>')+
-    '<div class="row" style="margin-top:8px"><button type="button" class="sm" id="warnFix">Anpassen</button></div>'+
-    '<p class="mute" style="margin:6px 0 0">Du kannst es auch so lassen.</p>';
+  if(schlecht.length){
+    w.hidden=false; w.className='hint';
+    w.innerHTML='<b>Schwer zu lesen</b><br>'+schlecht.slice(0,4).map(x=>
+      `${esc(x.was)}: ${x.ist} statt ${x.soll} zu eins.`).join('<br>')+
+      '<div class="row" style="margin-top:8px"><button type="button" class="sm" id="warnFix">Anpassen</button></div>'+
+      '<p class="mute" style="margin:6px 0 0">Du kannst es auch so lassen.</p>';
+    return;
+  }
+  // Keine Warnung – aber die App hat vielleicht trotzdem nachgeholfen. Im
+  // einfachen Modus rechnet sie aus zwei Farben die ganze Palette und muss
+  // dabei manchmal ausweichen, damit alles lesbar bleibt. Dann zeigt das
+  // Vorschaufeld etwas anderes als die App, und das soll nicht stumm
+  // geschehen: lieber ruhig sagen, was wirklich gemalt wird.
+  const anders=setupTheme.full?[]:abweichungen(p);
+  if(!anders.length){ w.hidden=true; w.innerHTML=''; return }
+  w.hidden=false; w.className='hint ruhig';
+  w.innerHTML='<b>So sieht es in der App aus</b><br>'+anders.map(x=>
+    `<span class="tupf" style="background:${esc(x.ist)}"></span>${esc(x.was)}`).join('<br>')+
+    '<p class="mute" style="margin:6px 0 0">Damit es lesbar bleibt. '+
+    'Willst du genau deine Farbe, nimm „Alle einzeln“.</p>';
+}
+/** Wo weicht das, was gemalt wird, sichtbar von der Wahl ab? */
+function abweichungen(p){
+  const raus=[];
+  for(const [schl,wahl,was] of [['brand',setupTheme.main,'Kopfleiste und Datenkarte'],
+                                ['acc',setupTheme.main,'Knöpfe'],
+                                ['gold',setupTheme.acc,'Balken'],
+                                ['hero-gold',setupTheme.acc,'Zahl und Wochenbalken']]){
+    const g=hexNorm(wahl); if(!g||!p[schl]) continue;
+    if(Math.abs(luminanz(p[schl])-luminanz(g))>0.15) raus.push({ist:p[schl],was});
+  }
+  return raus;
 }
 /** Die beanstandeten Farben so weit aufhellen oder abdunkeln, dass es passt.
     Farbton und Sättigung bleiben – es bleibt also dieselbe Farbe. */
@@ -2289,9 +2333,11 @@ function warnungAnpassen(){
     const c={...(setupTheme.colors||{})};
     for(const {vorn,hinten,soll} of pruefePalette(themePalette(setupTheme,schema))){
       const p=themePalette(setupTheme,schema);
-      const ziel=FREIE_FARBEN.some(([k])=>k===vorn)?vorn:(FREIE_FARBEN.some(([k])=>k===hinten)?hinten:null);
+      // Zuerst die Farbe im Vordergrund verschieben – der Grund ist meist
+      // die grosse Flaeche, an der man weniger gern ruettelt.
+      const ziel=freierSchluessel(vorn)||freierSchluessel(hinten);
       if(!ziel) continue;
-      const gegen=ziel===vorn?p[hinten]:p[vorn];
+      const gegen=freierSchluessel(vorn)===ziel?p[hinten]:p[vorn];
       const neu=aufHelligkeit(p[ziel],gegen,soll);
       if(neu) c[ziel]=neu;
       setupTheme={...setupTheme,colors:c};

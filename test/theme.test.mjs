@@ -161,6 +161,22 @@ test('alle Farben einzeln: eine schlechte Wahl wird gemeldet, nicht verschwiegen
   assert.ok(f.some((x) => x.vorn === 'ink'), 'die Schrift selbst wird genannt');
 });
 
+// Unter „alle einzeln“ gelten die Farben woertlich – auch der Akzent. Die App
+// darf ihn nicht im Stillen verschieben, nur damit die Pruefung schweigt:
+// gemeldet, nicht verschwiegen, und die Korrektur auf Knopfdruck.
+test('alle Farben einzeln: ein unlesbarer Akzent wird gemeldet, nicht korrigiert', () => {
+  const frei = {};
+  for (const [k] of FREIE_FARBEN) frei[k] = PALETTE.light[k];
+  frei.hero = '#ffaa00';
+  frei.gold = '#ffcc00';
+  const p = themePalette({ ...THEME_STD, full: true, colors: frei }, 'light');
+  assert.equal(p['hero-gold'], '#ffcc00',
+    'der gewaehlte Akzent steht woertlich da, ungeschoben');
+  const f = pruefePalette(p);
+  assert.ok(f.some((x) => x.vorn === 'hero-gold' && x.hinten === 'hero'),
+    `Gelb auf Gelb muss auffallen – gemeldet wurde: ${JSON.stringify(f)}`);
+});
+
 test('themeSanitize lässt nur durch, was eine Farbe ist', () => {
   assert.deepEqual(themeSanitize(null), THEME_STD);
   assert.deepEqual(themeSanitize('kaputt'), THEME_STD);

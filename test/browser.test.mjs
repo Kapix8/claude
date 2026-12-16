@@ -839,6 +839,56 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.close();
   });
 
+  // Die Lesbarkeitswarnung muss auch an der Akzentfarbe greifen, und
+  // „Anpassen“ muss sie wirklich aufloesen – an der Stellschraube, die es
+  // gibt. Der beanstandete Name (hero-gold) ist keine der zehn einzelnen
+  // Farben; gedreht werden muss am Akzent.
+  await t.test('Anpassen loest auch eine Warnung an der Akzentfarbe', async () => {
+    const { ctx, page } = await open();
+    await page.click('#cogBtn');
+    await page.click('[data-cmode="full"]');
+    const namen = await page.locator('#picks .pick .nm').allTextContents();
+    const setze = async (feld, wert) => {
+      const i = namen.findIndex((t) => t.trim() === feld);
+      assert.ok(i >= 0, `das Feld „${feld}“ gibt es`);
+      const f = page.locator('#picks .pick').nth(i).locator('input[type=text]');
+      await f.fill(wert); await f.dispatchEvent('input');
+      return f;
+    };
+    await setze('Datenkarte', '#ffaa00');
+    const gold = await setze('Akzent', '#ffcc00');
+    const w = page.locator('#setupWarn');
+    await w.waitFor({ state: 'visible', timeout: 3000 });
+    const text = (await w.textContent()).replace(/\s+/g, ' ');
+    assert.match(text, /Zahl und Wochenbalken/,
+      `die Akzentfarbe wird benannt – stand da: ${text.slice(0, 160)}`);
+
+    await page.click('#warnFix');
+    await page.waitForTimeout(400);
+    assert.ok(await w.isHidden(),
+      `nach „Anpassen“ ist die Warnung weg – stand noch: ${(await w.textContent()).slice(0, 160)}`);
+    assert.notEqual(await gold.inputValue(), '#ffcc00',
+      'und zwar, weil der Akzent verschoben wurde, nicht die Datenkarte');
+    await ctx.close();
+  });
+
+  // Im einfachen Modus rechnet die App die Palette selbst aus und weicht dabei
+  // manchmal von der Wahl ab. Dann zeigt das Vorschaufeld etwas anderes als
+  // die App – das muss sie sagen, nicht stumm tun.
+  await t.test('die App sagt es, wenn sie eine Farbe anders malt', async () => {
+    const { ctx, page } = await open();
+    await page.click('#cogBtn');
+    const haupt = page.locator('#picks .pick').first().locator('input[type=text]');
+    await haupt.fill('#ff4f00'); await haupt.dispatchEvent('input');
+    const w = page.locator('#setupWarn');
+    await w.waitFor({ state: 'visible', timeout: 3000 });
+    const text = (await w.textContent()).replace(/\s+/g, ' ');
+    assert.match(text, /So sieht es in der App aus/,
+      `ruhiger Hinweis statt Alarm – stand da: ${text.slice(0, 160)}`);
+    assert.match(text, /Alle einzeln/, 'und der Ausweg wird genannt');
+    await ctx.close();
+  });
+
   await t.test('insgesamt keine Skriptfehler', () => {
     assert.deepEqual(errors, [], 'Skriptfehler:\n' + errors.join('\n'));
   });
