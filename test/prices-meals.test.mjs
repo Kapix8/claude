@@ -222,3 +222,32 @@ test('mealTotals rechnet Eiweiß und Kalorien', () => {
   assert.equal(r1(t.prot), 30);
   assert.equal(r1(t.kcal), 300);
 });
+
+/* ---------------------------------------------------------------------------
+ * Anzeigename aus Open Food Facts.
+ * Entstanden aus einer echten Abfrage: Barcode 7622300318109 liefert Marke
+ * „Philadelphia“ und Produktname „Philadelphia“ – stumpf aneinandergehängt
+ * stand „Philadelphia Philadelphia“ im Editor.
+ * ------------------------------------------------------------------------ */
+test('produktName: Marke nur voranstellen, wenn sie nicht schon drinsteht', () => {
+  const { produktName } = core;
+  // Der Fall aus der echten Abfrage
+  assert.equal(produktName('Philadelphia', 'Philadelphia', '7622300318109'), 'Philadelphia');
+  // Marke steht schon vorne / hinten / in der Mitte
+  assert.equal(produktName('Philadelphia', 'Philadelphia Original', '1'), 'Philadelphia Original');
+  assert.equal(produktName('Spar', 'Kefir Natur Spar', '1'), 'Kefir Natur Spar');
+  assert.equal(produktName('Spar', 'Joghurt Spar Natur', '1'), 'Joghurt Spar Natur');
+  // Groß-/Kleinschreibung und Sonderzeichen dürfen nicht täuschen
+  assert.equal(produktName('NÖM', 'nöm Fasten Topfen', '1'), 'nöm Fasten Topfen');
+  // Normalfall: Marke gehört davor
+  assert.equal(produktName('Felix', 'Ketchup', '1'), 'Felix Ketchup');
+  assert.equal(produktName('Spar', 'Kefir Natur', '1'), 'Spar Kefir Natur');
+  // „Spargel“ enthält „Spar“, ist aber ein anderes Wort – Marke muss davor
+  assert.equal(produktName('Spar', 'Spargel', '1'), 'Spar Spargel');
+  // Nur eines von beidem vorhanden
+  assert.equal(produktName('', 'Topfen', '1'), 'Topfen');
+  assert.equal(produktName('Hofer', '', '1'), 'Hofer');
+  // Gar nichts: Platzhalter mit Barcode
+  assert.equal(produktName('', '', '9001234567890'), 'Produkt 9001234567890');
+  assert.equal(produktName(null, undefined, ''), 'Produkt');
+});

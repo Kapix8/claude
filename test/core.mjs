@@ -24,7 +24,7 @@ const EXPORTS = [
   'DEF', 'setState', 'getState',
   'grams', 'perDayG', 'coverDays', 'activeOn', 'dayFactor', 'emptyOn', 'dayTotals',
   'guessMeal', 'mealOf', 'mealPlan', 'mealTotals',
-  'findFood', 'logPrice', 'priceAt',
+  'findFood', 'logPrice', 'priceAt', 'produktName',
   'wordsToDigits', 'parseEntry', 'splitEntries', 'parseLabel', 'plausible', 'pickNumber',
 ];
 

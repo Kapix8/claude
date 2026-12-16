@@ -425,6 +425,22 @@ function diffDays(a,b){
   return Math.round((db-da)/864e5);
 }
 const norm = s=>String(s||'').toLowerCase().replace(/ß/g,'ss').replace(/[^a-z0-9äöü ]/g,' ').replace(/\s+/g,' ').trim();
+
+/**
+ * Anzeigename aus den Angaben von Open Food Facts.
+ * Die Marke kommt vor den Produktnamen – aber nur, wenn sie nicht schon darin
+ * steckt. Sonst steht bei Produkten, die wie ihre Marke heißen, alles doppelt
+ * da („Philadelphia Philadelphia“).
+ */
+function produktName(brand,name,code){
+  const b=String(brand||'').trim(), n=String(name||'').trim(), c=String(code||'').trim();
+  if(!b) return n || (c ? 'Produkt '+c : 'Produkt');
+  if(!n) return b;
+  const nb=norm(b), nn=norm(n);
+  if(!nb) return n;
+  if(nn===nb||nn.startsWith(nb+' ')||nn.endsWith(' '+nb)||nn.includes(' '+nb+' ')) return n;
+  return b+' '+n;
+}
 const WD = ['So','Mo','Di','Mi','Do','Fr','Sa'];
 function fmtDay(s){
   const d=parseYmd(s); if(!d) return '—';
@@ -854,7 +870,7 @@ async function lookupBarcode(code){
   }
 }
 function productToItem(p,code){
-  const name=[p.brand,p.name].filter(Boolean).join(' ')||'Produkt '+code;
+  const name=produktName(p.brand,p.name,code);
   const f=findFood(p.name||name);
   let price='';
   if(f&&p.qty>0){const est=priceAt(f.name,'Spar',p.qty);if(est)price=r1(est.p*100)/100}
@@ -1556,7 +1572,7 @@ setInterval(()=>{if(!document.hidden)checkRollover()},60000);
 window.__app={parseEntry,splitEntries,parseLabel,wordsToDigits,num,
   grams,perDayG,coverDays,activeOn,dayFactor,emptyOn,dayTotals,
   guessMeal,mealOf,mealPlan,mealTotals,
-  findFood,priceAt,logPrice,addDays,diffDays,parseYmd,today,fmtDay,
+  findFood,priceAt,logPrice,addDays,diffDays,parseYmd,today,fmtDay,produktName,
   FOODS,STORES,MEALS,
   S:()=>S,setS:o=>{setState(sanitize(o));save();render();renderSearch()}};
 }
