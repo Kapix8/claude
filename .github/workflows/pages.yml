@@ -1,8 +1,11 @@
 # Veröffentlicht die App auf GitHub Pages.
 #
-# Damit das läuft: im Repository unter Settings → Pages bei „Source“
+# Der Workflow versucht, Pages selbst einzuschalten (enablement: true).
+# Geht das nicht, im Repository unter Settings → Pages bei „Source“
 # „GitHub Actions“ auswählen. Danach erscheint die App unter
 # https://<benutzername>.github.io/<repository>/
+# Achtung: Pages aus einem PRIVATEN Repository gibt es nur in bezahlten
+# Tarifen. Kostenlos geht es, wenn das Repository öffentlich ist.
 #
 # Es wird nichts gebaut – die Dateien werden so hochgeladen, wie sie hier
 # liegen. Vorher laufen die Tests; schlagen sie fehl, wird nicht veröffentlicht.
@@ -48,7 +51,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # enablement: true schaltet GitHub Pages selbst ein, falls es noch aus
+      # ist – dann muss man es nicht von Hand in den Einstellungen suchen.
+      # Klappt nur, wenn Pages für das Repository überhaupt verfügbar ist
+      # (öffentliches Repository oder bezahlter Tarif).
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: '.'
