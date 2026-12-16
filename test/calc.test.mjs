@@ -258,7 +258,15 @@ test('parseYmd lehnt Unsinn ab, safeYmd fängt ihn auf', () => {
   assert.equal(parseYmd('heute'), null);
   assert.equal(parseYmd(null), null);
   assert.equal(parseYmd(undefined), null);
-  assert.equal(parseYmd('2026-13-45') instanceof Date, true, 'rollt über, aber kein Absturz');
+  // Ein Datum, das es nicht gibt, ist keines. Vorher wurde der 30. Februar
+  // klaglos übernommen und dann als 2. März gerechnet – gespeichert stand
+  // etwas anderes als angezeigt wurde.
+  assert.equal(parseYmd('2026-13-45'), null, '13. Monat, 45. Tag');
+  assert.equal(parseYmd('2026-02-30'), null, 'den 30. Februar gibt es nicht');
+  assert.equal(parseYmd('2026-04-31'), null, 'der April hat 30 Tage');
+  assert.equal(parseYmd('2026-02-29'), null, '2026 ist kein Schaltjahr');
+  assert.equal(parseYmd('2028-02-29') instanceof Date, true, '2028 schon');
+  assert.equal(safeYmd('2026-02-30'), today(), 'und wird auf heute zurückgesetzt');
   assert.equal(safeYmd('2026-01-01'), '2026-01-01');
   assert.equal(safeYmd('Unsinn'), today());
   assert.equal(safeYmd(undefined), today());
