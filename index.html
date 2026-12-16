@@ -244,11 +244,11 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
   </div>
   <h2>Daten</h2>
   <div class="card">
-    <p class="mute">Alles bleibt nur auf diesem Gerät gespeichert. Sichere es ab und zu als Datei.</p>
+    <p class="mute">Alles bleibt nur auf diesem Gerät gespeichert – es gibt keine Kopie woanders. Sichere ab und zu als Datei, sonst ist bei einem Gerätewechsel alles weg.</p>
     <div class="row" style="margin-top:8px">
       <button id="exp">Sichern (Datei)</button>
       <button id="impBtn">Wiederherstellen</button>
-      <input type="file" id="imp" accept="application/json,.json" hidden>
+      <input type="file" id="imp" accept=".json,application/json,text/plain" hidden>
       <span class="grow"></span>
       <button class="danger" id="wipe">Alles löschen</button>
     </div>
@@ -1420,13 +1420,35 @@ F('gSave').onclick=()=>{
     fat:num(F('gFat').value)||80,sugar:num(F('gSugar').value)||50,weight:num(F('gWeight').value)};
   save();toast('Ziele gespeichert');
 };
-F('exp').onclick=()=>{
-  const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
+// Auf dem iPhone ist der gewöhnliche Datei-Download aus einer installierten
+// App (Home-Bildschirm) unzuverlässig: oft passiert einfach nichts, und man
+// hält eine Sicherung für erledigt, die es nicht gibt. Darum dort das
+// Teilen-Blatt – es hat „In Dateien sichern“ und funktioniert überall.
+const istApple = /iPad|iPhone|iPod/.test(navigator.userAgent)
+  || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+function downloadDatei(text,name){
+  const b=new Blob([text],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(b);
-  a.download='einkauf-protein-'+today()+'.json';
+  a.download=name;
   document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
-};
+}
+async function sichern(){
+  const text=JSON.stringify(S,null,1), name='einkauf-protein-'+today()+'.json';
+  if(istApple&&navigator.canShare){
+    let f=null;
+    try{f=new File([text],name,{type:'application/json'})}catch(e){}
+    if(f&&navigator.canShare({files:[f]})){
+      try{await navigator.share({files:[f],title:name});return}
+      catch(err){
+        if(err&&err.name==='AbortError') return;   // selbst abgebrochen, kein Fehler
+        /* sonst: unten der gewöhnliche Weg */
+      }
+    }
+  }
+  downloadDatei(text,name);
+}
+F('exp').onclick=sichern;
 F('impBtn').onclick=()=>F('imp').click();
 F('imp').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;

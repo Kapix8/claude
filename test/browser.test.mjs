@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -353,6 +354,161 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     assert.equal(await page.title(), 'Einkauf und Protein', 'App startet ohne Netz');
     assert.match(await page.textContent('#dayItems'), /Offline-Reis/, 'Daten sind noch da');
     await ctx.setOffline(false);
+    await ctx.close();
+  });
+
+  await t.test('Datensicherung: sichern, alles löschen, wiederherstellen', async () => {
+    const { ctx, page } = await open({ acceptDownloads: true });
+
+    // Etwas zu sichern anlegen: Vorrat, Einkaufsliste, Ziele und ein Preis.
+    await page.evaluate(() => {
+      const s = window.__app.S();
+      s.items = [
+        { id: 'a1', name: 'Magerquark', qty: 1000, unit: 'g', per: 1, portion: 250,
+          n: { kcal: 67, prot: 12, carb: 4, sugar: 4, fat: 0.3, fiber: 0 },
+          start: window.__app.today(), store: 'spar', price: 1.79 },
+        { id: 'a2', name: 'Eier', qty: 10, unit: 'stk', piece: 60, per: 1, portion: 120,
+          n: { kcal: 137, prot: 12.6, carb: 0.7, sugar: 0.7, fat: 9.3, fiber: 0 },
+          start: window.__app.today(), store: 'hofer', price: 3.49 },
+      ];
+      s.list = [{ id: 'l1', name: 'Haferflocken', done: false }];
+      s.goals = { ...s.goals, prot: 185, weight: 92 };
+      window.__app.setS(s);
+    });
+    const vorher = await page.evaluate(() => {
+      const s = window.__app.S();
+      return { anzahl: s.items.length, liste: s.list.length, ziel: s.goals.prot,
+        prot: +window.__app.dayTotals(window.__app.today()).t.prot.toFixed(1) };
+    });
+    assert.equal(vorher.anzahl, 2);
+    assert.equal(vorher.prot, 45.1, '250 g Quark + 120 g Ei = 30 + 15,1 g Eiweiß');
+
+    // Sichern: die Datei wirklich auffangen und lesen.
+    await page.click('nav button[data-v=ziele]');
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#exp'),
+    ]);
+    assert.match(download.suggestedFilename(), /^einkauf-protein-\d{4}-\d{2}-\d{2}\.json$/,
+      'Dateiname trägt das Datum');
+    const datei = path.join(os.tmpdir(), 'sicherung-' + Date.now() + '.json');
+    await download.saveAs(datei);
+    const gesichert = JSON.parse(fs.readFileSync(datei, 'utf8'));
+    assert.equal(gesichert.items.length, 2, 'beide Produkte sind in der Datei');
+    assert.equal(gesichert.items[1].name, 'Eier');
+    assert.equal(gesichert.goals.prot, 185, 'Ziele sind mitgesichert');
+    assert.equal(gesichert.list.length, 1, 'Einkaufsliste ist mitgesichert');
+
+    // Alles löschen – erster Tipp fragt nur nach.
+    await page.click('#wipe');
+    assert.match(await page.textContent('#wipe'), /Sicher/, 'erster Tipp löscht noch nicht');
+    assert.equal(await page.evaluate(() => window.__app.S().items.length), 2, 'noch nichts weg');
+    await page.click('#wipe');
+    assert.equal(await page.evaluate(() => window.__app.S().items.length), 0, 'jetzt ist alles leer');
+
+    // Wiederherstellen.
+    await page.setInputFiles('#imp', datei);
+    await waitFor(page, () => window.__app.S().items.length === 2, 'Wiederherstellung');
+    const nachher = await page.evaluate(() => {
+      const s = window.__app.S();
+      return { anzahl: s.items.length, namen: s.items.map((i) => i.name), liste: s.list.length,
+        ziel: s.goals.prot, prot: +window.__app.dayTotals(window.__app.today()).t.prot.toFixed(1) };
+    });
+    assert.deepEqual(nachher.namen, ['Magerquark', 'Eier'], 'beide Produkte sind zurück');
+    assert.equal(nachher.liste, 1, 'Einkaufsliste ist zurück');
+    assert.equal(nachher.ziel, 185, 'Ziele sind zurück');
+    assert.equal(nachher.prot, vorher.prot, 'die Rechnung stimmt wieder genauso');
+
+    // Überlebt auch das Neuladen, ist also wirklich gespeichert.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.__app);
+    assert.equal(await page.evaluate(() => window.__app.S().items.length), 2,
+      'nach dem Neuladen immer noch da');
+
+    fs.unlinkSync(datei);
+    await ctx.close();
+  });
+
+  await t.test('Datensicherung: kaputte Datei zerstört nichts', async () => {
+    const { ctx, page } = await open();
+    await page.evaluate(() => {
+      const s = window.__app.S();
+      s.items = [{ id: 'b1', name: 'Reis', qty: 1000, unit: 'g', per: 1, portion: 100,
+        n: { kcal: 350, prot: 7, carb: 77, sugar: 0, fat: 1, fiber: 1 }, start: window.__app.today() }];
+      window.__app.setS(s);
+    });
+    await page.click('nav button[data-v=ziele]');
+
+    for (const [inhalt, was] of [
+      ['kein json', 'Text statt JSON'],
+      ['{"items":"keine Liste"}', 'items ist keine Liste'],
+      ['null', 'null'],
+      ['[1,2,3]', 'Liste statt Objekt'],
+    ]) {
+      const datei = path.join(os.tmpdir(), 'kaputt-' + Date.now() + '.json');
+      fs.writeFileSync(datei, inhalt);
+      await page.setInputFiles('#imp', datei);
+      await page.waitForTimeout(150);
+      assert.match(await page.textContent('#toast'), /passt nicht/, was + ': Hinweis erscheint');
+      assert.equal(await page.evaluate(() => window.__app.S().items[0]?.name), 'Reis',
+        was + ': der Vorrat ist unversehrt');
+      fs.unlinkSync(datei);
+    }
+    await ctx.close();
+  });
+
+  await t.test('Datensicherung auf dem iPhone: Teilen-Blatt statt Download', async () => {
+    const { ctx, page } = await open({
+      acceptDownloads: true,
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15'
+        + ' (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+    });
+    await page.evaluate(() => {
+      const s = window.__app.S();
+      s.items = [{ id: 'i1', name: 'Skyr', qty: 450, unit: 'g', per: 1, portion: 150,
+        n: { kcal: 63, prot: 11, carb: 4, sugar: 4, fat: 0.2, fiber: 0 }, start: window.__app.today() }];
+      window.__app.setS(s);
+    });
+    await page.click('nav button[data-v=ziele]');
+
+    // 1. Das Gerät kann Dateien teilen -> Teilen-Blatt, kein Download.
+    await page.evaluate(() => {
+      window.__geteilt = [];
+      Object.defineProperty(navigator, 'canShare', {
+        value: (d) => !!(d && d.files && d.files.length), configurable: true });
+      Object.defineProperty(navigator, 'share', {
+        value: async (d) => { window.__geteilt.push({
+          name: d.files[0].name, typ: d.files[0].type, inhalt: await d.files[0].text() }); },
+        configurable: true });
+    });
+    const keinDownload = page.waitForEvent('download', { timeout: 1500 })
+      .then(() => 'download gekommen').catch(() => 'kein download');
+    await page.click('#exp');
+    await waitFor(page, () => window.__geteilt.length === 1, 'Teilen-Blatt');
+    const geteilt = await page.evaluate(() => window.__geteilt[0]);
+    assert.match(geteilt.name, /^einkauf-protein-\d{4}-\d{2}-\d{2}\.json$/);
+    assert.equal(geteilt.typ, 'application/json');
+    assert.equal(JSON.parse(geteilt.inhalt).items[0].name, 'Skyr', 'die Daten sind in der Datei');
+    assert.equal(await keinDownload, 'kein download', 'es wird nicht zusätzlich heruntergeladen');
+
+    // 2. Teilen abgebrochen -> kein Fehler, kein Download.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {
+        const e = new Error('abgebrochen'); e.name = 'AbortError'; throw e; } });
+    });
+    const nachAbbruch = page.waitForEvent('download', { timeout: 1500 })
+      .then(() => 'download gekommen').catch(() => 'kein download');
+    await page.click('#exp');
+    assert.equal(await nachAbbruch, 'kein download', 'Abbruch löst keinen Download aus');
+
+    // 3. Teilen geht schief -> es wird doch heruntergeladen, nichts geht verloren.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'share', { configurable: true,
+        value: async () => { throw new Error('geht nicht'); } });
+    });
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#exp')]);
+    assert.match(dl.suggestedFilename(), /^einkauf-protein-\d{4}-\d{2}-\d{2}\.json$/,
+      'Notweg: gewöhnlicher Download');
     await ctx.close();
   });
 

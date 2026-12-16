@@ -53,13 +53,29 @@ sw.js                  sorgt dafuer, dass sie offline laeuft
 icons/                 die Symbole
 
 
-Wo die Daten liegen
--------------------
+Wo die Daten liegen — und wie du sie sicherst
+---------------------------------------------
 Alles bleibt im Browser des Geraets, auf dem du die App benutzt. Nichts
 geht ins Internet. Das heisst aber auch: die Daten sind nur dort. Sie
-wandern nicht aufs naechste Geraet mit, und wenn du die Browserdaten
-loeschst, sind sie weg.
+wandern nicht von selbst aufs naechste Geraet, und wenn du die
+Browserdaten loeschst, sind sie weg.
 
-Wenn die App auf dem Home-Bildschirm liegt, bleiben die Daten erhalten.
-Ein blosser Safari-Tab, den du wochenlang nicht oeffnest, kann dagegen
-geleert werden — darum lohnt sich das Ablegen auf dem Home-Bildschirm.
+Darum gibt es im Reiter "Ziele" unter "Daten" drei Knoepfe:
+
+  Sichern (Datei)     schreibt alles in eine Datei mit Datum im Namen,
+                      z.B.  einkauf-protein-2026-12-16.json
+                      Auf dem iPhone kommt das Teilen-Blatt — dort
+                      "In Dateien sichern" waehlen.
+
+  Wiederherstellen    liest so eine Datei wieder ein. Damit kommst du
+                      auch auf ein neues Handy: Datei dorthin schicken,
+                      dort wiederherstellen.
+
+  Alles loeschen      raeumt auf. Fragt einmal nach, erst der zweite
+                      Tipp loescht wirklich.
+
+Mach die Sicherung ab und zu — es dauert zwei Sekunden.
+
+Wenn die App auf dem Home-Bildschirm liegt, bleiben die Daten gut
+erhalten. Ein blosser Safari-Tab, den du wochenlang nicht oeffnest,
+kann dagegen geleert werden; auch darum lohnt sich der Home-Bildschirm.
