@@ -33,7 +33,7 @@
     if(!roh) return;
     var m=/^:root\{color-scheme:(light dark|light|dark);(.*)\}$/.exec(roh);
     if(!m) return;
-    var erlaubt=/^--(bg|card|ink|mute|line|acc|acc-t|acc2|gold|gold-t|brand|hero|hero-ink|hero-mute|on-acc|on-brand|hero-track|hero-ring|over|warn|bad)$/;
+    var erlaubt=/^--(bg|card|ink|mute|line|acc|acc-t|acc2|gold|gold-t|brand|hero|hero-ink|hero-mute|on-acc|on-brand|hero-gold|hero-track|hero-ring|over|warn|bad)$/;
     var wert=/^(#[0-9a-f]{6}|rgba\(\d{1,3},\d{1,3},\d{1,3},\.\d{1,3}\))$/i;
     var raus=[];
     var teile=m[2].split(';');
@@ -83,6 +83,7 @@
   --hero-ink:#eaf4ee;--hero-mute:#bfd8cb;
   --on-acc:#ffffff;     /* Schrift auf der Akzentfläche (Knöpfe, Plaketten) */
   --on-brand:#ffffff;   /* Schrift in der Kopfleiste */
+  --hero-gold:#e8c14a;  /* Akzent OHNE Spur darunter: Ringzahl, Wochenbalken */
   --hero-track:rgba(255,255,255,.18);  /* leere Balken in der Datenkarte */
   --hero-ring:rgba(255,255,255,.22);   /* die Spur hinter dem Ring */
   --over:#ffb4a2;       /* Balken über dem Ziel, auf der Datenkarte */
@@ -95,6 +96,7 @@
     --gold:#e8c14a;--gold-t:#f0c75e;
     --brand:#06301d;--hero:#06301d;--hero-ink:#eaf4ee;--hero-mute:#bfd8cb;
     --on-acc:#ffffff;--on-brand:#ffffff;
+    --hero-gold:#e8c14a;
     --hero-track:rgba(255,255,255,.18);--hero-ring:rgba(255,255,255,.22);--over:#ffb4a2;
     --warn:#fbbf24;--bad:#fca5a5;
   }
@@ -160,7 +162,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .ring{position:relative;aspect-ratio:1}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.ring .c b{font-size:36px;line-height:1;font-weight:800;color:var(--gold);letter-spacing:-.5px}
+.ring .c b{font-size:36px;line-height:1;font-weight:800;color:var(--hero-gold);letter-spacing:-.5px}
 .ring .c small{font-size:13px;color:var(--hero-mute)}
 .bar{margin:8px 0}
 /* Der Wert bleibt immer auf einer Zeile – sonst rutscht bei vierstelligen
@@ -174,7 +176,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .bar.over .t i{background:var(--warn)}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:150px;margin-top:8px;position:relative}
 .week .d{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;font-size:12px;color:var(--hero-mute);cursor:pointer;background:none;border:0;padding:0;min-height:0;border-radius:8px}
-.week .d i{display:block;width:100%;max-width:38px;background:var(--gold);border-radius:6px 6px 2px 2px;min-height:2px}
+.week .d i{display:block;width:100%;max-width:38px;background:var(--hero-gold);border-radius:6px 6px 2px 2px;min-height:2px}
 /* Alle Balken in vollem Gold. Früher bekamen Tage unter dem Ziel
    „opacity:.45“ – das mischte das Gold mit dem dunkelgrünen Grund zu einem
    matten Oliv (2,5:1, zu wenig für eine Fläche) und traf bei einem Ziel von
@@ -791,29 +793,50 @@ function sicherAufAllen(farbe,gruende,ziel){
     verträgt eine kräftige Spur überhaupt keinen Balken mehr. Darum wird hier
     die Spur so weit zurückgenommen, bis beides zusammen aufgeht. */
 function balkenUndSpur(hero,wunsch){
-  const auf=spurStufe(hero);
-  for(let a=18;a>=4;a--){
-    const t=auf(a), r=auf(Math.min(99,Math.round(a*1.22)));
-    const g=sicherAufAllen(wunsch,[hero,t,r],3);
-    if(g) return {gold:g,track:t,ring:r};
+  let best=null;
+  for(const [t,r] of spurPaare(hero)){
+    if(kontrast(t,hero)<1.15) continue;
+    const g=sicherAufAllen(wunsch,[t,r],3);
+    if(!g) continue;
+    // So nah wie möglich an der gewählten Akzentfarbe; bei gleichem Abstand
+    // die Spur, die man besser sieht.
+    const weg=Math.abs(luminanz(g)-luminanz(wunsch)), sicht=kontrast(t,hero);
+    if(!best||weg<best.weg-0.005||(weg<best.weg+0.005&&sicht>best.sicht))
+      best={gold:g,track:t,ring:r,weg,sicht};
   }
-  // Nirgends eine Lösung: lieber gar keine sichtbare Spur als ein Balken,
+  if(best) return best;
+  // Nirgends eine Lösung: lieber eine kaum sichtbare Spur als ein Balken,
   // den man nicht erkennt.
-  return {gold:sicherAuf(wunsch,hero,3),track:auf(3),ring:auf(4)};
+  const auf=spurStufe(hero,luminanz(hero)<=0.35?'255,255,255':'0,0,0');
+  return {gold:sicherAuf(wunsch,auf(14),3),track:auf(14),ring:auf(17)};
 }
-function spurStufe(hero){
-  const richtung = luminanz(hero)<=0.35 ? '255,255,255' : '0,0,0';
+function spurStufe(hero,richtung){
   return a => mischen('rgba('+richtung+',.'+String(a).padStart(2,'0')+')',hero);
+}
+/** Alle Spuren, die in Frage kommen: aufgehellt und abgedunkelt, von kräftig
+    nach zurückhaltend. Welche Richtung die richtige ist, hängt vom Balken ab –
+    liegt er heller als die Karte, muss die Spur dunkler werden, sonst rückt sie
+    ihm auf den Pelz und man sieht ihn nicht mehr. */
+function spurPaare(hero){
+  const aus=[];
+  for(const richtung of ['255,255,255','0,0,0']){
+    const auf=spurStufe(hero,richtung);
+    for(let a=45;a>=4;a--) aus.push([auf(a),auf(Math.min(99,Math.round(a*1.22)))]);
+  }
+  return aus;
 }
 /** Dasselbe, wenn die Balkenfarbe feststeht, weil sie einzeln gesetzt wurde:
     dann kann nur noch die Spur nachgeben. */
 function spurFuer(hero,gold){
-  const auf=spurStufe(hero);
-  for(let a=18;a>=4;a--){
-    const t=auf(a), r=auf(Math.min(99,Math.round(a*1.22)));
-    if(kontrast(gold,t)>=3&&kontrast(gold,r)>=3) return {track:t,ring:r};
+  let best=null;
+  for(const [t,r] of spurPaare(hero)){
+    if(kontrast(t,hero)<1.15||kontrast(gold,t)<3||kontrast(gold,r)<3) continue;
+    const sicht=kontrast(t,hero);
+    if(!best||sicht>best.sicht) best={track:t,ring:r,sicht};
   }
-  return {track:auf(3),ring:auf(4)};
+  if(best) return best;
+  const auf=spurStufe(hero,luminanz(hero)<=0.35?'255,255,255':'0,0,0');
+  return {track:auf(14),ring:auf(17)};
 }
 /** Eine Fläche, auf der auch Schrift stehen soll – ein Knopf etwa.
     Sie muss zweierlei schaffen: genug Kontrast gegen den Grund, auf dem sie
@@ -843,12 +866,14 @@ const PALETTE={
   light:{bg:'#ffffff',card:'#f3f6f4',ink:'#0d1512',mute:'#5a6661',line:'#d4ded8',
     acc:'#004225','acc-t':'#004225',acc2:'#f7ebc8',gold:'#e8c14a','gold-t':'#7a5c12',
     brand:'#004225',hero:'#004225','hero-ink':'#eaf4ee','hero-mute':'#bfd8cb',
-    'on-acc':'#ffffff','on-brand':'#ffffff','hero-track':'rgba(255,255,255,.18)',
+    'on-acc':'#ffffff','on-brand':'#ffffff','hero-gold':'#e8c14a',
+    'hero-track':'rgba(255,255,255,.18)',
     'hero-ring':'rgba(255,255,255,.22)',over:'#ffb4a2',warn:'#8a4b00',bad:'#b91c1c'},
   dark:{bg:'#04140d',card:'#0c2219',ink:'#e9f3ee',mute:'#9bb0a6',line:'#1d3a2e',
     acc:'#0f7d58','acc-t':'#4fd6a0',acc2:'#3a2e12',gold:'#e8c14a','gold-t':'#f0c75e',
     brand:'#06301d',hero:'#06301d','hero-ink':'#eaf4ee','hero-mute':'#bfd8cb',
-    'on-acc':'#ffffff','on-brand':'#ffffff','hero-track':'rgba(255,255,255,.18)',
+    'on-acc':'#ffffff','on-brand':'#ffffff','hero-gold':'#e8c14a',
+    'hero-track':'rgba(255,255,255,.18)',
     'hero-ring':'rgba(255,255,255,.22)',over:'#ffb4a2',warn:'#fbbf24',bad:'#fca5a5'},
 };
 
@@ -877,9 +902,13 @@ const PAARE=[
   ['on-brand','brand',4.5,'Schrift in der Kopfleiste'],
   ['hero-ink','hero',4.5,'Schrift auf der Datenkarte'],
   ['hero-mute','hero',4.5,'graue Schrift auf der Datenkarte'],
-  ['gold','hero',3,'Balken auf der Datenkarte'],
+  // Der Balken liegt IN der Spur – sie ist es, woran er grenzt, nicht die
+  // Karte darunter. Darum trägt die Spur die Forderung, und sie selbst muss
+  // sich nur so weit von der Karte abheben, dass man die leere Rinne sieht.
   ['gold','hero-track',3,'Balken in der leeren Spur'],
   ['gold','hero-ring',3,'Ring auf der Datenkarte'],
+  ['hero-track','hero',1.15,'die leere Spur auf der Datenkarte'],
+  ['hero-gold','hero',3,'Zahl und Wochenbalken auf der Datenkarte'],
   ['acc','bg',3,'Knopffläche auf der Seite'],
   ['acc','card',3,'Knopffläche auf einer Karte'],
   ['line','bg',1.2,'Linien auf der Seite'],
@@ -944,6 +973,7 @@ function paletteAus(main,acc,schema){
     acc:acc1,'acc-t':accT,acc2,gold,'gold-t':goldT,
     brand,hero,'hero-ink':heroInk,'hero-mute':heroMute,
     'on-acc':lesbarAuf(acc1),'on-brand':lesbarAuf(brand),
+    'hero-gold':sicherAuf(gold,hero,3),
     'hero-track':bs.track,'hero-ring':bs.ring,
     over:sicherAuf(hslToHex(14,85,dunkel?72:62),hero,3),
     warn:sicherAuf(hslToHex(32,90,dunkel?62:34),card,4.5),
@@ -969,6 +999,7 @@ function paletteAusFreien(c){
     'hero-ink':lesbarAuf(hero),
     'hero-mute':sicherAuf(hslToHex(hexToHsl(hero).h,20,aufHell?30:80),hero,4.5),
     'on-acc':lesbarAuf(acc),'on-brand':lesbarAuf(brand),
+    'hero-gold':sicherAuf(gold,hero,3),
     'hero-track':sp.track,'hero-ring':sp.ring,
     over:sicherAuf(hslToHex(14,85,aufHell?45:72),hero,3),
     bad:sicherAuf(hslToHex(0,72,luminanz(card)>0.35?42:75),card,4.5),
