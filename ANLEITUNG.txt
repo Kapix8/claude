@@ -9,17 +9,36 @@ In diesem Ordner liegt die fertige App. Sie braucht keinen Server, keine
 Anmeldung und kein Abo. Alle Daten bleiben auf dem Gerät.
 
 
+WICHTIG, WENN DU DIE APP SCHON BENUTZT
+---------------------------------------
+Laeuft deine App bereits unter
+
+    https://kapix8.github.io/claude/
+
+dann brauchst du diese Dateien nicht. Die Seite dort aktualisiert sich
+von selbst — einmal mit Internet oeffnen genuegt.
+
+Lade diesen Ordner NICHT woanders hinauf. Ein Browser haelt die Daten je
+Adresse getrennt. Unter einer neuen Adresse steht die App wieder leer da,
+und es sieht so aus, als waeren deine Eintraege verschwunden. Sie liegen
+dann noch unter der alten Adresse — aber eben nur dort.
+
+Dieser Ordner ist als Sicherungskopie gedacht: falls die Seite einmal
+nicht erreichbar ist oder du spaeter woanders neu anfangen willst.
+
+
 Nur schnell anschauen (am Rechner)
 ----------------------------------
 Doppelklick auf  index.html   (Chrome, Edge oder Firefox)
 
 Dann laeuft alles ausser Kamera und Mikrofon. Diese zwei verlangen vom Browser
-eine https-Adresse, darum der naechste Punkt.
+eine https-Adresse.
 
 
-Richtig benutzen (am Handy, mit Kamera)
----------------------------------------
-Die App muss unter https erreichbar sein. Der schnellste Weg:
+Ganz neu aufsetzen (nur, wenn du noch keine Adresse hast)
+----------------------------------------------------------
+Die App muss unter https erreichbar sein, sonst gibt der Browser die
+Kamera nicht frei. Der schnellste Weg:
 
 1. https://app.netlify.com/drop  im Browser oeffnen
 2. Diesen Ordner (oder die ZIP-Datei) mit der Maus auf die Seite ziehen
@@ -30,6 +49,10 @@ Die App muss unter https erreichbar sein. Der schnellste Weg:
    erst dann bleibt sie dauerhaft bestehen.
 
 4. Adresse am Handy oeffnen.
+
+Hattest du die App vorher schon woanders: dort zuerst unter
+"Ziele -> Sichern (Datei)" sichern und hier unter "Wiederherstellen"
+wieder einlesen. Sonst faengst du bei null an.
 
 
 Aufs Handy legen (dann startet sie wie eine App)

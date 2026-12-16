@@ -52,10 +52,12 @@ jobs:
   # zwischen zwei Jobs gibt ihm diese Zeit; so macht es auch GitHubs
   # eigene Vorlage.
   #
-  # Nicht „Re-run failed jobs“ auf diesem Workflow benutzen: der Upload
-  # läuft dann ein zweites Mal und legt ein zweites Artefakt gleichen
-  # Namens an, woran deploy-pages endgültig scheitert. Stattdessen den
-  # Workflow neu starten (Run workflow).
+  # Darum darf „Re-run failed jobs“ jetzt auch wieder benutzt werden: es
+  # startet nur den deploy-Job neu, der das vorhandene Artefakt nimmt.
+  # Solange beide Schritte in EINEM Job lagen, lief dabei auch der Upload
+  # ein zweites Mal und legte ein zweites Artefakt gleichen Namens an –
+  # daran scheiterte deploy-pages dann endgültig („Multiple artifacts
+  # named github-pages“). Mit der Trennung hier ist das vorbei.
   build:
     needs: test
     runs-on: ubuntu-latest

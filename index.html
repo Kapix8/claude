@@ -129,6 +129,11 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .kpi{background:var(--card);border-radius:14px;padding:12px}
 .kpi b{display:block;font-size:22px;line-height:1.15}
 .kpi span{font-size:13px;color:var(--mute)}
+/* Die Kacheln sind bei 320 px nur gut 90 px breit, ein langes Wort stand
+   sonst über den Rand hinaus. Nur für die Beschriftung – die Zahl darüber
+   darf nicht zerrissen werden, aus „€ 2,00“ würde sonst „€ 2,0“ und „0“
+   auf zwei Zeilen. */
+.kpi span{overflow-wrap:break-word;hyphens:auto}
 .item{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .item:last-child{border-bottom:0}
 .item.check{flex-wrap:wrap}
@@ -1429,7 +1434,7 @@ function renderHeute(){
   // woran es liegt.
   F('kpis').innerHTML=(G.weight>0
       ?`<div class="kpi"><b>${fmt1(t.prot/G.weight)}</b><span>g Eiweiß pro kg</span></div>`
-      :`<div class="kpi"><b>–</b><span>Körpergewicht in den Zielen eintragen</span></div>`)+
+      :`<div class="kpi"><b>–</b><span>Gewicht in Ziele eintragen</span></div>`)+
     `<div class="kpi"><b>${t.cost?eur(t.cost):'–'}</b><span>Essen kostet an dem Tag</span></div>`+
     `<div class="kpi"><b>${firstOut?firstOut+' T':'–'}</b><span>bis das Erste leer ist</span></div>`;
   // Liste
