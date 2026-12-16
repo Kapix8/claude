@@ -38,33 +38,46 @@ einer reicht.
 
 ### GitHub Pages (am einfachsten, wenn der Code schon hier liegt)
 
+Pages muss **einmal von Hand eingeschaltet** werden. Das kann kein Workflow
+und kein Skript übernehmen: GitHub lässt das Anlegen der Pages-Seite nur mit
+Besitzerrechten zu, nicht mit dem Token, mit dem Actions läuft. Der Versuch
+endet sonst mit `Create Pages site failed. Error: Resource not accessible by
+integration`.
+
 1. Im Repository auf **Settings → Pages**.
-2. Bei **Source** „Deploy from a branch“ wählen.
-3. Als Branch den **Standard-Branch** und als Ordner `/ (root)` wählen,
-   dann **Save**.
+2. Bei **Source** **„GitHub Actions“** wählen. Mehr ist nicht einzustellen –
+   es gibt kein Speichern-Feld, die Auswahl greift sofort.
+3. Auf **Actions → Pages → Run workflow** den Standard-Branch wählen und
+   starten (oder einfach den nächsten Push abwarten).
 4. Nach ein bis zwei Minuten ist die App unter
    `https://<benutzername>.github.io/<repository>/` erreichbar.
 
-Die Datei `.github/workflows/pages.yml` ist schon dabei. Wer lieber über
-GitHub Actions veröffentlicht, stellt bei **Source** stattdessen „GitHub
-Actions“ ein. Der Workflow läuft dann bei jedem Push auf den Standard-Branch
-(wie der heißt, ist ihm egal) und auch von Hand über **Actions → Pages → Run
-workflow**. Er veröffentlicht nur, wenn vorher alle Tests durchlaufen.
+Die Datei `.github/workflows/pages.yml` ist schon dabei. Sie läuft bei jedem
+Push auf den Standard-Branch (wie der heißt, ist ihr egal) und veröffentlicht
+nur, wenn vorher alle Tests durchlaufen.
 
-> Das Repository ist privat. GitHub Pages aus einem privaten Repository gibt es
-> nur in bezahlten Tarifen. Für den kostenlosen Weg entweder das Repository
-> unter **Settings → General → Change repository visibility** auf **public**
-> stellen (die App enthält keine persönlichen Daten – die liegen nur im Handy),
-> oder Netlify bzw. Cloudflare Pages nehmen: die veröffentlichen auch aus
-> privaten Repositories kostenlos.
+Alternative ohne Actions: bei **Source** „Deploy from a branch“ wählen, dort
+den Standard-Branch und Ordner `/ (root)`, dann **Save**. Die App liegt im
+Wurzelverzeichnis, die nötige Datei `.nojekyll` ist dabei. Dann veröffentlicht
+GitHub allerdings ungeprüft, also auch bei roten Tests.
+
+> GitHub Pages aus einem **privaten** Repository gibt es nur in bezahlten
+> Tarifen. Dieses Repository ist public, damit geht es kostenlos. Die App
+> enthält keine persönlichen Daten – die liegen nur im Handy. Wer das
+> Repository privat halten will, nimmt Netlify oder Cloudflare Pages: die
+> veröffentlichen auch aus privaten Repositories kostenlos.
 
 ### Netlify
 
 1. Auf [netlify.com](https://www.netlify.com) anmelden (kostenloser Tarif).
 2. **Add new site → Import an existing project** und das Repository wählen.
 3. Build-Befehl **leer lassen**, Publish directory auf `.` setzen.
-4. Fertig. Ohne Konto geht auch **Drop**: den Projektordner auf
-   [app.netlify.com/drop](https://app.netlify.com/drop) ziehen.
+
+Schneller geht **Drop**, ganz ohne Repository: den entpackten Ordner (oder die
+ZIP-Datei) auf [app.netlify.com/drop](https://app.netlify.com/drop) ziehen.
+Die Adresse ist sofort da. Ohne Anmeldung ist sie allerdings nur vorübergehend
+– Netlify bietet danach an, die Seite mit einem kostenlosen Konto zu
+übernehmen; erst dann bleibt sie bestehen.
 
 ### Cloudflare Pages
 

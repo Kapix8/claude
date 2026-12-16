@@ -1,0 +1,65 @@
+Einkauf und Protein — was mit diesen Dateien zu tun ist
+=======================================================
+
+In diesem Ordner liegt die fertige App. Sie braucht keinen Server, keine
+Anmeldung und kein Abo. Alle Daten bleiben auf dem Gerät.
+
+
+Nur schnell anschauen (am Rechner)
+----------------------------------
+Doppelklick auf  index.html   (Chrome, Edge oder Firefox)
+
+Dann laeuft alles ausser Kamera und Mikrofon. Diese zwei verlangen vom Browser
+eine https-Adresse, darum der naechste Punkt.
+
+
+Richtig benutzen (am Handy, mit Kamera)
+---------------------------------------
+Die App muss unter https erreichbar sein. Der schnellste Weg:
+
+1. https://app.netlify.com/drop  im Browser oeffnen
+2. Diesen Ordner (oder die ZIP-Datei) mit der Maus auf die Seite ziehen
+3. Es erscheint sofort eine Adresse wie  https://xyz123.netlify.app
+
+   Ohne Anmeldung ist diese Adresse nur voruebergehend. Netlify bietet
+   danach an, die Seite mit einem kostenlosen Konto zu uebernehmen —
+   erst dann bleibt sie dauerhaft bestehen.
+
+4. Adresse am Handy oeffnen.
+
+
+Aufs Handy legen (dann startet sie wie eine App)
+------------------------------------------------
+iPhone / iPad:  Teilen-Symbol  ->  "Zum Home-Bildschirm"
+Android:        Menue  (drei Punkte)  ->  "App installieren"
+
+Danach laeuft sie auch ohne Internet. Nur die Barcode-Suche braucht Netz.
+
+
+Beim ersten Mal
+---------------
+- Barcode scannen: beim ersten Mal nach der Kamera fragen -> erlauben
+- Sprechen: beim ersten Mal nach dem Mikrofon fragen -> erlauben
+- Naehrwerte vom Foto lesen: laedt einmalig rund 10 MB Texterkennung
+  herunter. Das dauert beim ersten Mal etwas, danach ist es gespeichert.
+  Am besten das erste Mal im WLAN machen.
+
+
+Welche Datei ist wofuer
+-----------------------
+index.html             die ganze App
+manifest.webmanifest   Name und Symbol fuers Installieren
+sw.js                  sorgt dafuer, dass sie offline laeuft
+icons/                 die Symbole
+
+
+Wo die Daten liegen
+-------------------
+Alles bleibt im Browser des Geraets, auf dem du die App benutzt. Nichts
+geht ins Internet. Das heisst aber auch: die Daten sind nur dort. Sie
+wandern nicht aufs naechste Geraet mit, und wenn du die Browserdaten
+loeschst, sind sie weg.
+
+Wenn die App auf dem Home-Bildschirm liegt, bleiben die Daten erhalten.
+Ein blosser Safari-Tab, den du wochenlang nicht oeffnest, kann dagegen
+geleert werden — darum lohnt sich das Ablegen auf dem Home-Bildschirm.
