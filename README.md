@@ -40,13 +40,23 @@ einer reicht.
 
 1. Im Repository auf **Settings → Pages**.
 2. Bei **Source** „Deploy from a branch“ wählen.
-3. Als Branch `main` und als Ordner `/ (root)` wählen, dann **Save**.
+3. Als Branch den **Standard-Branch** und als Ordner `/ (root)` wählen,
+   dann **Save**.
 4. Nach ein bis zwei Minuten ist die App unter
    `https://<benutzername>.github.io/<repository>/` erreichbar.
 
 Die Datei `.github/workflows/pages.yml` ist schon dabei. Wer lieber über
-GitHub Actions veröffentlicht, stellt bei **Source** stattdessen „GitHub Actions“
-ein – dann übernimmt der Workflow das bei jedem Push auf `main`.
+GitHub Actions veröffentlicht, stellt bei **Source** stattdessen „GitHub
+Actions“ ein. Der Workflow läuft dann bei jedem Push auf den Standard-Branch
+(wie der heißt, ist ihm egal) und auch von Hand über **Actions → Pages → Run
+workflow**. Er veröffentlicht nur, wenn vorher alle Tests durchlaufen.
+
+> Das Repository ist privat. GitHub Pages aus einem privaten Repository gibt es
+> nur in bezahlten Tarifen. Für den kostenlosen Weg entweder das Repository
+> unter **Settings → General → Change repository visibility** auf **public**
+> stellen (die App enthält keine persönlichen Daten – die liegen nur im Handy),
+> oder Netlify bzw. Cloudflare Pages nehmen: die veröffentlichen auch aus
+> privaten Repositories kostenlos.
 
 ### Netlify
 

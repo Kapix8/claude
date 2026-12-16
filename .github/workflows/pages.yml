@@ -8,9 +8,10 @@
 # liegen. Vorher laufen die Tests; schlagen sie fehl, wird nicht veröffentlicht.
 name: Pages
 
+# Läuft beim Push auf den Standard-Branch des Repositories – egal, wie der
+# heißt (main, master oder der claude/…-Branch) – und auf Knopfdruck.
 on:
   push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -25,6 +26,8 @@ concurrency:
 
 jobs:
   test:
+    # Nur der Standard-Branch wird veröffentlicht
+    if: github.event_name == 'workflow_dispatch' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
