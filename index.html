@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Proviant – Vorrat und Protein</title>
+<title>Basislager – Vorrat und Protein</title>
 <meta name="description" content="Vorrat, Nährwerte und Wochen-Protein planen. Barcode scannen, Nährwert-Foto lesen, per Sprache eintragen, Preis-Richtwerte für Vorarlberg und Kaufland.">
 <meta name="theme-color" content="#004225">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Proviant">
+<meta name="apple-mobile-web-app-title" content="Basislager">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -93,7 +93,11 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .card.inv .bar .t{background:rgba(255,255,255,.18)}
 .card.inv .bar .t i{background:var(--gold)}
 .card.inv .bar.over .t i{background:#ffb4a2}
-.hero{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:16px;align-items:center}
+/* 150 statt 170 px für den Ring: bei 412 px Schirmbreite (Pixel und ähnliche)
+   blieb für „Kohlenhydrate 300 / 300 g“ daneben sonst zu wenig Platz und das
+   Wort wurde abgeschnitten. Ab 500 px ist wieder Luft für den größeren Ring. */
+.hero{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:16px;align-items:center}
+@media(min-width:500px){.hero{grid-template-columns:minmax(0,170px) minmax(0,1fr)}}
 @media(max-width:400px){.hero{grid-template-columns:minmax(0,1fr)}.ring{max-width:200px;margin:0 auto}}
 .ring{position:relative;aspect-ratio:1}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -101,14 +105,23 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .ring .c b{font-size:36px;line-height:1;font-weight:800;color:var(--gold);letter-spacing:-.5px}
 .ring .c small{font-size:13px;color:var(--hero-mute)}
 .bar{margin:8px 0}
-.bar .l{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+/* Der Wert bleibt immer auf einer Zeile – sonst rutscht bei vierstelligen
+   Kalorien die Einheit allein in die zweite Zeile und die Karte wird krumm.
+   Notfalls kürzt sich das Wort links. */
+.bar .l{display:flex;justify-content:space-between;gap:8px;font-size:14px;align-items:baseline}
+.bar .l span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .l span:last-child{white-space:nowrap;flex:none}
 .bar .t{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:3px}
 .bar .t i{display:block;height:100%;background:var(--acc);border-radius:6px}
 .bar.over .t i{background:var(--warn)}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:150px;margin-top:8px;position:relative}
 .week .d{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;font-size:12px;color:var(--hero-mute);cursor:pointer;background:none;border:0;padding:0;min-height:0;border-radius:8px}
 .week .d i{display:block;width:100%;max-width:38px;background:var(--gold);border-radius:6px 6px 2px 2px;min-height:2px}
-.week .d.low i{opacity:.45}
+/* Alle Balken in vollem Gold. Früher bekamen Tage unter dem Ziel
+   „opacity:.45“ – das mischte das Gold mit dem dunkelgrünen Grund zu einem
+   matten Oliv (2,5:1, zu wenig für eine Fläche) und traf bei einem Ziel von
+   160 g fast jeden Tag. Dass ein Tag unter dem Ziel liegt, sieht man an der
+   Höhe des Balkens und an der gestrichelten Ziellinie. */
 .week .d.sel{color:var(--hero-ink);font-weight:800}
 .week .col{flex:1;width:100%;position:relative;display:flex;align-items:flex-end;justify-content:center}
 .week .col::after{content:"";position:absolute;left:-3px;right:-3px;bottom:var(--g);border-top:2px dashed var(--hero-mute);opacity:.6}
@@ -135,6 +148,11 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .chip:has(input:checked){border-color:var(--acc);background:var(--acc2);color:var(--ink);font-weight:700}
 .chip:focus-within{outline:3px solid var(--acc-t);outline-offset:2px}
 .pill.g{background:var(--acc);color:#fff}
+/* Die Plakette steckt in der Produktzeile innerhalb von <b>. Dort greift sonst
+   „.item .tx span“ (Spezifität 0,2,1) und färbt sie grau auf grünem Grund –
+   zwei zu eins Kontrast. Darum hier spezifisch genug zurückgeholt. */
+.item .tx .pill{font-size:12px;color:var(--ink)}
+.item .tx .pill.g{color:#fff}
 .empty{text-align:center;padding:28px 12px;color:var(--mute)}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
 .daynav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
@@ -175,7 +193,7 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
 </style>
 </head>
 <body>
-<header class="top"><h1>Proviant</h1><span id="sub"></span></header>
+<header class="top"><h1>Basislager</h1><span id="sub"></span></header>
 
 <main>
 <!-- HEUTE -->
@@ -268,7 +286,7 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
       <div><label for="gCarb">Kohlenhydrate (g)</label><input id="gCarb" type="number" inputmode="decimal"></div>
       <div><label for="gFat">Fett (g)</label><input id="gFat" type="number" inputmode="decimal"></div>
       <div><label for="gSugar">Zucker max. (g)</label><input id="gSugar" type="number" inputmode="decimal"></div>
-      <div><label for="gWeight">Körpergewicht (kg, optional)</label><input id="gWeight" type="number" inputmode="decimal"></div>
+      <div><label for="gWeight">Körpergewicht (kg)</label><input id="gWeight" type="number" inputmode="decimal" placeholder="optional"></div>
     </div>
     <div class="row" style="margin-top:10px"><button class="sm" id="gAuto">Eiweiß aus Gewicht (2 g/kg)</button><span class="grow"></span><button class="pri" id="gSave">Speichern</button></div>
   </div>
@@ -843,7 +861,7 @@ const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const icon = name=>esc(([...String(name||'?').trim()][0]||'?').toUpperCase());
 
 /* ---------- Speicher ---------- */
-// Der Speicherschlüssel bleibt, auch wenn die App inzwischen „Proviant“
+// Der Speicherschlüssel bleibt, auch wenn die App inzwischen „Basislager“
 // heißt: Wer sie schon auf dem Handy hat, verlöre beim Umbenennen den
 // ganzen Vorrat. Der Name ist nach außen sichtbar, der Schlüssel nicht.
 const KEY='einkaufProtein.v1';
@@ -1225,12 +1243,22 @@ function openEditor(it,src,mode){
   recalc();
   const d=$('#ed');
   if(!d.open){ if(d.showModal) d.showModal(); else d.setAttribute('open',''); }
-  // Fokus dorthin, wo noch etwas fehlt. Ist alles da, oben anfangen – sonst
-  // springt der Dialog beim Öffnen mitten ins Formular.
+  // Fokus dorthin, wo noch etwas fehlt.
+  //
+  // Zwei Dinge waren hier falsch. Erstens sprang der Fokus auch dann ins
+  // Namensfeld, wenn gar nichts fehlte – unnötig, die Tastatur klappt auf
+  // und die Seite scrollt. Zweitens, und schlimmer: das hier läuft erst im
+  // nächsten Bild. Wer den Dialog öffnet und sofort losschreibt, dem springt
+  // der Cursor mitten im Wort weg, und der Rest landet im Namensfeld
+  // („Magerquark2000“). Darum: nur springen, wenn wirklich etwas fehlt, und
+  // nur, solange der Benutzer nicht schon selbst ein Feld angetippt hat.
+  const fokusVorher=document.activeElement;
   requestAnimationFrame(()=>{
     const need = !F('fName').value ? 'fName'
       : !numF('fQty') ? 'fQty'
-      : !numF('nKcal') ? 'nKcal' : 'fName';
+      : !numF('nKcal') ? 'nKcal' : null;
+    if(!need) return;
+    if(document.activeElement!==fokusVorher) return;
     F(need).focus();
   });
 }
@@ -1397,7 +1425,11 @@ function renderHeute(){
   // Kennzahlen
   const left=S.items.map(it=>emptyOn(it)).filter(Boolean).map(e=>diffDays(day,e)).filter(x=>x>0);
   const firstOut=left.length?Math.min(...left):0;
-  F('kpis').innerHTML=`<div class="kpi"><b>${G.weight>0?fmt1(t.prot/G.weight):'–'}</b><span>g Eiweiß pro kg</span></div>`+
+  // Ohne Körpergewicht sagt „– g Eiweiß pro kg“ nichts. Dann lieber schreiben,
+  // woran es liegt.
+  F('kpis').innerHTML=(G.weight>0
+      ?`<div class="kpi"><b>${fmt1(t.prot/G.weight)}</b><span>g Eiweiß pro kg</span></div>`
+      :`<div class="kpi"><b>–</b><span>Körpergewicht in den Zielen eintragen</span></div>`)+
     `<div class="kpi"><b>${t.cost?eur(t.cost):'–'}</b><span>Essen kostet an dem Tag</span></div>`+
     `<div class="kpi"><b>${firstOut?firstOut+' T':'–'}</b><span>bis das Erste leer ist</span></div>`;
   // Liste
@@ -1433,7 +1465,7 @@ function renderVorrat(){
       :left>0?'<span class="pill g">noch '+left+' T</span>'
       :'<span class="pill">aufgebraucht</span>';
     return `<div class="item" data-id="${esc(it.id)}" role="button" tabindex="0"><div class="ic">${icon(it.name)}</div>
-    <div class="tx"><b>${esc(it.name)} ${status}</b><span>${fmt0(g)} g${it.price?' · '+eur(num(it.price)):''}${it.store?' · '+esc(it.store):''}${c?' · '+esc(fmt1(it.per))+'× '+fmt1(it.portion)+' g am Tag':''}</span></div>
+    <div class="tx"><b>${esc(it.name)} ${status}</b><span>${fmt0(g)} g${it.price?' · '+eur(num(it.price)):''}${it.store?' · '+esc(it.store):''}${c?' · '+esc(fmt1(it.per))+'× '+fmt1(it.portion)+' g am&nbsp;Tag':''}</span></div>
     <div class="pr">${c?`<b>${fmt1(perDayG(it)*num(it.n.prot)/100)} g</b>Eiweiß/Tag`:'<b>–</b>'}</div></div>`;
   }).join('');
 }
@@ -1462,9 +1494,12 @@ function renderEinkauf(){
   const valid=maxKnown>0?totals.filter(x=>x.known===maxKnown&&x.sum>0).sort((a,b)=>a.sum-b.sum):[];
   const unknown=open.filter(e=>!findFood(e.name)&&!S.prices.some(p=>p.k===norm(e.name))).map(e=>e.name);
   const best=valid[0];
-  F('shopCmp').innerHTML=(best?`<p style="margin-top:0">Am günstigsten wahrscheinlich bei <b>${esc(best.st)}</b>, etwa <b>${eur(Math.round(best.sum))}</b>.</p>`:'')+
+  // Satz und Tabelle müssen dieselbe Zahl zeigen. Vorher rundete der Satz auf
+  // ganze, die Tabelle auf halbe Euro – bei 3,25 stand oben 3,00 und unten 3,50.
+  const halbe=v=>Math.round(num(v)*2)/2;
+  F('shopCmp').innerHTML=(best?`<p style="margin-top:0">Am günstigsten wahrscheinlich bei <b>${esc(best.st)}</b>, etwa <b>${eur(halbe(best.sum))}</b>.</p>`:'')+
    (valid.length?`<table class="cmp"><thead><tr><th>Geschäft</th><th class="n">Summe ca.</th><th>Grundlage</th></tr></thead><tbody>`+
-   valid.map((x,i)=>`<tr class="${i===0?'best':''}"><td>${esc(x.st)}</td><td class="n">${eur(Math.round(x.sum*2)/2)}</td><td class="mute">${x.own?x.own+' eigene Preise':'geschätzt'}</td></tr>`).join('')+`</tbody></table>`
+   valid.map((x,i)=>`<tr class="${i===0?'best':''}"><td>${esc(x.st)}</td><td class="n">${eur(halbe(x.sum))}</td><td class="mute">${x.own?x.own+' eigene Preise':'geschätzt'}</td></tr>`).join('')+`</tbody></table>`
    :`<p class="mute" style="margin-top:0">Für diese Liste gibt es noch keine Preise. Trag beim Kauf den Preis ein, dann rechnet die App ihn mit.</p>`)+
    (unknown.length?`<p class="mute">Ohne Preis: ${esc(unknown.join(', '))}. Trag den Preis beim Kauf ein, dann rechnet die App ihn mit.</p>`:'');
 }
@@ -1680,7 +1715,7 @@ function downloadDatei(text,name){
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
 async function sichern(){
-  const text=JSON.stringify(S,null,1), name='proviant-'+today()+'.json';
+  const text=JSON.stringify(S,null,1), name='basislager-'+today()+'.json';
   if(istApple&&navigator.canShare){
     let f=null;
     try{f=new File([text],name,{type:'application/json'})}catch(e){}

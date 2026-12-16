@@ -1,4 +1,4 @@
-/* Service Worker für „Proviant“.
+/* Service Worker für „Basislager“.
  *
  * Was hier passiert:
  *  - Die App selbst (index.html, manifest, Icons) wird beim Installieren
@@ -14,9 +14,9 @@
  * Beim Ändern der App die Versionsnummer erhöhen, dann wird der alte Speicher
  * aufgeräumt.
  */
-const VERSION = 'v2';
-const SHELL = 'proviant-shell-' + VERSION;
-const LIBS = 'proviant-libs-' + VERSION;
+const VERSION = 'v3';
+const SHELL = 'basislager-shell-' + VERSION;
+const LIBS = 'basislager-libs-' + VERSION;
 
 // Dateien der App. Relativ, damit es auch in einem Unterordner läuft
 // (z. B. benutzername.github.io/repo/).

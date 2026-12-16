@@ -1,4 +1,4 @@
-# Proviant
+# Basislager
 
 > Vorrat, Nährwerte und Wochen-Protein planen – für Vorarlberg und das
 > benachbarte Allgäu. Läuft ohne Konto, ohne Abo und ohne Server.

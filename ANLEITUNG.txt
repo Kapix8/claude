@@ -1,6 +1,9 @@
-PROVIANT — was mit diesen Dateien zu tun ist
-============================================
+BASISLAGER — was mit diesen Dateien zu tun ist
+==============================================
 Vorrat, Naehrwerte und Wochen-Protein planen.
+
+Die App hiess frueher "Einkauf und Protein". Deine Daten bleiben beim
+Umstieg erhalten — der Speicher heisst unveraendert weiter wie bisher.
 
 In diesem Ordner liegt die fertige App. Sie braucht keinen Server, keine
 Anmeldung und kein Abo. Alle Daten bleiben auf dem Gerät.
@@ -68,7 +71,7 @@ Browserdaten loeschst, sind sie weg.
 Darum gibt es im Reiter "Ziele" unter "Daten" drei Knoepfe:
 
   Sichern (Datei)     schreibt alles in eine Datei mit Datum im Namen,
-                      z.B.  proviant-2026-12-16.json
+                      z.B.  basislager-2026-12-16.json
                       Auf Android landet sie im Ordner "Download".
                       (Auf dem iPhone kommt stattdessen das Teilen-Blatt
                       mit "In Dateien sichern".)

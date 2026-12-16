@@ -93,7 +93,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
 
   await t.test('lädt ohne Skriptfehler und zeigt den leeren Zustand', async () => {
     const { ctx, page } = await open();
-    assert.equal(await page.title(), 'Proviant – Vorrat und Protein');
+    assert.equal(await page.title(), 'Basislager – Vorrat und Protein');
     await assert.doesNotReject(page.waitForSelector('#dayItems .empty'));
     assert.match(await page.textContent('#dLabel'), /Heute/);
     await ctx.close();
@@ -351,7 +351,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.__app, null, { timeout: 20000 });
-    assert.equal(await page.title(), 'Proviant – Vorrat und Protein', 'App startet ohne Netz');
+    assert.equal(await page.title(), 'Basislager – Vorrat und Protein', 'App startet ohne Netz');
     assert.match(await page.textContent('#dayItems'), /Offline-Reis/, 'Daten sind noch da');
     await ctx.setOffline(false);
     await ctx.close();
@@ -389,7 +389,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
       page.waitForEvent('download'),
       page.click('#exp'),
     ]);
-    assert.match(download.suggestedFilename(), /^proviant-\d{4}-\d{2}-\d{2}\.json$/,
+    assert.match(download.suggestedFilename(), /^basislager-\d{4}-\d{2}-\d{2}\.json$/,
       'Dateiname trägt das Datum');
     const datei = path.join(os.tmpdir(), 'sicherung-' + Date.now() + '.json');
     await download.saveAs(datei);
@@ -486,7 +486,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await page.click('#exp');
     await waitFor(page, () => window.__geteilt.length === 1, 'Teilen-Blatt');
     const geteilt = await page.evaluate(() => window.__geteilt[0]);
-    assert.match(geteilt.name, /^proviant-\d{4}-\d{2}-\d{2}\.json$/);
+    assert.match(geteilt.name, /^basislager-\d{4}-\d{2}-\d{2}\.json$/);
     assert.equal(geteilt.typ, 'application/json');
     assert.equal(JSON.parse(geteilt.inhalt).items[0].name, 'Skyr', 'die Daten sind in der Datei');
     assert.equal(await keinDownload, 'kein download', 'es wird nicht zusätzlich heruntergeladen');
@@ -507,7 +507,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
         value: async () => { throw new Error('geht nicht'); } });
     });
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#exp')]);
-    assert.match(dl.suggestedFilename(), /^proviant-\d{4}-\d{2}-\d{2}\.json$/,
+    assert.match(dl.suggestedFilename(), /^basislager-\d{4}-\d{2}-\d{2}\.json$/,
       'Notweg: gewöhnlicher Download');
     await ctx.close();
   });
@@ -572,6 +572,55 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
 
     const v = await page.evaluate(() => window.__app.S().items.map((i) => `${i.name} ${i.qty}`));
     assert.deepEqual(v, ['Magerquark 2000'], 'ein Produkt mit der neuen Menge, nicht zwei');
+    await ctx.close();
+  });
+
+  await t.test('Der Fokus springt nicht unter den tippenden Fingern weg', async () => {
+    // Der Editor setzte den Fokus erst im nächsten Bild. Wer den Dialog
+    // öffnete und sofort losschrieb, verlor mitten im Wort den Cursor an das
+    // Namensfeld – aus „2000“ in der Menge wurde „Magerquark2000“ im Namen.
+    // Dieser Test hat den Fehler als Wackler in jedem dritten Lauf gezeigt;
+    // hier wird er mit Absicht herbeigeführt.
+    const { ctx, page } = await open();
+    await page.evaluate(() => {
+      const s = window.__app.S();
+      s.items = [{
+        id: 'p1', name: 'Magerquark', qty: 1000, unit: 'g', piece: 0, price: 1.49, store: 'Hofer',
+        n: { kcal: 67, prot: 12, carb: 4, sugar: 4, fat: 0.3, fib: 0 }, per: 2, portion: 50,
+        start: window.__app.today(), meal: [],
+      }];
+      window.__app.setS(s);
+    });
+    await page.click('.tabs button[data-v="vorrat"]');
+    await page.click('#stockList .item');
+    await page.waitForSelector('#ed[open]');
+
+    // Zwei Bilder abwarten: danach hat der Dialog den Fokus endgültig gesetzt
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const fokus = await page.evaluate(() => document.activeElement.id || document.activeElement.tagName);
+    assert.notEqual(fokus, 'fName',
+      'bei einem vollständig ausgefüllten Produkt darf der Fokus nirgends hinspringen');
+
+    // Und was der Benutzer tippt, bleibt dort, wo er es hintippt
+    await page.focus('#fQty');
+    await page.evaluate(() => { document.getElementById('fQty').value = '' });
+    await page.keyboard.type('2000', { delay: 1 });
+    const stand = await page.evaluate(() => ({
+      menge: document.getElementById('fQty').value,
+      name: document.getElementById('fName').value,
+    }));
+    assert.deepEqual(stand, { menge: '2000', name: 'Magerquark' },
+      'alles Getippte bleibt im Mengenfeld, der Name unberührt');
+    await ctx.close();
+  });
+
+  await t.test('Bei fehlenden Angaben springt der Fokus trotzdem dorthin', async () => {
+    const { ctx, page } = await open();
+    await page.click('.tabs button[data-v="add"]');
+    await page.click('#aManual');
+    await page.waitForSelector('#ed[open]');
+    await waitFor(page, () => document.activeElement.id === 'fName',
+      'ein leeres neues Produkt setzt den Fokus in das Namensfeld');
     await ctx.close();
   });
 
