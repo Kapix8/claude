@@ -20,14 +20,14 @@ const svg = (pad) => {
   const inner = s * (1 - 2 * pad);
   const o = s * pad;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">
-  <rect width="${s}" height="${s}" fill="#00804f"/>
+  <rect width="${s}" height="${s}" fill="#004225"/>
   <g transform="translate(${o} ${o}) scale(${inner / 512})">
     <!-- Ring: der Eiweiß-Fortschritt -->
-    <circle cx="256" cy="256" r="178" fill="none" stroke="#ffffff" stroke-opacity=".28" stroke-width="44"/>
-    <circle cx="256" cy="256" r="178" fill="none" stroke="#ff7aa8" stroke-width="44" stroke-linecap="round"
+    <circle cx="256" cy="256" r="178" fill="none" stroke="#ffffff" stroke-opacity=".22" stroke-width="44"/>
+    <circle cx="256" cy="256" r="178" fill="none" stroke="#e8c14a" stroke-width="44" stroke-linecap="round"
             stroke-dasharray="1118" stroke-dashoffset="330" transform="rotate(-90 256 256)"/>
     <!-- Einkaufskorb -->
-    <g fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+    <g fill="none" stroke="#eaf4ee" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
       <path d="M168 212h176l-18 112a26 26 0 0 1-26 22h-88a26 26 0 0 1-26-22z"/>
       <path d="M212 212v-26a44 44 0 0 1 88 0v26"/>
     </g>

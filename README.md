@@ -1,4 +1,7 @@
-# Einkauf und Protein
+# Proviant
+
+> Vorrat, Nährwerte und Wochen-Protein planen – für Vorarlberg und das
+> benachbarte Allgäu. Läuft ohne Konto, ohne Abo und ohne Server.
 
 Eine kleine Web-App, um Vorrat, Nährwerte und das Wochen-Eiweiß zu planen.
 Läuft im Handy-Browser, kostet nichts, braucht kein Abo und keinen Server.

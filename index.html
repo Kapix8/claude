@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Einkauf und Protein</title>
+<title>Proviant – Vorrat und Protein</title>
 <meta name="description" content="Vorrat, Nährwerte und Wochen-Protein planen. Barcode scannen, Nährwert-Foto lesen, per Sprache eintragen, Preis-Richtwerte für Vorarlberg und Kaufland.">
-<meta name="theme-color" content="#00804f">
+<meta name="theme-color" content="#004225">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Einkauf+Protein">
+<meta name="apple-mobile-web-app-title" content="Proviant">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -175,7 +175,7 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
 </style>
 </head>
 <body>
-<header class="top"><h1>Einkauf und Protein</h1><span id="sub"></span></header>
+<header class="top"><h1>Proviant</h1><span id="sub"></span></header>
 
 <main>
 <!-- HEUTE -->
@@ -843,6 +843,9 @@ const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const icon = name=>esc(([...String(name||'?').trim()][0]||'?').toUpperCase());
 
 /* ---------- Speicher ---------- */
+// Der Speicherschlüssel bleibt, auch wenn die App inzwischen „Proviant“
+// heißt: Wer sie schon auf dem Handy hat, verlöre beim Umbenennen den
+// ganzen Vorrat. Der Name ist nach außen sichtbar, der Schlüssel nicht.
 const KEY='einkaufProtein.v1';
 try{
   const raw=localStorage.getItem(KEY);
@@ -1677,7 +1680,7 @@ function downloadDatei(text,name){
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
 async function sichern(){
-  const text=JSON.stringify(S,null,1), name='einkauf-protein-'+today()+'.json';
+  const text=JSON.stringify(S,null,1), name='proviant-'+today()+'.json';
   if(istApple&&navigator.canShare){
     let f=null;
     try{f=new File([text],name,{type:'application/json'})}catch(e){}

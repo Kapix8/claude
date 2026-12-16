@@ -93,7 +93,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
 
   await t.test('lädt ohne Skriptfehler und zeigt den leeren Zustand', async () => {
     const { ctx, page } = await open();
-    assert.equal(await page.title(), 'Einkauf und Protein');
+    assert.equal(await page.title(), 'Proviant – Vorrat und Protein');
     await assert.doesNotReject(page.waitForSelector('#dayItems .empty'));
     assert.match(await page.textContent('#dLabel'), /Heute/);
     await ctx.close();
@@ -351,7 +351,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.__app, null, { timeout: 20000 });
-    assert.equal(await page.title(), 'Einkauf und Protein', 'App startet ohne Netz');
+    assert.equal(await page.title(), 'Proviant – Vorrat und Protein', 'App startet ohne Netz');
     assert.match(await page.textContent('#dayItems'), /Offline-Reis/, 'Daten sind noch da');
     await ctx.setOffline(false);
     await ctx.close();
@@ -389,7 +389,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
       page.waitForEvent('download'),
       page.click('#exp'),
     ]);
-    assert.match(download.suggestedFilename(), /^einkauf-protein-\d{4}-\d{2}-\d{2}\.json$/,
+    assert.match(download.suggestedFilename(), /^proviant-\d{4}-\d{2}-\d{2}\.json$/,
       'Dateiname trägt das Datum');
     const datei = path.join(os.tmpdir(), 'sicherung-' + Date.now() + '.json');
     await download.saveAs(datei);
@@ -486,7 +486,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await page.click('#exp');
     await waitFor(page, () => window.__geteilt.length === 1, 'Teilen-Blatt');
     const geteilt = await page.evaluate(() => window.__geteilt[0]);
-    assert.match(geteilt.name, /^einkauf-protein-\d{4}-\d{2}-\d{2}\.json$/);
+    assert.match(geteilt.name, /^proviant-\d{4}-\d{2}-\d{2}\.json$/);
     assert.equal(geteilt.typ, 'application/json');
     assert.equal(JSON.parse(geteilt.inhalt).items[0].name, 'Skyr', 'die Daten sind in der Datei');
     assert.equal(await keinDownload, 'kein download', 'es wird nicht zusätzlich heruntergeladen');
@@ -507,7 +507,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
         value: async () => { throw new Error('geht nicht'); } });
     });
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#exp')]);
-    assert.match(dl.suggestedFilename(), /^einkauf-protein-\d{4}-\d{2}-\d{2}\.json$/,
+    assert.match(dl.suggestedFilename(), /^proviant-\d{4}-\d{2}-\d{2}\.json$/,
       'Notweg: gewöhnlicher Download');
     await ctx.close();
   });
