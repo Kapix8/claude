@@ -28,7 +28,7 @@ const EXPORTS = [
   'wordsToDigits', 'parseEntry', 'splitEntries', 'parseLabel', 'plausible', 'pickNumber',
   // Farben
   'hexNorm', 'hexToHsl', 'hslToHex', 'luminanz', 'kontrast', 'lesbarAuf', 'sicherAuf',
-  'themePalette', 'paletteAus', 'paletteAusFreien', 'pruefePalette', 'themeSanitize',
+  'themePalette', 'paletteAus', 'paletteAusFreien', 'mischen','pruefePalette', 'themeSanitize',
   'THEME_STD', 'PALETTE', 'PAARE', 'FREIE_FARBEN',
 ];
 

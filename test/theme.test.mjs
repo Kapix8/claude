@@ -200,3 +200,59 @@ test('luminanz liefert bekannte Werte', () => {
   assert.equal(Math.round(luminanz('#000000') * 1000), 0);
   assert.ok(luminanz('#808080') > 0.2 && luminanz('#808080') < 0.3);
 });
+
+// Im Einstellungsdialog steht neben jedem Regler ein grosses Viereck, das die
+// eingestellte Farbe zeigt. Die App darf daraus nicht etwas ganz anderes
+// machen, sonst luegt das Viereck. Vor allem muss der Hell-Regler sichtbar
+// etwas bewirken: Stand hier frueher eine feste Helligkeit, konnte man ihn
+// von einem Ende zum anderen ziehen, ohne dass sich die Kopfleiste ruehrte.
+test('der Hell-Regler bewegt die Kopfleiste wirklich', () => {
+  for (const h of [0, 90, 154, 210, 280, 330]) {
+    const werte = [];
+    for (let l = 10; l <= 90; l += 10) {
+      const p = themePalette({ main: hslToHex(h, 80, l), acc: THEME_STD.acc }, 'light');
+      werte.push(luminanz(p.brand));
+    }
+    for (let i = 1; i < werte.length; i++) {
+      assert.ok(werte[i] > werte[i - 1],
+        `Farbton ${h}: die Kopfleiste wird nicht heller, wenn man den Regler hochzieht ` +
+        `(${werte.map((v) => v.toFixed(3)).join(' ')})`);
+    }
+    const spanne = werte[werte.length - 1] - werte[0];
+    assert.ok(spanne > 0.5,
+      `Farbton ${h}: der Regler bewegt die Kopfleiste kaum (Spanne ${spanne.toFixed(2)})`);
+  }
+});
+
+test('die eingestellte Farbe ist auch die, die man sieht', () => {
+  // Kopfleiste und Datenkarte SIND die Hauptfarbe – ausser die Lesbarkeit
+  // zwingt zu einer Abweichung, und dann nur zu einer kleinen.
+  let gleich = 0, geprueft = 0;
+  for (let h = 0; h < 360; h += 20) {
+    for (const l of [12, 25, 40, 60, 80, 92]) {
+      for (const s of [30, 70, 100]) {
+        const main = hslToHex(h, s, l);
+        const p = themePalette({ main, acc: THEME_STD.acc }, 'light');
+        geprueft++;
+        if (p.brand === main) { gleich++; continue; }
+        const a = hexToHsl(main), b = hexToHsl(p.brand);
+        // Bei sehr blassen Farben ist der Farbton ohnehin kaum bestimmt,
+        // darum nur bei kraeftigen Farben darauf bestehen.
+        if (a.s >= 20) {
+          let d = Math.abs(a.h - b.h) % 360; if (d > 180) d = 360 - d;
+          assert.ok(d <= 4, `${main}: der Farbton der Kopfleiste wurde verdreht (${p.brand})`);
+        }
+        // In Luminanz messen, nicht in HSL-Helligkeit: bei gesaettigtem Gelb
+        // liegen die beiden weit auseinander, und die Zahl taeuschte dann
+        // einen Sprung vor, den man gar nicht sieht.
+        const weg = Math.abs(luminanz(p.brand) - luminanz(main));
+        assert.ok(weg <= 0.15,
+          `${main}: die Kopfleiste weicht zu weit ab (${p.brand}, Luminanz um ${weg.toFixed(2)})`);
+      }
+    }
+  }
+  // Gemessen: 91 % exakt, Median der uebrigen 0,01 Luminanz. Die Abweichungen
+  // treffen nur fast weisse Toene, die sich sonst nicht von der Seite abheben.
+  assert.ok(gleich / geprueft > 0.85,
+    `die Kopfleiste ist meist genau die gewaehlte Farbe (war ${gleich}/${geprueft})`);
+});

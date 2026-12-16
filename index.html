@@ -752,19 +752,68 @@ function aufHelligkeit(farbe,grund,ziel){
 function sicherAuf(farbe,grund,ziel){
   return aufHelligkeit(farbe,grund,ziel) || lesbarAuf(grund);
 }
+/** Eine halbdurchsichtige Auflage über einem Grund zu der Farbe verrechnen,
+    die man am Ende wirklich sieht. Die leeren Balken und die Ringspur in der
+    Datenkarte sind solche Auflagen: Sie hellen den Grund auf (oder dunkeln
+    ihn ab), und der Balken darin steht dann NICHT mehr auf der Kartenfarbe.
+    Wer gegen die Karte rechnet statt gegen die Auflage, rechnet zu gut. */
+function mischen(auflage,grund){
+  const m=/^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(String(auflage).replace(/\s/g,''));
+  if(!m) return hexNorm(auflage)||grund;
+  const a=parseFloat(m[4]), g=hexNorm(grund)||'#000000';
+  const teil=i=>parseInt(g.slice(1+i*2,3+i*2),16);
+  return '#'+[0,1,2].map(i=>Math.round(teil(i)*(1-a)+Number(m[i+1])*a)
+    .toString(16).padStart(2,'0')).join('');
+}
 /** Eine Farbe, die auf ZWEI Gründen lesbar sein muss. Das blasse Akzentfeld
     (die kleinen Quadrate mit dem Buchstaben, die Zusammenfassung im Editor)
     trägt dieselbe Schrift wie die Karte – also muss sie auf beidem tragen. */
 function sicherAufBeiden(farbe,grundA,grundB,ziel){
-  const {h,s}=hexToHsl(farbe), start=hexToHsl(farbe).l;
+  return sicherAufAllen(farbe,[grundA,grundB],ziel) || lesbarAuf(grundA);
+}
+/** Dasselbe für beliebig viele Gründe. Gibt null zurück, wenn es im ganzen
+    Helligkeitsbereich dieses Farbtons keine Farbe gibt, die auf allen trägt –
+    dann muss der Aufrufer etwas anderes nachgeben, nicht diese Farbe. */
+function sicherAufAllen(farbe,gruende,ziel){
+  const {h,s,l:start}=hexToHsl(farbe);
   for(let d=0;d<=100;d++){
     for(const l of (d===0?[start]:[start-d,start+d])){
       if(l<0||l>100) continue;
       const k=hslToHex(h,s,l);
-      if(kontrast(k,grundA)>=ziel&&kontrast(k,grundB)>=ziel) return k;
+      if(gruende.every(g=>kontrast(k,g)>=ziel)) return k;
     }
   }
-  return lesbarAuf(grundA);
+  return null;
+}
+/** Balken und leere Spur in der Datenkarte hängen voneinander ab: Die Spur
+    hellt die Karte auf, und je näher sie dadurch an die Balkenfarbe rückt,
+    desto schlechter sieht man den Balken. Auf einer mittelhellen Karte
+    verträgt eine kräftige Spur überhaupt keinen Balken mehr. Darum wird hier
+    die Spur so weit zurückgenommen, bis beides zusammen aufgeht. */
+function balkenUndSpur(hero,wunsch){
+  const auf=spurStufe(hero);
+  for(let a=18;a>=4;a--){
+    const t=auf(a), r=auf(Math.min(99,Math.round(a*1.22)));
+    const g=sicherAufAllen(wunsch,[hero,t,r],3);
+    if(g) return {gold:g,track:t,ring:r};
+  }
+  // Nirgends eine Lösung: lieber gar keine sichtbare Spur als ein Balken,
+  // den man nicht erkennt.
+  return {gold:sicherAuf(wunsch,hero,3),track:auf(3),ring:auf(4)};
+}
+function spurStufe(hero){
+  const richtung = luminanz(hero)<=0.35 ? '255,255,255' : '0,0,0';
+  return a => mischen('rgba('+richtung+',.'+String(a).padStart(2,'0')+')',hero);
+}
+/** Dasselbe, wenn die Balkenfarbe feststeht, weil sie einzeln gesetzt wurde:
+    dann kann nur noch die Spur nachgeben. */
+function spurFuer(hero,gold){
+  const auf=spurStufe(hero);
+  for(let a=18;a>=4;a--){
+    const t=auf(a), r=auf(Math.min(99,Math.round(a*1.22)));
+    if(kontrast(gold,t)>=3&&kontrast(gold,r)>=3) return {track:t,ring:r};
+  }
+  return {track:auf(3),ring:auf(4)};
 }
 /** Eine Fläche, auf der auch Schrift stehen soll – ein Knopf etwa.
     Sie muss zweierlei schaffen: genug Kontrast gegen den Grund, auf dem sie
@@ -829,6 +878,8 @@ const PAARE=[
   ['hero-ink','hero',4.5,'Schrift auf der Datenkarte'],
   ['hero-mute','hero',4.5,'graue Schrift auf der Datenkarte'],
   ['gold','hero',3,'Balken auf der Datenkarte'],
+  ['gold','hero-track',3,'Balken in der leeren Spur'],
+  ['gold','hero-ring',3,'Ring auf der Datenkarte'],
   ['acc','bg',3,'Knopffläche auf der Seite'],
   ['acc','card',3,'Knopffläche auf einer Karte'],
   ['line','bg',1.2,'Linien auf der Seite'],
@@ -841,7 +892,9 @@ function pruefePalette(p){
   const schlecht=[];
   for(const [v,h,min,was] of PAARE){
     if(!p[v]||!p[h]||String(p[v]).startsWith('rgba')) continue;
-    const k=kontrast(p[v],p[h]);
+    // Eine halbdurchsichtige Auflage liegt immer auf der Datenkarte.
+    const grund=String(p[h]).startsWith('rgba') ? mischen(p[h],p.hero) : p[h];
+    const k=kontrast(p[v],grund);
     if(k+0.05<min) schlecht.push({vorn:v,hinten:h,ist:Math.round(k*100)/100,soll:min,was});
   }
   return schlecht;
@@ -850,7 +903,8 @@ function pruefePalette(p){
 /** Baut aus Haupt- und Akzentfarbe eine ganze Palette. */
 function paletteAus(main,acc,schema){
   const dunkel=schema==='dark';
-  const M=hexToHsl(hexNorm(main)||THEME_STD.main);
+  const main0=hexNorm(main)||THEME_STD.main;
+  const M=hexToHsl(main0);
   const A=hexToHsl(hexNorm(acc)||THEME_STD.acc);
 
   // Seite und Karten: ein Hauch der Hauptfarbe, sonst wirkt alles beliebig.
@@ -861,18 +915,19 @@ function paletteAus(main,acc,schema){
   // Graue Schrift muss 4,5:1 auf der Karte schaffen – das ist der engere Grund.
   const mute = sicherAuf(hslToHex(M.h,Math.min(M.s,20),dunkel?66:40),card,4.5);
 
-  // Die Datenkarte trägt den Akzent als Fläche. Sie muss darum deutlich
-  // dunkler oder heller sein als der Akzent – sonst verschwinden die Balken.
-  // Gold auf hellem Grund schafft als Fläche nie 3:1; darum ist die Karte
-  // immer kräftig in der Hauptfarbe gehalten.
-  const heroL = luminanz(hslToHex(A.h,A.s,A.l))>0.35 ? (dunkel?14:18) : (dunkel?82:88);
-  const hero  = flaecheMitSchrift(hslToHex(M.h,Math.max(M.s,25),heroL),bg,1,4.5);
+  // Kopfleiste und Datenkarte SIND die gewählte Hauptfarbe. Sie weichen nur
+  // so weit von ihr ab, wie die Lesbarkeit es erzwingt: auf ihnen steht
+  // Schrift (4,5:1), und sie müssen sich von der Seite abheben (1,15:1).
+  // Dadurch bewegt der Hell-Regler sichtbar die Kopfleiste – stünde hier
+  // eine feste Helligkeit, zöge man ihn und nichts geschähe.
+  const hero  = flaecheMitSchrift(main0,bg,1.15,4.5);
   const brand = hero;
 
-  // Knopffläche: muss 3:1 gegen die Karte tragen und die Hauptfarbe bleiben.
-  const acc1  = flaecheMitSchrift(hslToHex(M.h,Math.max(M.s,30),dunkel?42:26),card,3,4.5);
-  const accT  = sicherAuf(hslToHex(M.h,Math.max(M.s,30),dunkel?70:26),card,4.5);
-  const gold  = sicherAuf(hslToHex(A.h,A.s,A.l),hero,3);
+  // Knopffläche: ebenfalls die Hauptfarbe, muss 3:1 gegen die Karte tragen.
+  const acc1  = flaecheMitSchrift(main0,card,3,4.5);
+  const accT  = sicherAuf(main0,card,4.5);
+  const bs    = balkenUndSpur(hero,hslToHex(A.h,A.s,A.l));
+  const gold  = bs.gold;
   // Blasse Fläche in der Akzentfarbe (die kleinen Quadrate mit dem Buchstaben,
   // die Zusammenfassung im Editor). Auf ihr steht Text, also muss sie die
   // normale Schriftfarbe tragen – sonst verschwindet der Buchstabe darin.
@@ -889,8 +944,7 @@ function paletteAus(main,acc,schema){
     acc:acc1,'acc-t':accT,acc2,gold,'gold-t':goldT,
     brand,hero,'hero-ink':heroInk,'hero-mute':heroMute,
     'on-acc':lesbarAuf(acc1),'on-brand':lesbarAuf(brand),
-    'hero-track':aufHell?'rgba(0,0,0,.14)':'rgba(255,255,255,.18)',
-    'hero-ring':aufHell?'rgba(0,0,0,.16)':'rgba(255,255,255,.22)',
+    'hero-track':bs.track,'hero-ring':bs.ring,
     over:sicherAuf(hslToHex(14,85,dunkel?72:62),hero,3),
     warn:sicherAuf(hslToHex(32,90,dunkel?62:34),card,4.5),
     bad:sicherAuf(hslToHex(0,72,dunkel?75:42),card,4.5),
@@ -905,6 +959,7 @@ function paletteAusFreien(c){
   const brand=g('brand','#004225'), hero=g('hero','#004225'), warn=g('warn','#8a4b00');
   const mute=g('mute','#5a6661');
   const aufHell=luminanz(hero)>0.35;
+  const sp=spurFuer(hero,gold);
   const acc2frei=sicherAuf(hslToHex(hexToHsl(gold).h,Math.min(hexToHsl(gold).s,70),luminanz(bg)>0.35?90:16),ink,4.5);
   return {
     bg,card,ink,mute,line,acc,gold,brand,hero,warn,
@@ -914,8 +969,7 @@ function paletteAusFreien(c){
     'hero-ink':lesbarAuf(hero),
     'hero-mute':sicherAuf(hslToHex(hexToHsl(hero).h,20,aufHell?30:80),hero,4.5),
     'on-acc':lesbarAuf(acc),'on-brand':lesbarAuf(brand),
-    'hero-track':aufHell?'rgba(0,0,0,.14)':'rgba(255,255,255,.18)',
-    'hero-ring':aufHell?'rgba(0,0,0,.16)':'rgba(255,255,255,.22)',
+    'hero-track':sp.track,'hero-ring':sp.ring,
     over:sicherAuf(hslToHex(14,85,aufHell?45:72),hero,3),
     bad:sicherAuf(hslToHex(0,72,luminanz(card)>0.35?42:75),card,4.5),
   };
@@ -2455,13 +2509,13 @@ F('imp').onchange=async e=>{
   try{
     const o=JSON.parse(await f.text());
     if(!o||typeof o!=='object'||!Array.isArray(o.items)) throw new Error('Format');
-    setState(sanitize(o));save();render();renderSearch();toast('Wiederhergestellt');
+    setState(sanitize(o));save();applyTheme();render();renderSearch();toast('Wiederhergestellt');
   }catch(err){toast('Datei passt nicht')}
 };
 F('wipe').onclick=()=>{
   const b=F('wipe');
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Sicher? Nochmal tippen';setTimeout(()=>{b.dataset.sure='';b.textContent='Alles löschen'},3000);return}
-  setState(DEF());save();b.dataset.sure='';b.textContent='Alles löschen';render();renderSearch();toast('Alles gelöscht');
+  setState(DEF());save();applyTheme();b.dataset.sure='';b.textContent='Alles löschen';render();renderSearch();toast('Alles gelöscht');
 };
 
 /* ---------- PWA ---------- */

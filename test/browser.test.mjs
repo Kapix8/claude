@@ -752,6 +752,93 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.close();
   });
 
+  // Das Kopf-Skript malt die gespeicherten Farben, bevor die App läuft – sonst
+  // blitzt bei jedem Start kurz Grün auf. Es prüft dabei jeden Eintrag und
+  // bricht beim kleinsten Zweifel ab. Lehnt es ab, was die App selbst
+  // geschrieben hat, wirkt es nie, und niemand merkt es: die App malt gleich
+  // darauf ohnehin richtig. Darum hier der echte gespeicherte Text gegen die
+  // echten Regeln aus dem Kopf.
+  await t.test('das Kopf-Skript nimmt an, was die App speichert', async () => {
+    const quelle = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    const kopf = quelle.slice(0, quelle.indexOf('<style>'));
+    const rahmen = new RegExp(/var m=\/(\^.*?)\/\.exec/.exec(kopf)[1]);
+    const erlaubt = new RegExp(/var erlaubt=\/(\^.*?)\/;/.exec(kopf)[1]);
+    const wert = new RegExp(/var wert=\/(\^.*?)\/i;/.exec(kopf)[1], 'i');
+
+    const faelle = [
+      ['Standard', { main: '#004225', acc: '#e8c14a', mode: 'auto', full: false, colors: null }],
+      ['eigene Farben', { main: '#4a2b5c', acc: '#ff9e6d', mode: 'auto', full: false, colors: null }],
+      ['fest hell', { main: '#2c0042', acc: '#e8c14a', mode: 'light', full: false, colors: null }],
+      ['fest dunkel', { main: '#ff4f00', acc: '#14b8b8', mode: 'dark', full: false, colors: null }],
+    ];
+    for (const dunkel of [false, true]) {
+      for (const [name, theme] of faelle) {
+        const { ctx, page } = await open({ colorScheme: dunkel ? 'dark' : 'light' });
+        const gespeichert = await page.evaluate((th) => {
+          const a = window.__app, s = a.S();
+          s.theme = th; a.setS(s);
+          return localStorage.getItem('basislager.themeCss.v1');
+        }, theme);
+        const wo = `${name}, Handy ${dunkel ? 'dunkel' : 'hell'}`;
+        assert.ok(gespeichert, `${wo}: es wurde überhaupt etwas gespeichert`);
+        const m = rahmen.exec(gespeichert);
+        assert.ok(m, `${wo}: der Rahmen passt – war: ${gespeichert.slice(0, 80)}`);
+        for (const stueck of m[2].split(';')) {
+          if (!stueck) continue;
+          const i = stueck.indexOf(':');
+          const k = stueck.slice(0, i), v = stueck.slice(i + 1);
+          assert.ok(erlaubt.test(k), `${wo}: „${k}“ steht in der Erlaubnisliste des Kopf-Skripts`);
+          assert.ok(wert.test(v), `${wo}: „${k}: ${v}“ ist eine Form, die das Kopf-Skript annimmt`);
+        }
+        await ctx.close();
+      }
+    }
+  });
+
+  // Nach dem Einlesen einer Sicherung und nach „Alles löschen“ muss die App die
+  // Farben neu auftragen. Fehlt das, bleiben die alten bis zum Neuladen stehen.
+  await t.test('Wiederherstellen und Löschen tragen die Farben neu auf', async () => {
+    const { ctx, page } = await open();
+    const kopfFarbe = () => page.evaluate(() =>
+      getComputedStyle(document.querySelector('.top')).backgroundColor);
+
+    await page.evaluate(() => {
+      const a = window.__app, s = a.S();
+      s.theme = { main: '#2c0042', acc: '#e8c14a', mode: 'auto', full: false, colors: null };
+      a.setS(s);
+    });
+    const violett = await kopfFarbe();
+    assert.notEqual(violett, 'rgb(0, 66, 37)', 'die eigene Farbe steht');
+
+    // Eine echte Sicherungsdatei über den echten Knopf einlesen – nicht über
+    // window.__app, sonst prüft der Test den Pfad gar nicht, um den es geht.
+    const sicherung = JSON.parse(await page.evaluate(() => JSON.stringify(window.__app.S())));
+    sicherung.theme = { main: '#004225', acc: '#e8c14a', mode: 'auto', full: false, colors: null };
+    const datei = path.join(os.tmpdir(), `basislager-test-${process.pid}.json`);
+    fs.writeFileSync(datei, JSON.stringify(sicherung));
+    await page.setInputFiles('#imp', datei);
+    await page.waitForFunction(() =>
+      getComputedStyle(document.querySelector('.top')).backgroundColor === 'rgb(0, 66, 37)',
+      null, { timeout: 4000 }).catch(() => {});
+    fs.unlinkSync(datei);
+    assert.equal(await kopfFarbe(), 'rgb(0, 66, 37)',
+      'nach dem Einlesen steht sofort die Farbe aus der Sicherung, nicht die alte');
+
+    // Und „Alles löschen“ (zweimal tippen) muss ebenfalls sofort zurückfärben
+    await page.evaluate(() => {
+      const a = window.__app, s = a.S();
+      s.theme = { main: '#2c0042', acc: '#e8c14a', mode: 'auto', full: false, colors: null };
+      a.setS(s);
+    });
+    assert.notEqual(await kopfFarbe(), 'rgb(0, 66, 37)', 'wieder eine eigene Farbe');
+    await page.click('.tabs button[data-v="ziele"]');
+    await page.click('#wipe');
+    await page.click('#wipe');
+    assert.equal(await kopfFarbe(), 'rgb(0, 66, 37)',
+      'nach „Alles löschen“ steht sofort wieder Grün, nicht die eigene Farbe');
+    await ctx.close();
+  });
+
   await t.test('insgesamt keine Skriptfehler', () => {
     assert.deepEqual(errors, [], 'Skriptfehler:\n' + errors.join('\n'));
   });
