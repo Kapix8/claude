@@ -25,6 +25,7 @@ const EXPORTS = [
   'grams', 'perDayG', 'coverDays', 'activeOn', 'dayFactor', 'emptyOn', 'dayTotals',
   'guessMeal', 'mealKeys', 'normMeals', 'mealPlan', 'mealTotals',
   'findFood', 'logPrice', 'priceAt', 'priceAuto', 'produktName',
+  'vorratSchluessel', 'vorratGruppen',
   'wordsToDigits', 'parseEntry', 'splitEntries', 'parseLabel', 'plausible', 'pickNumber',
   // Farben
   'hexNorm', 'hexToHsl', 'hslToHex', 'luminanz', 'kontrast', 'lesbarAuf', 'sicherAuf',

@@ -67,6 +67,30 @@ iPhone / iPad:     Teilen-Symbol  ->  "Zum Home-Bildschirm"
 Danach laeuft sie auch ohne Internet. Nur die Barcode-Suche braucht Netz.
 
 
+Mehrere vom Gleichen im Vorrat
+------------------------------
+Hast du dieselbe Sache mehrfach da - fuenf Becher Magerquark zum
+Beispiel -, steht sie nur einmal in der Liste, mit einem gruenen
+
+    Magerquark  x5
+
+daneben. Darunter die Gesamtmenge und was alles zusammen gekostet hat.
+
+Tippst du darauf, klappt die Gruppe auf, und du siehst jede Packung
+einzeln ("1. Packung", "2. Packung", ...). Dort tippst du eine an und
+aenderst sie wie gewohnt. Nochmal auf die Kopfzeile tippen klappt
+wieder zu.
+
+Zusammengefasst wird nur, was wirklich gleich ist: derselbe Name UND
+dieselbe Packungsgroesse. Ein Kilo Magerquark bleibt also eine eigene
+Zeile neben den 500-g-Bechern. Gross- und Kleinschreibung spielt keine
+Rolle.
+
+Steht in der Kopfzeile "verschieden" statt einer Reichweite, dann sind
+die Packungen unterschiedlich weit aufgebraucht - klapp sie auf, dann
+siehst du es je Packung.
+
+
 Farben selbst einstellen
 ------------------------
 Oben rechts in der Kopfleiste sitzt ein Zahnrad. Dahinter stellst du die

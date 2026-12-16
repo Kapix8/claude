@@ -285,3 +285,44 @@ test('fmtDay beschriftet gestern, heute, morgen', () => {
   assert.match(fmtDay('2026-01-05'), /^Mo, 5\.1\.$/);
   assert.equal(fmtDay('Unsinn'), '—');
 });
+
+// Wer fünf Becher Magerquark im Vorrat hat, soll nicht fünf gleiche Zeilen
+// sehen. Gleich heisst: derselbe Name UND dieselbe Packungsgroesse – ein Kilo
+// Magerquark ist etwas anderes als ein 500-g-Becher, auch wenn dasselbe
+// drinsteckt.
+test('Vorrat: gleiche Packungen landen in einer Gruppe', () => {
+  const g = core.vorratGruppen([
+    { id: '1', name: 'Magerquark', qty: 500, unit: 'g' },
+    { id: '2', name: 'Magerquark', qty: 500, unit: 'g' },
+    { id: '3', name: 'Magerquark', qty: 1000, unit: 'g' },
+    { id: '4', name: 'Haferflocken', qty: 1000, unit: 'g' },
+  ]);
+  assert.deepEqual(g.map((x) => x.items.length), [2, 1, 1],
+    'zwei 500er zusammen, das Kilo und die Haferflocken je für sich');
+  assert.deepEqual(g[0].items.map((i) => i.id), ['1', '2']);
+});
+
+test('Vorrat: Gross- und Kleinschreibung und Leerzeichen trennen nicht', () => {
+  const g = core.vorratGruppen([
+    { id: '1', name: 'Magerquark', qty: 500, unit: 'g' },
+    { id: '2', name: '  magerquark ', qty: 500, unit: 'g' },
+    { id: '3', name: 'Mager  quark', qty: 500, unit: 'g' },
+  ]);
+  assert.equal(g.length, 2, '„Magerquark“ und „ magerquark “ sind dasselbe');
+  assert.equal(g[0].items.length, 2);
+  assert.equal(g[1].items.length, 1, '„Mager quark“ mit Lücke ist etwas anderes');
+});
+
+test('Vorrat: verschiedene Einheiten bleiben getrennt', () => {
+  const g = core.vorratGruppen([
+    { id: '1', name: 'Ei', qty: 6, unit: 'stk' },
+    { id: '2', name: 'Ei', qty: 6, unit: 'g' },
+  ]);
+  assert.equal(g.length, 2, '6 Stück und 6 Gramm sind nicht dasselbe');
+});
+
+test('Vorrat: ohne Eintraege keine Gruppen, und nichts stürzt ab', () => {
+  assert.deepEqual(core.vorratGruppen([]), []);
+  assert.deepEqual(core.vorratGruppen(null), []);
+  assert.deepEqual(core.vorratGruppen([{}]).length, 1, 'auch ein leerer Eintrag bekommt eine Gruppe');
+});

@@ -171,6 +171,13 @@ const DATEN = (theme) => {
       n: { kcal: 370, prot: 13.5, carb: 59, sugar: 1, fat: 7, fib: 10 }, per: 1, portion: 80, start: a.addDays(a.today(), 7), meal: [] },
     { id: 'a5', name: 'Eier', qty: 10, unit: 'stk', piece: 60, price: 3.49, store: 'Billa',
       n: { kcal: 143, prot: 13, carb: 1, sugar: 1, fat: 10, fib: 0 }, per: 2, portion: 0, start: a.today(), meal: [] },
+    // drei gleiche Becher: daraus wird eine Gruppe mit der Zahl-Plakette
+    { id: 'a6', name: 'Skyr', qty: 450, unit: 'g', piece: 0, price: 1.99, store: 'Hofer',
+      n: { kcal: 63, prot: 11, carb: 4, sugar: 4, fat: 0.2, fib: 0 }, per: 1, portion: 150, start: a.today(), meal: ['f'] },
+    { id: 'a7', name: 'Skyr', qty: 450, unit: 'g', piece: 0, price: 1.99, store: 'Hofer',
+      n: { kcal: 63, prot: 11, carb: 4, sugar: 4, fat: 0.2, fib: 0 }, per: 1, portion: 150, start: a.today(), meal: ['f'] },
+    { id: 'a8', name: 'Skyr', qty: 450, unit: 'g', piece: 0, price: 1.99, store: 'Hofer',
+      n: { kcal: 63, prot: 11, carb: 4, sugar: 4, fat: 0.2, fib: 0 }, per: 1, portion: 150, start: a.today(), meal: ['f'] },
   ];
   s.list = [
     { id: 'l1', name: 'Skyr', qty: 1000, unit: 'g', done: false },
@@ -230,9 +237,13 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
       ['neu', async () => { await page.click('.tabs button[data-v="add"]') }],
       ['einkauf', async () => { await page.click('.tabs button[data-v="einkauf"]') }],
       ['ziele', async () => { await page.click('.tabs button[data-v="ziele"]') }],
+      ['Vorrat aufgeklappt', async () => {
+        await page.click('.tabs button[data-v="vorrat"]');
+        await page.click('#stockList .item[data-grp]');
+      }],
       ['Produkt bearbeiten', async () => {
         await page.click('.tabs button[data-v="vorrat"]');
-        await page.click('#stockList .item');
+        await page.click('#stockList .item[data-id]');
       }],
       ['Listeneintrag bearbeiten', async () => {
         await page.click('#edClose').catch(() => {});

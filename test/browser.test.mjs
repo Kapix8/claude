@@ -889,6 +889,60 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.close();
   });
 
+  // Fünf gleiche Becher sollen eine Zeile mit „×5“ sein, nicht fünf Zeilen.
+  // Antippen klappt auf, dann ist jede Packung einzeln zu bearbeiten.
+  await t.test('Vorrat fasst gleiche Packungen zu einer Zeile zusammen', async () => {
+    const { ctx, page } = await open();
+    await page.evaluate(() => {
+      const a = window.__app, s = a.S();
+      const becher = (i) => ({ id: 'q' + i, name: 'Magerquark', qty: 500, unit: 'g',
+        price: 1.19, store: 'Hofer', n: { kcal: 67, prot: 12, carb: 4, fat: 0.2 } });
+      s.items = [becher(1), becher(2), becher(3), becher(4), becher(5),
+        { id: 'h', name: 'Haferflocken', qty: 1000, unit: 'g', n: { kcal: 370, prot: 13 } }];
+      a.setS(s);
+    });
+    await page.click('.tabs button[data-v="vorrat"]');
+    assert.equal(await page.locator('#stockList .item').count(), 2,
+      'aus sechs Eintraegen werden zwei Zeilen');
+    assert.match(await page.textContent('#stockList .item[data-grp]'), /×5/,
+      'und an der Gruppe steht, wie viele es sind');
+
+    await page.click('#stockList .item[data-grp]');
+    assert.equal(await page.locator('#stockList .item.sub').count(), 5,
+      'aufgeklappt stehen die fuenf einzeln da');
+    assert.equal(await page.getAttribute('#stockList .item[data-grp]', 'aria-expanded'), 'true');
+    const dritte = page.locator('#stockList .item.sub').nth(2);
+    assert.match(await dritte.textContent(), /3\. Packung/,
+      'nummeriert statt fuenfmal denselben Namen');
+
+    await dritte.click();
+    await page.waitForSelector('#ed[open]');
+    assert.equal(await page.inputValue('#fName'), 'Magerquark',
+      'und jede einzelne laesst sich bearbeiten wie zuvor');
+    await page.click('#edClose');
+
+    await page.click('#stockList .item[data-grp]');
+    assert.equal(await page.locator('#stockList .item.sub').count(), 0, 'und wieder zuklappen');
+    await ctx.close();
+  });
+
+  await t.test('Vorrat: eine einzelne Packung bleibt eine gewoehnliche Zeile', async () => {
+    const { ctx, page } = await open();
+    await page.evaluate(() => {
+      const a = window.__app, s = a.S();
+      s.items = [{ id: 'h', name: 'Haferflocken', qty: 1000, unit: 'g', n: { kcal: 370, prot: 13 } }];
+      a.setS(s);
+    });
+    await page.click('.tabs button[data-v="vorrat"]');
+    assert.equal(await page.locator('#stockList .item[data-grp]').count(), 0,
+      'kein Aufklapper, wo es nichts aufzuklappen gibt');
+    assert.match(await page.textContent('#stockList .item'), /Haferflocken/);
+    await page.click('#stockList .item');
+    await page.waitForSelector('#ed[open]');
+    assert.equal(await page.inputValue('#fName'), 'Haferflocken');
+    await ctx.close();
+  });
+
   await t.test('insgesamt keine Skriptfehler', () => {
     assert.deepEqual(errors, [], 'Skriptfehler:\n' + errors.join('\n'));
   });

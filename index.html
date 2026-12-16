@@ -205,6 +205,12 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .item .tx span{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
 .item .pr{text-align:right;font-size:14px;flex:none}
 .item .pr b{display:block;color:var(--gold-t);font-size:16px}
+.pill.zahl,.item .tx .pill.zahl{background:var(--acc);color:var(--on-acc);font-weight:700}
+.pfeil{width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);
+  transform:rotate(45deg) translate(-3px,-3px);flex:none;align-self:center}
+.item.grp.auf .pfeil{transform:rotate(225deg) translate(-2px,-2px)}
+.item.sub{padding-left:16px;border-left:3px solid var(--line);margin-left:6px}
+.item.sub .ic{width:34px;height:34px;font-size:14px}
 .pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--line);color:var(--ink);margin-left:4px;vertical-align:middle;white-space:nowrap}
 .chips{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}
 .chips legend{padding:0;margin-bottom:6px;font-size:13px;color:var(--mute);font-weight:600}
@@ -1375,6 +1381,29 @@ function parseLabel(text){
   return n;
 }
 
+/** Gleiche Dinge im Vorrat zu einer Zeile zusammenfassen.
+    Gleich heisst: derselbe Name UND dieselbe Packungsgroesse. Wer drei Becher
+    Magerquark und dazu ein Kilo Magerquark hat, soll beides getrennt sehen –
+    das sind zwei verschiedene Packungen, auch wenn dasselbe drin ist.
+    Gross- und Kleinschreibung und Leerzeichen am Rand zaehlen nicht mit. */
+function vorratSchluessel(it){
+  const name=String((it&&it.name)||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const menge=num(it&&it.qty), einheit=String((it&&it.unit)||'').toLowerCase();
+  return name+'|'+(menge>0?menge:0)+'|'+einheit;
+}
+/** Die Eintraege zu Gruppen bündeln, in der Reihenfolge, in der sie kommen.
+    Jede Gruppe: {key, items}. Eine Gruppe mit einem einzigen Eintrag bleibt
+    eine Gruppe – die Anzeige stellt sie dann einfach wie bisher dar. */
+function vorratGruppen(items){
+  const nach=new Map();
+  for(const it of (items||[])){
+    const k=vorratSchluessel(it);
+    if(nach.has(k)) nach.get(k).items.push(it);
+    else nach.set(k,{key:k,items:[it]});
+  }
+  return [...nach.values()];
+}
+
 /* @core-end */
 
 /* ---------- DOM-Helfer ---------- */
@@ -2031,23 +2060,70 @@ function renderHeute(){
     : `<div class="card"><p class="mute" style="margin:0">Sobald Produkte auf Tagesportionen verteilt sind, stehen sie hier nach Frühstück, Mittag, Abend und Snack sortiert. Die Mahlzeit kannst du bei jedem Produkt selbst wählen.</p></div>`;
   F('sub').textContent='Woche Ø '+fmt0(sum/7)+' g';
 }
+// Welche Gruppen im Vorrat gerade aufgeklappt sind. Bewusst nur im Arbeits-
+// speicher: Beim nächsten Start soll die Liste wieder aufgeräumt dastehen.
+let vorratOffen=new Set();
+/** Die Plakette rechts neben dem Namen: wie lange reicht das noch? */
+function vorratStatus(it){
+  const c=coverDays(it), start=safeYmd(it.start), empty=emptyOn(it);
+  const left=empty?diffDays(today(),empty):0;
+  return !c?'<span class="pill">nur Vorrat</span>'
+    :diffDays(today(),start)>0?'<span class="pill">ab '+esc(fmtDay(start))+'</span>'
+    :left>0?'<span class="pill g">noch '+left+' T</span>'
+    :'<span class="pill">aufgebraucht</span>';
+}
+/** Eine einzelne Zeile, so wie der Vorrat sie immer schon gezeigt hat.
+    Steht sie unter einer Gruppe, trägt sie statt des Namens ihre Nummer:
+    den Namen hat die Kopfzeile schon, fünfmal „Magerquark“ untereinander
+    wäre genau die Zumüllerei, die das Zusammenfassen beseitigen soll. */
+function vorratZeile(it,nr){
+  const c=coverDays(it), g=grams(it), inGruppe=nr>0;
+  const titel=inGruppe?nr+'. Packung':esc(it.name);
+  const marke=inGruppe?String(nr):icon(it.name);
+  const menge=inGruppe?'':fmt0(g)+' g';
+  const rest=[menge,it.price?eur(num(it.price)):'',it.store?esc(it.store):'',
+    c?esc(fmt1(it.per))+'× '+fmt1(it.portion)+' g am&nbsp;Tag':''].filter(Boolean).join(' · ');
+  // In der Gruppe steht „Eiweiß/Tag“ schon in der Kopfzeile. Fünfmal
+  // dieselbe Beschriftung untereinander nimmt nur den Platz weg, den der
+  // Name und die Plakette brauchen, um in eine Zeile zu passen.
+  const rechts=c?`<b>${fmt1(perDayG(it)*num(it.n.prot)/100)} g</b>${inGruppe?'':'Eiweiß/Tag'}`:'<b>–</b>';
+  return `<div class="item${inGruppe?' sub':''}" data-id="${esc(it.id)}" role="button" tabindex="0"><div class="ic">${marke}</div>
+    <div class="tx"><b>${titel} ${vorratStatus(it)}</b><span>${rest||'&nbsp;'}</span></div>
+    <div class="pr">${rechts}</div></div>`;
+}
+/** Die Kopfzeile einer Gruppe: einmal der Name, daneben wie viele es sind. */
+function vorratKopf(gr){
+  const n=gr.items.length, erst=gr.items[0];
+  const g=gr.items.reduce((a,it)=>a+grams(it),0);
+  const preis=gr.items.reduce((a,it)=>a+num(it.price),0);
+  const prot=gr.items.reduce((a,it)=>a+(coverDays(it)?perDayG(it)*num(it.n.prot)/100:0),0);
+  // Nur was für alle gilt, darf in der Kopfzeile stehen – sonst führt sie
+  // in die Irre. Bei verschiedenen Ständen sagt sie das lieber.
+  const stat=gr.items.map(vorratStatus);
+  const status=stat.every(x=>x===stat[0])?stat[0]:'<span class="pill">verschieden</span>';
+  const laden=gr.items.every(it=>it.store===erst.store)&&erst.store?' · '+esc(erst.store):'';
+  const offen=vorratOffen.has(gr.key);
+  return `<div class="item grp${offen?' auf':''}" data-grp="${esc(gr.key)}" role="button" tabindex="0" aria-expanded="${offen}">
+    <div class="ic">${icon(erst.name)}</div>
+    <div class="tx"><b>${esc(erst.name)} <span class="pill zahl">×${n}</span></b><span>${status} ${n}× ${fmt0(grams(erst))} g = ${fmt0(g)} g${preis?' · '+eur(preis):''}${laden}</span></div>
+    <div class="pr">${prot>0?`<b>${fmt1(prot)} g</b>Eiweiß/Tag`:''}</div>
+    <span class="pfeil" aria-hidden="true"></span></div>`;
+}
 function renderVorrat(){
   const its=[...S.items].sort((a,b)=>(perDayG(b)>0)-(perDayG(a)>0)||String(a.name).localeCompare(String(b.name),'de'));
   if(!its.length){
     F('stockList').innerHTML=`<div class="empty"><b>Vorrat ist leer</b>Füge dein erstes Produkt hinzu.<br><br><button class="pri" data-go="add">Produkt hinzufügen</button></div>`;
     return;
   }
-  F('stockList').innerHTML=its.map(it=>{
-    const c=coverDays(it), g=grams(it), start=safeYmd(it.start);
-    const empty=emptyOn(it);
-    const left=empty?diffDays(today(),empty):0;
-    const status=!c?'<span class="pill">nur Vorrat</span>'
-      :diffDays(today(),start)>0?'<span class="pill">ab '+esc(fmtDay(start))+'</span>'
-      :left>0?'<span class="pill g">noch '+left+' T</span>'
-      :'<span class="pill">aufgebraucht</span>';
-    return `<div class="item" data-id="${esc(it.id)}" role="button" tabindex="0"><div class="ic">${icon(it.name)}</div>
-    <div class="tx"><b>${esc(it.name)} ${status}</b><span>${fmt0(g)} g${it.price?' · '+eur(num(it.price)):''}${it.store?' · '+esc(it.store):''}${c?' · '+esc(fmt1(it.per))+'× '+fmt1(it.portion)+' g am&nbsp;Tag':''}</span></div>
-    <div class="pr">${c?`<b>${fmt1(perDayG(it)*num(it.n.prot)/100)} g</b>Eiweiß/Tag`:'<b>–</b>'}</div></div>`;
+  const gruppen=vorratGruppen(its);
+  // Zugeklappte Gruppen, die es nicht mehr gibt, nicht ewig mitschleppen
+  const da=new Set(gruppen.map(g=>g.key));
+  for(const k of [...vorratOffen]) if(!da.has(k)) vorratOffen.delete(k);
+  F('stockList').innerHTML=gruppen.map(gr=>{
+    if(gr.items.length===1) return vorratZeile(gr.items[0],0);
+    const kopf=vorratKopf(gr);
+    if(!vorratOffen.has(gr.key)) return kopf;
+    return kopf+gr.items.map((it,i)=>vorratZeile(it,i+1)).join('');
   }).join('');
 }
 function renderEinkauf(){
@@ -2151,6 +2227,10 @@ document.body.addEventListener('click',e=>{
   const d=e.target.closest('[data-day]');if(d){setDay(d.dataset.day);return}
   const it=e.target.closest('.item[data-id]');
   if(it){const x=S.items.find(i=>i.id===it.dataset.id);if(x)openEditor(JSON.parse(JSON.stringify(x)));return}
+  const gr=e.target.closest('.item[data-grp]');
+  if(gr){const k=gr.dataset.grp;
+    if(vorratOffen.has(k)) vorratOffen.delete(k); else vorratOffen.add(k);
+    renderVorrat(); return}
   const fo=e.target.closest('[data-food]');
   if(fo){
     const f=FOODS.find(x=>x.name===fo.dataset.food);if(!f)return;
@@ -2161,7 +2241,7 @@ document.body.addEventListener('click',e=>{
   const pr=e.target.closest('[data-prod]');if(pr){lookupBarcode(pr.dataset.prod);return}
 });
 document.body.addEventListener('keydown',e=>{
-  if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.item[data-id]')){e.preventDefault();e.target.click()}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.item[data-id],.item[data-grp]')){e.preventDefault();e.target.click()}
 });
 F('dPrev').onclick=()=>setDay(addDays(day,-1));
 F('dNext').onclick=()=>setDay(addDays(day,1));
