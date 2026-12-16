@@ -26,6 +26,10 @@ const EXPORTS = [
   'guessMeal', 'mealKeys', 'normMeals', 'mealPlan', 'mealTotals',
   'findFood', 'logPrice', 'priceAt', 'priceAuto', 'produktName',
   'wordsToDigits', 'parseEntry', 'splitEntries', 'parseLabel', 'plausible', 'pickNumber',
+  // Farben
+  'hexNorm', 'hexToHsl', 'hslToHex', 'luminanz', 'kontrast', 'lesbarAuf', 'sicherAuf',
+  'themePalette', 'paletteAus', 'paletteAusFreien', 'pruefePalette', 'themeSanitize',
+  'THEME_STD', 'PALETTE', 'PAARE', 'FREIE_FARBEN',
 ];
 
 export const core = new Function(`${source}\nreturn {${EXPORTS.join(',')}};`)();

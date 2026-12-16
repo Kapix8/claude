@@ -13,10 +13,17 @@
  *
  * Beim Ändern der App die Versionsnummer erhöhen, dann wird der alte Speicher
  * aufgeräumt.
+ *
+ * Der Bibliotheks-Speicher hat BEWUSST eine eigene, feste Nummer und hängt
+ * nicht an VERSION. Die Bibliotheken liegen im Netz unter fester Adresse, ihr
+ * Inhalt ändert sich also nie. Hinge der Name an VERSION, würde jede
+ * App-Änderung die rund 10 MB Texterkennung wegwerfen, und das nächste
+ * Nährwert-Foto müsste sie bei schlechtem Netz erst wieder holen.
+ * Diese Nummer nur erhöhen, wenn die Adressen in LIB_HOSTS wechseln.
  */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL = 'basislager-shell-' + VERSION;
-const LIBS = 'basislager-libs-' + VERSION;
+const LIBS = 'basislager-libs-v3';
 
 // Dateien der App. Relativ, damit es auch in einem Unterordner läuft
 // (z. B. benutzername.github.io/repo/).

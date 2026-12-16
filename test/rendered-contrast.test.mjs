@@ -155,7 +155,7 @@ const SAMMLER = () => {
 };
 
 // Füllt die App mit Daten, damit auch Listen, Plaketten und Balken dabei sind.
-const DATEN = () => {
+const DATEN = (theme) => {
   const a = window.__app;
   const s = JSON.parse(JSON.stringify(a.S()));
   s.goals = { prot: 160, kcal: 2600, carb: 300, fat: 80, sugar: 50, weight: 82 };
@@ -176,7 +176,9 @@ const DATEN = () => {
     { id: 'l1', name: 'Skyr', qty: 1000, unit: 'g', done: false },
     { id: 'l2', name: 'Thunfisch', qty: 3, unit: 'stk', done: true },
   ];
+  if (theme) s.theme = theme;
   a.setS(s);
+  if (window.__app.applyTheme) window.__app.applyTheme();
 };
 
 test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: false }, async (t) => {
@@ -186,13 +188,41 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
   const befunde = [];
   let geprueft = 0, flaechenGeprueft = 0;
 
-  for (const modus of ['light', 'dark']) {
+  // Jeder Durchgang: welches Thema, und was das Handy sagt.
+  // Die eigenen Farben sind mit Absicht die unangenehmen: ein helles Pastell
+  // (da fliegt jedes fest verdrahtete Weiß auf), ein grelles Orange und ein
+  // Fastschwarz. Dazu zweimal ein erzwungener Modus gegen die Geräteeinstellung.
+  const DURCHGAENGE = [
+    ['Standard', null, 'light'],
+    ['Standard', null, 'dark'],
+    ['Pastell #f5e6a8', { main: '#f5e6a8', acc: '#7a3b00', mode: 'auto' }, 'light'],
+    ['Pastell #f5e6a8', { main: '#f5e6a8', acc: '#7a3b00', mode: 'auto' }, 'dark'],
+    ['Orange #ff4f00', { main: '#ff4f00', acc: '#004b6e', mode: 'auto' }, 'light'],
+    ['Orange #ff4f00', { main: '#ff4f00', acc: '#004b6e', mode: 'auto' }, 'dark'],
+    ['Fastschwarz #111', { main: '#111111', acc: '#9fd356', mode: 'auto' }, 'light'],
+    ['Fastschwarz #111', { main: '#111111', acc: '#9fd356', mode: 'auto' }, 'dark'],
+    ['fest hell am dunklen Handy', { main: '#1d4ed8', acc: '#f59e0b', mode: 'light' }, 'dark'],
+    ['fest dunkel am hellen Handy', { main: '#1d4ed8', acc: '#f59e0b', mode: 'dark' }, 'light'],
+    ['alle einzeln', { main: '#004225', acc: '#e8c14a', mode: 'auto', full: true,
+      colors: { bg: '#101010', card: '#1c1c1c', ink: '#f0f0f0', mute: '#a0a0a0', line: '#333333',
+        acc: '#2266cc', gold: '#ddaa33', brand: '#112244', hero: '#112244', warn: '#ffaa00' } }, 'light'],
+  ];
+
+  for (const [name, theme, modus] of DURCHGAENGE) {
     const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, colorScheme: modus, locale: 'de-AT' });
     const page = await ctx.newPage();
     await page.goto(url, { waitUntil: 'load' });
     await page.waitForFunction(() => !!window.__app);
-    await page.evaluate(DATEN);
-    await page.waitForTimeout(150);
+    await page.evaluate(DATEN, theme);
+    await page.waitForTimeout(200);
+
+    // Erst nachrechnen: sagt die Rechnerei, das passt? Dann MUSS das gerenderte
+    // Bild auch sauber sein. Genau diese Zusage prüft der Test.
+    const rechnerisch = await page.evaluate(() => {
+      const a = window.__app;
+      return a.pruefePalette(a.themePalette(a.S().theme, a.aktuellesSchema())).map((x) => x.was);
+    });
+    const vorher = befunde.length;
 
     const stellen = [
       ['heute', async () => { await page.click('.tabs button[data-v="heute"]') }],
@@ -209,9 +239,17 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
         await page.click('.tabs button[data-v="einkauf"]');
         await page.click('#shopList [data-edit]');
       }],
+      ['Einstellungen', async () => {
+        await page.click('#edClose').catch(() => {});
+        await page.click('#cogBtn');
+        await page.waitForSelector('#setup[open]');
+      }],
+      ['Einstellungen, alle einzeln', async () => {
+        await page.click('[data-cmode="full"]');
+      }],
     ];
 
-    for (const [name, hin] of stellen) {
+    for (const [stelle, hin] of stellen) {
       await hin();
       await page.waitForTimeout(250);
       const { text, flaechen } = await page.evaluate(SAMMLER);
@@ -219,16 +257,21 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
       flaechenGeprueft += flaechen.length;
       for (const e of text) {
         if (e.v + 0.05 < e.noetig) {
-          befunde.push(`${modus}/${name}: „${e.inhalt}“ ${e.v.toFixed(2)}:1 (nötig ${e.noetig}, ${e.px}px${e.fett ? ' fett' : ''}, ${e.farbe}) – ${e.wo}`);
+          befunde.push(`${name}/${stelle}: „${e.inhalt}“ ${e.v.toFixed(2)}:1 (nötig ${e.noetig}, ${e.px}px${e.fett ? ' fett' : ''}, ${e.farbe}) – ${e.wo}`);
         }
       }
       for (const f of flaechen) {
         if (f.v + 0.05 < 3) {
-          befunde.push(`${modus}/${name}: Fläche ${f.v.toFixed(2)}:1 (nötig 3) ${f.farbe} – ${f.wo}`);
+          befunde.push(`${name}/${stelle}: Fläche ${f.v.toFixed(2)}:1 (nötig 3) ${f.farbe} – ${f.wo}`);
         }
       }
     }
+    await page.click('#setupClose').catch(() => {});
     await page.click('#edClose').catch(() => {});
+    // Die Zusage: meldet die Rechnerei nichts, darf auch das Bild nichts hergeben.
+    if (!rechnerisch.length && befunde.length > vorher) {
+      befunde.push(`${name}: pruefePalette meldet nichts, gerendert aber ${befunde.length - vorher} Befunde`);
+    }
     await ctx.close();
   }
 

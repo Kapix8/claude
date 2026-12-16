@@ -67,6 +67,43 @@ iPhone / iPad:     Teilen-Symbol  ->  "Zum Home-Bildschirm"
 Danach laeuft sie auch ohne Internet. Nur die Barcode-Suche braucht Netz.
 
 
+Farben selbst einstellen
+------------------------
+Oben rechts in der Kopfleiste sitzt ein Zahnrad. Dahinter stellst du die
+Farben der App ein.
+
+Normal reichen zwei Farben:
+
+  Hauptfarbe   Kopfleiste, Knoepfe und die grosse Karte oben
+  Akzentfarbe  die Balken und die Zahlen darin
+
+Jede Farbe hat drei Regler — Farbe (der Regenbogen), Kraeftig und Hell —
+und daneben ein grosses Viereck, das dir sofort zeigt, was du gerade
+eingestellt hast. Wer den genauen Code hat, tippt ihn rechts ins Feld
+(z.B. #004225). Beides geht, beides zeigt dasselbe an.
+
+Willst du mehr: "Alle einzeln" schaltet auf zehn Farben um, von der
+Seite ueber die Schrift bis zur Warnfarbe.
+
+Waehlst du etwas, das schlecht zu lesen waere, sagt die App es dir und
+bietet einen Knopf "Anpassen" an. Der schiebt nur die Helligkeit zurecht,
+dein Farbton bleibt. Du kannst die Warnung aber auch stehen lassen —
+entscheiden darfst du.
+
+"Wie am Handy" ist angehakt: Die App folgt dem Hell-Dunkel-Modus deines
+Handys und rechnet aus deinen Farben die passende Fassung. Nimm das
+Haekchen weg, dann waehlst du selbst hell oder dunkel, fest.
+
+"Zurueck auf Gruen und Gold" ganz oben stellt alles wieder her.
+
+Zwei Dinge dazu:
+- Das Symbol auf dem Home-Bildschirm und das Startbild bleiben gruen und
+  gold. Die legt das Handy beim Installieren fest, da kommt die App
+  spaeter nicht mehr heran.
+- Unter "Alle einzeln" gelten deine Farben woertlich, hell wie dunkel.
+  Der Hell-Dunkel-Schalter ist dort darum ausgeblendet.
+
+
 Beim ersten Mal
 ---------------
 - Barcode scannen: beim ersten Mal nach der Kamera fragen -> erlauben

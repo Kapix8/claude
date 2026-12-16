@@ -17,6 +17,44 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet"></noscript>
+<script>
+/* Eigene Farben sofort setzen, noch bevor das Blatt unten gilt.
+   Ohne das blitzt bei jedem Start für einen Moment das grüne Standardbild
+   auf, weil die Kopfleiste gezeichnet wird, lange bevor das Hauptskript am
+   Ende der Seite läuft.
+
+   Was hier hereinkommt, ist von der App selbst geschrieben worden – trotzdem
+   wird es geprüft und nicht blind eingesetzt: nur bekannte Variablennamen,
+   nur Farbwerte. Damit kann auch eine manipulierte Speicherzeile nichts
+   anderes in das Blatt schreiben. */
+(function(){
+  try{
+    var roh=localStorage.getItem('basislager.themeCss.v1');
+    if(!roh) return;
+    var m=/^:root\{color-scheme:(light dark|light|dark);(.*)\}$/.exec(roh);
+    if(!m) return;
+    var erlaubt=/^--(bg|card|ink|mute|line|acc|acc-t|acc2|gold|gold-t|brand|hero|hero-ink|hero-mute|on-acc|on-brand|hero-track|hero-ring|over|warn|bad)$/;
+    var wert=/^(#[0-9a-f]{6}|rgba\(\d{1,3},\d{1,3},\d{1,3},\.\d{1,3}\))$/i;
+    var raus=[];
+    var teile=m[2].split(';');
+    for(var i=0;i<teile.length;i++){
+      if(!teile[i]) continue;
+      var k=teile[i].indexOf(':');
+      if(k<0) return;
+      var name=teile[i].slice(0,k), v=teile[i].slice(k+1);
+      if(!erlaubt.test(name)||!wert.test(v)) return;
+      raus.push(name+':'+v);
+    }
+    if(!raus.length) return;
+    var el=document.createElement('style');
+    el.id='themeCss';
+    el.textContent=':root{color-scheme:'+m[1]+';'+raus.join(';')+'}';
+    document.head.appendChild(el);
+    var mt=document.querySelector('meta[name=theme-color]');
+    for(var j=0;j<raus.length;j++) if(raus[j].indexOf('--brand:')===0&&mt) mt.setAttribute('content',raus[j].slice(8));
+  }catch(e){}
+})();
+</script>
 <style>
 /* Farben als einfache Variablen (kein light-dark(), damit es auch auf
    älteren iPhones/Safari funktioniert). Dunkelmodus über prefers-color-scheme. */
@@ -26,10 +64,16 @@
    die beiden Datenkarten (Ring und Wochenbalken) einen dunkelgrünen Grund:
    darauf trägt Gold mit über 6:1, und so ist die Paarung ohnehin gemeint.
    Für Gold als Schrift auf hellen Flächen gibt es --gold-t. */
+   Seit den eigenen Farben gilt zusätzlich: Nirgends im Blatt steht noch ein
+   festes Weiß auf einer Akzentfläche. Wer als Hauptfarbe ein helles Pastell
+   wählt, bekäme sonst weiße Schrift auf hellgelbem Grund. Dafür gibt es
+   --on-acc, --on-brand und --hero-ink: je nach Helligkeit der Fläche hell
+   oder dunkel. Die Werte hier sind genau die von früher, der Standard sieht
+   also unverändert aus. */
 :root{
   color-scheme:light dark;
   --bg:#ffffff;--card:#f3f6f4;--ink:#0d1512;--mute:#5a6661;--line:#d4ded8;
-  --acc:#004225;        /* British Racing Green – Füllfarbe, weiße Schrift */
+  --acc:#004225;        /* British Racing Green – Füllfarbe */
   --acc-t:#004225;      /* Akzent als Text/Icon auf dem Seitenhintergrund */
   --acc2:#f7ebc8;       /* blasses Gold als Fläche */
   --gold:#e8c14a;       /* Gold auf dunkelgrünem Grund */
@@ -37,6 +81,11 @@
   --brand:#004225;      /* Kopfleiste – in beiden Modi dasselbe tiefe Grün */
   --hero:#004225;       /* dunkelgrüne Datenkarte */
   --hero-ink:#eaf4ee;--hero-mute:#bfd8cb;
+  --on-acc:#ffffff;     /* Schrift auf der Akzentfläche (Knöpfe, Plaketten) */
+  --on-brand:#ffffff;   /* Schrift in der Kopfleiste */
+  --hero-track:rgba(255,255,255,.18);  /* leere Balken in der Datenkarte */
+  --hero-ring:rgba(255,255,255,.22);   /* die Spur hinter dem Ring */
+  --over:#ffb4a2;       /* Balken über dem Ziel, auf der Datenkarte */
   --warn:#8a4b00;--bad:#b91c1c;
 }
 @media (prefers-color-scheme:dark){
@@ -45,6 +94,8 @@
     --acc:#0f7d58;--acc-t:#4fd6a0;--acc2:#3a2e12;   /* heller als im Hellmodus: ein dunkles Grün wäre auf dunklem Grund als Fläche unsichtbar */
     --gold:#e8c14a;--gold-t:#f0c75e;
     --brand:#06301d;--hero:#06301d;--hero-ink:#eaf4ee;--hero-mute:#bfd8cb;
+    --on-acc:#ffffff;--on-brand:#ffffff;
+    --hero-track:rgba(255,255,255,.18);--hero-ring:rgba(255,255,255,.22);--over:#ffb4a2;
     --warn:#fbbf24;--bad:#fca5a5;
   }
 }
@@ -52,9 +103,16 @@
 [hidden]{display:none!important}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-.top{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));display:flex;align-items:baseline;gap:12px;justify-content:space-between}
+.top{position:sticky;top:0;z-index:5;background:var(--brand);color:var(--on-brand);padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));display:flex;align-items:center;gap:10px;justify-content:space-between}
 .top h1{margin:0;font-size:21px;font-weight:800;line-height:1.1;overflow-wrap:anywhere}
+.top .topr{display:flex;align-items:center;gap:6px;flex:none;min-width:0}
 .top span{font-size:14px;opacity:.95;text-align:right;white-space:nowrap;flex:none}
+/* Das Zahnrad: 44 px Tippfläche, aber optisch nur das Symbol. Die Farbe
+   kommt aus --on-brand, damit es auch auf einer hellen Kopfleiste zu
+   sehen ist. */
+.cog{min-height:44px;width:44px;padding:0;border:0;background:transparent;color:var(--on-brand);flex:none;border-radius:12px}
+.cog svg{stroke-width:1.8}
+.cog:focus-visible{outline:3px solid var(--on-brand);outline-offset:-2px}
 main{max-width:760px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left,0px)) calc(96px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px))}
 .view[hidden]{display:none}
 h2{font-size:20px;margin:24px 0 10px;line-height:1.2;font-weight:800}
@@ -69,7 +127,7 @@ p{margin:6px 0}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media(max-width:420px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 button,.btn{font:inherit;font-weight:600;min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
-button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 button.ghost{background:transparent;border-color:transparent;color:var(--acc-t)}
 button.sm{min-height:36px;padding:6px 12px;font-size:14px}
 button.danger{color:var(--bad)}
@@ -90,9 +148,9 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .card.inv{background:var(--hero);color:var(--hero-ink);border-color:transparent}
 .card.inv h3{color:var(--hero-ink)}
 .card.inv .mute,.card.inv small{color:var(--hero-mute)}
-.card.inv .bar .t{background:rgba(255,255,255,.18)}
+.card.inv .bar .t{background:var(--hero-track)}
 .card.inv .bar .t i{background:var(--gold)}
-.card.inv .bar.over .t i{background:#ffb4a2}
+.card.inv .bar.over .t i{background:var(--over)}
 /* 150 statt 170 px für den Ring: bei 412 px Schirmbreite (Pixel und ähnliche)
    blieb für „Kohlenhydrate 300 / 300 g“ daneben sonst zu wenig Platz und das
    Wort wurde abgeschnitten. Ab 500 px ist wieder Luft für den größeren Ring. */
@@ -152,12 +210,12 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .chip input{width:18px;height:18px;margin:0;accent-color:var(--acc);flex:none}
 .chip:has(input:checked){border-color:var(--acc);background:var(--acc2);color:var(--ink);font-weight:700}
 .chip:focus-within{outline:3px solid var(--acc-t);outline-offset:2px}
-.pill.g{background:var(--acc);color:#fff}
+.pill.g{background:var(--acc);color:var(--on-acc)}
 /* Die Plakette steckt in der Produktzeile innerhalb von <b>. Dort greift sonst
    „.item .tx span“ (Spezifität 0,2,1) und färbt sie grau auf grünem Grund –
    zwei zu eins Kontrast. Darum hier spezifisch genug zurückgeholt. */
 .item .tx .pill{font-size:12px;color:var(--ink)}
-.item .tx .pill.g{color:#fff}
+.item .tx .pill.g{color:var(--on-acc)}
 .empty{text-align:center;padding:28px 12px;color:var(--mute)}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
 .daynav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
@@ -171,6 +229,55 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .df{position:sticky;bottom:0;background:var(--bg);padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 .fs{border:0;padding:0;margin:0 0 14px}
 .fs legend{font-weight:800;margin-bottom:8px;padding:0}
+/* Einstellungen ---------------------------------------------------------
+   Der Dialog bekommt mit Absicht eigene, neutrale Farben und nicht die des
+   Themas. Sonst könnte man sich mit einer unlesbaren Farbwahl aussperren:
+   Der Knopf „Zurück auf Grün und Gold“ wäre dann selbst nicht mehr zu
+   sehen. Er folgt nur dem Hell-/Dunkelmodus, sonst nichts. */
+#setup{--s-bg:#ffffff;--s-card:#f1f3f2;--s-ink:#15191c;--s-mute:#5b6569;--s-line:#ccd3d6;--s-acc:#1b4f72;
+  background:var(--s-bg);color:var(--s-ink);
+  width:min(560px,100vw);max-width:100vw;max-height:88vh;
+  margin:auto auto 0;border-radius:20px 20px 0 0}
+@media (prefers-color-scheme:dark){
+  #setup{--s-bg:#15191c;--s-card:#1e2428;--s-ink:#eef2f4;--s-mute:#a3aeb3;--s-line:#39434a;--s-acc:#7cc5f0}
+}
+#setup .dh,#setup .df{background:var(--s-bg);border-color:var(--s-line)}
+#setup .mute{color:var(--s-mute)}
+#setup button{border-color:var(--s-line);background:var(--s-bg);color:var(--s-ink)}
+#setup button.ghost{background:transparent;border-color:transparent;color:var(--s-acc)}
+#setup button.pri{background:var(--s-acc);border-color:var(--s-acc);color:var(--s-bg)}
+#setup button[aria-pressed=true]{background:var(--s-acc);border-color:var(--s-acc);color:var(--s-bg)}
+#setup input[type=text]{background:var(--s-bg);color:var(--s-ink);border-color:var(--s-line)}
+#setup label{color:var(--s-mute)}
+#setup .hint{background:var(--s-card);border-left-color:#b45309}
+/* .chip kommt aus dem Hauptblatt und bringt --card und --ink mit. Im
+   Einstellungsdialog gelten aber die neutralen --s-Farben, sonst mischen
+   sich beide Welten und die Beschriftung wird unleserlich. */
+#setup .chip{background:var(--s-bg);border-color:var(--s-line);color:var(--s-ink)}
+#setup .chip:has(input:checked){background:var(--s-card);border-color:var(--s-acc);color:var(--s-ink)}
+#setup .chip span{color:var(--s-ink)}
+#setup .chip input{accent-color:var(--s-acc)}
+#setup .fs legend{color:var(--s-ink)}
+#setup .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+/* ein Farbwähler */
+.pick{border:1px solid var(--s-line);border-radius:14px;padding:10px;margin-bottom:10px;background:var(--s-card)}
+.pick .head{display:flex;align-items:center;gap:10px}
+.pick .sw{width:48px;height:48px;border-radius:12px;flex:none;border:1px solid var(--s-line)}
+/* Der Name ist ein Knopf (Antippen klappt die Regler auf), soll aber wie
+   eine Beschriftung aussehen und nicht wie ein Link. */
+.pick .nm{flex:1;font-weight:700;font-size:15px;text-align:left;min-width:0}
+#setup .pick .nm{color:var(--s-ink)}
+.pick .hx{width:112px;flex:none;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px;text-transform:lowercase;min-height:40px;padding:6px 8px}
+.pick .body{margin-top:10px}
+.pick .body[hidden]{display:none}
+.pick .lbl{display:flex;justify-content:space-between;font-size:13px;color:var(--s-mute);margin:8px 0 2px}
+/* Die Regler: eigene Spur, damit man die Farbe im Regler selbst sieht */
+.sl{-webkit-appearance:none;appearance:none;width:100%;height:28px;min-height:28px;padding:0;background:transparent;border:0;border-radius:0}
+.sl::-webkit-slider-runnable-track{height:16px;border-radius:999px;background:var(--trk);border:1px solid var(--s-line)}
+.sl::-moz-range-track{height:16px;border-radius:999px;background:var(--trk);border:1px solid var(--s-line)}
+.sl::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid #333;margin-top:-6px;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.sl::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid #333;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.sl:focus-visible{outline:3px solid var(--s-acc);outline-offset:2px}
 .summary{background:var(--acc2);border-radius:14px;padding:12px;font-size:15px}
 .summary b{color:var(--gold-t)}
 .hint{background:var(--card);border-left:4px solid var(--warn);border-radius:8px;padding:10px 12px;font-size:15px;margin:0 0 14px}
@@ -198,7 +305,7 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
 </style>
 </head>
 <body>
-<header class="top"><h1>Basislager</h1><span id="sub"></span></header>
+<header class="top"><h1>Basislager</h1><div class="topr"><span id="sub"></span><button type="button" id="cogBtn" class="cog" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 14.5a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5v.2a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H2.8a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3h.1a1.7 1.7 0 001-1.5V2.8a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9v.1a1.7 1.7 0 001.5 1h.2a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button></div></header>
 
 <main>
 <!-- HEUTE -->
@@ -378,6 +485,36 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
   </form>
 </dialog>
 
+<!-- EINSTELLUNGEN -->
+<dialog id="setup" aria-labelledby="setupTitle">
+  <div class="dh"><h3 id="setupTitle">Einstellungen</h3><button type="button" class="ghost sm" id="setupClose">Schließen</button></div>
+  <div class="db">
+    <!-- ganz oben, damit er auch bei einer missratenen Farbwahl erreichbar ist -->
+    <div class="row" style="margin-bottom:14px"><button type="button" class="sm" id="setupReset">Zurück auf Grün und Gold</button></div>
+
+    <fieldset class="fs"><legend>Farben</legend>
+      <div class="seg" role="group" aria-label="Wie viele Farben">
+        <button type="button" class="sm" data-cmode="simple" aria-pressed="true">Hauptfarbe + Akzent</button>
+        <button type="button" class="sm" data-cmode="full" aria-pressed="false">Alle einzeln</button>
+      </div>
+      <div id="picks"></div>
+      <p class="mute" id="picksHint" style="margin:4px 0 0"></p>
+    </fieldset>
+
+    <p class="hint" id="setupWarn" role="status" hidden></p>
+
+    <fieldset class="fs" id="fsScheme"><legend>Hell und Dunkel</legend>
+      <label class="chip" style="margin-bottom:10px"><input type="checkbox" id="schemeAuto" checked><span>Wie am Handy</span></label>
+      <div class="seg" id="schemePick" role="group" aria-label="Darstellung" hidden>
+        <button type="button" class="sm" data-scheme="light" aria-pressed="false">Immer hell</button>
+        <button type="button" class="sm" data-scheme="dark" aria-pressed="false">Immer dunkel</button>
+      </div>
+      <p class="mute" id="schemeHint" style="margin:8px 0 0"></p>
+    </fieldset>
+  </div>
+  <div class="df"><button type="button" class="pri" id="setupDone">Fertig</button></div>
+</dialog>
+
 <dialog id="busy" aria-labelledby="busyMsg"><div class="db" style="text-align:center"><p id="busyMsg" style="font-weight:600">Bitte warten …</p><p class="mute" id="busySub" role="status"></p><div class="row" style="justify-content:center;margin-top:10px"><button type="button" class="sm" id="busyCancel" hidden>Abbrechen</button></div></div></dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -527,8 +664,293 @@ function fmtDay(s){
   return t===0?'Heute':t===1?'Morgen':t===-1?'Gestern':base;
 }
 
+/* ---------- Farben ----------
+   Aus zwei gewählten Farben wird die ganze Palette gerechnet, einmal hell
+   und einmal dunkel. Alles hier ist reine Rechnerei ohne DOM, damit die
+   Tests jede denkbare Farbe durchprobieren können, ohne einen Browser zu
+   starten. Gerechnet wird in HSL: der Farbton bleibt, verändert werden
+   Sättigung und Helligkeit – so bleibt eine Farbe als „dasselbe Blau“
+   erkennbar, auch wenn sie heller oder dunkler gesetzt wird. */
+
+const KLEMM=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+/** '#abc', 'abc', '#AABBCC' → '#aabbcc'. Unlesbares ergibt null. */
+function hexNorm(v){
+  let h=String(v==null?'':v).trim().replace(/^#/,'');
+  if(/^[0-9a-fA-F]{3}$/.test(h)) h=h.split('').map(c=>c+c).join('');
+  if(!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+  return '#'+h.toLowerCase();
+}
+function hexToRgb(hex){
+  const h=hexNorm(hex)||'#000000';
+  return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+}
+const rgbToHex=(r,g,b)=>'#'+[r,g,b].map(x=>KLEMM(Math.round(x),0,255).toString(16).padStart(2,'0')).join('');
+
+/** → {h:0..360, s:0..100, l:0..100} */
+function hexToHsl(hex){
+  const [r,g,b]=hexToRgb(hex).map(x=>x/255);
+  const max=Math.max(r,g,b), min=Math.min(r,g,b), d=max-min;
+  const l=(max+min)/2;
+  let h=0, s=0;
+  if(d>1e-9){
+    s=d/(1-Math.abs(2*l-1));
+    if(max===r) h=((g-b)/d)%6;
+    else if(max===g) h=(b-r)/d+2;
+    else h=(r-g)/d+4;
+    h*=60; if(h<0) h+=360;
+  }
+  return {h:Math.round(h*10)/10, s:Math.round(s*1000)/10, l:Math.round(l*1000)/10};
+}
+function hslToHex(h,s,l){
+  h=((Number(h)||0)%360+360)%360; s=KLEMM(Number(s)||0,0,100)/100; l=KLEMM(Number(l)||0,0,100)/100;
+  const c=(1-Math.abs(2*l-1))*s, x=c*(1-Math.abs((h/60)%2-1)), m=l-c/2;
+  const t=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+  return rgbToHex((t[0]+m)*255,(t[1]+m)*255,(t[2]+m)*255);
+}
+/** Relative Helligkeit nach WCAG 2.1. */
+function luminanz(hex){
+  const [r,g,b]=hexToRgb(hex).map(v=>{const c=v/255; return c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4});
+  return 0.2126*r+0.7152*g+0.0722*b;
+}
+/** Kontrastverhältnis zweier Farben, 1 bis 21. */
+function kontrast(a,b){
+  const x=luminanz(a), y=luminanz(b);
+  return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);
+}
+/** Schrift auf dieser Fläche: beinahe weiß oder beinahe schwarz – was besser trägt. */
+function lesbarAuf(grund){
+  const hell='#ffffff', dunkel='#10140f';
+  return kontrast(hell,grund)>=kontrast(dunkel,grund) ? hell : dunkel;
+}
+/** Dieselbe Farbe heller oder dunkler, bis sie auf dem Grund mindestens
+    `ziel` zu eins trägt. Farbton und Sättigung bleiben. null, wenn es in
+    keiner Helligkeit reicht (sehr selten, nur bei mittelgrauem Grund). */
+function aufHelligkeit(farbe,grund,ziel){
+  const {h,s}=hexToHsl(farbe);
+  const grundHell=luminanz(grund)>0.18;
+  const schritte=[];
+  for(let l=0;l<=100;l+=1) schritte.push(l);
+  // Von der eigenen Helligkeit aus nach außen suchen: die nächstliegende
+  // Fassung gewinnt, damit die Farbe möglichst so bleibt, wie sie gemeint war.
+  schritte.sort((a,b)=>Math.abs(a-hexToHsl(farbe).l)-Math.abs(b-hexToHsl(farbe).l));
+  for(const l of schritte){
+    // Auf hellem Grund nach unten, auf dunklem nach oben – sonst springt die
+    // Farbe gern auf die falsche Seite und wird z. B. pastellig statt satt.
+    if(grundHell&&l>hexToHsl(farbe).l+2) continue;
+    if(!grundHell&&l<hexToHsl(farbe).l-2) continue;
+    const k=hslToHex(h,s,l);
+    if(kontrast(k,grund)>=ziel) return k;
+  }
+  for(const l of schritte){
+    const k=hslToHex(h,s,l);
+    if(kontrast(k,grund)>=ziel) return k;
+  }
+  return null;
+}
+/** Wie aufHelligkeit, nimmt aber notfalls Schwarz oder Weiß statt nichts. */
+function sicherAuf(farbe,grund,ziel){
+  return aufHelligkeit(farbe,grund,ziel) || lesbarAuf(grund);
+}
+/** Eine Farbe, die auf ZWEI Gründen lesbar sein muss. Das blasse Akzentfeld
+    (die kleinen Quadrate mit dem Buchstaben, die Zusammenfassung im Editor)
+    trägt dieselbe Schrift wie die Karte – also muss sie auf beidem tragen. */
+function sicherAufBeiden(farbe,grundA,grundB,ziel){
+  const {h,s}=hexToHsl(farbe), start=hexToHsl(farbe).l;
+  for(let d=0;d<=100;d++){
+    for(const l of (d===0?[start]:[start-d,start+d])){
+      if(l<0||l>100) continue;
+      const k=hslToHex(h,s,l);
+      if(kontrast(k,grundA)>=ziel&&kontrast(k,grundB)>=ziel) return k;
+    }
+  }
+  return lesbarAuf(grundA);
+}
+/** Eine Fläche, auf der auch Schrift stehen soll – ein Knopf etwa.
+    Sie muss zweierlei schaffen: genug Kontrast gegen den Grund, auf dem sie
+    liegt, UND genug gegen ihre eigene Beschriftung. Dazwischen liegt ein
+    schmales Helligkeitsband, in dem weder Weiß noch Schwarz 4,5:1 erreicht
+    (Luminanz etwa 0,18 bis 0,20). Fällt die Farbe hinein, weicht sie zur
+    nächstgelegenen Helligkeit außerhalb aus. */
+function flaecheMitSchrift(farbe,grund,minGrund,minSchrift){
+  const erst=sicherAuf(farbe,grund,minGrund);
+  if(kontrast(lesbarAuf(erst),erst)>=minSchrift) return erst;
+  const {h,s}=hexToHsl(erst), start=hexToHsl(erst).l;
+  for(let d=1;d<=100;d++){
+    for(const l of [start-d,start+d]){
+      if(l<0||l>100) continue;
+      const k=hslToHex(h,s,l);
+      if(kontrast(k,grund)>=minGrund&&kontrast(lesbarAuf(k),k)>=minSchrift) return k;
+    }
+  }
+  return erst;
+}
+
+const THEME_STD={main:'#004225',acc:'#e8c14a',mode:'auto',full:false,colors:null};
+
+/** Die eingebauten Paletten – Wort für Wort die Werte aus dem Blatt oben,
+    damit „Zurück auf Grün und Gold“ wirklich dorthin zurückführt. */
+const PALETTE={
+  light:{bg:'#ffffff',card:'#f3f6f4',ink:'#0d1512',mute:'#5a6661',line:'#d4ded8',
+    acc:'#004225','acc-t':'#004225',acc2:'#f7ebc8',gold:'#e8c14a','gold-t':'#7a5c12',
+    brand:'#004225',hero:'#004225','hero-ink':'#eaf4ee','hero-mute':'#bfd8cb',
+    'on-acc':'#ffffff','on-brand':'#ffffff','hero-track':'rgba(255,255,255,.18)',
+    'hero-ring':'rgba(255,255,255,.22)',over:'#ffb4a2',warn:'#8a4b00',bad:'#b91c1c'},
+  dark:{bg:'#04140d',card:'#0c2219',ink:'#e9f3ee',mute:'#9bb0a6',line:'#1d3a2e',
+    acc:'#0f7d58','acc-t':'#4fd6a0',acc2:'#3a2e12',gold:'#e8c14a','gold-t':'#f0c75e',
+    brand:'#06301d',hero:'#06301d','hero-ink':'#eaf4ee','hero-mute':'#bfd8cb',
+    'on-acc':'#ffffff','on-brand':'#ffffff','hero-track':'rgba(255,255,255,.18)',
+    'hero-ring':'rgba(255,255,255,.22)',over:'#ffb4a2',warn:'#fbbf24',bad:'#fca5a5'},
+};
+
+/** Die Farben, die der Benutzer in der ausführlichen Ansicht selbst setzt.
+    Alles andere wird daraus abgeleitet. */
+const FREIE_FARBEN=[
+  ['bg','Seite'],['card','Karten'],['ink','Schrift'],['mute','Graue Schrift'],
+  ['line','Linien'],['acc','Knöpfe'],['gold','Akzent'],['brand','Kopfleiste'],
+  ['hero','Datenkarte'],['warn','Warnung'],
+];
+
+/** Die Paare, die lesbar sein müssen: [vorn, hinten, mindestens, wofür]. */
+const PAARE=[
+  ['ink','bg',4.5,'Text auf der Seite'],
+  ['ink','card',4.5,'Text auf einer Karte'],
+  ['mute','bg',4.5,'graue Schrift auf der Seite'],
+  ['mute','card',4.5,'graue Schrift auf einer Karte'],
+  ['acc-t','bg',4.5,'Akzentschrift auf der Seite'],
+  ['acc-t','card',4.5,'Akzentschrift auf einer Karte'],
+  ['gold-t','card',4.5,'Akzentschrift auf einer Karte'],
+  ['gold-t','acc2',4.5,'Akzentschrift in der Zusammenfassung'],
+  ['ink','acc2',4.5,'Buchstabe im Produktsymbol'],
+  ['warn','bg',4.5,'Warnung auf der Seite'],
+  ['bad','bg',4.5,'Fehlermeldung auf der Seite'],
+  ['on-acc','acc',4.5,'Schrift auf einem Knopf'],
+  ['on-brand','brand',4.5,'Schrift in der Kopfleiste'],
+  ['hero-ink','hero',4.5,'Schrift auf der Datenkarte'],
+  ['hero-mute','hero',4.5,'graue Schrift auf der Datenkarte'],
+  ['gold','hero',3,'Balken auf der Datenkarte'],
+  ['acc','bg',3,'Knopffläche auf der Seite'],
+  ['acc','card',3,'Knopffläche auf einer Karte'],
+  ['line','bg',1.2,'Linien auf der Seite'],
+  ['warn','card',4.5,'Warnung auf einer Karte'],
+  ['bad','card',4.5,'Fehlermeldung auf einer Karte'],
+];
+
+/** Prüft eine fertige Palette und gibt zurück, was zu blass ist. */
+function pruefePalette(p){
+  const schlecht=[];
+  for(const [v,h,min,was] of PAARE){
+    if(!p[v]||!p[h]||String(p[v]).startsWith('rgba')) continue;
+    const k=kontrast(p[v],p[h]);
+    if(k+0.05<min) schlecht.push({vorn:v,hinten:h,ist:Math.round(k*100)/100,soll:min,was});
+  }
+  return schlecht;
+}
+
+/** Baut aus Haupt- und Akzentfarbe eine ganze Palette. */
+function paletteAus(main,acc,schema){
+  const dunkel=schema==='dark';
+  const M=hexToHsl(hexNorm(main)||THEME_STD.main);
+  const A=hexToHsl(hexNorm(acc)||THEME_STD.acc);
+
+  // Seite und Karten: ein Hauch der Hauptfarbe, sonst wirkt alles beliebig.
+  const bg   = dunkel ? hslToHex(M.h,Math.min(M.s,40),5)  : hslToHex(M.h,Math.min(M.s,30),100);
+  const card = dunkel ? hslToHex(M.h,Math.min(M.s,40),9)  : hslToHex(M.h,Math.min(M.s,16),96);
+  const ink  = dunkel ? hslToHex(M.h,Math.min(M.s,25),94) : hslToHex(M.h,Math.min(M.s,30),7);
+  const line = dunkel ? hslToHex(M.h,Math.min(M.s,35),17) : hslToHex(M.h,Math.min(M.s,20),85);
+  // Graue Schrift muss 4,5:1 auf der Karte schaffen – das ist der engere Grund.
+  const mute = sicherAuf(hslToHex(M.h,Math.min(M.s,20),dunkel?66:40),card,4.5);
+
+  // Die Datenkarte trägt den Akzent als Fläche. Sie muss darum deutlich
+  // dunkler oder heller sein als der Akzent – sonst verschwinden die Balken.
+  // Gold auf hellem Grund schafft als Fläche nie 3:1; darum ist die Karte
+  // immer kräftig in der Hauptfarbe gehalten.
+  const heroL = luminanz(hslToHex(A.h,A.s,A.l))>0.35 ? (dunkel?14:18) : (dunkel?82:88);
+  const hero  = flaecheMitSchrift(hslToHex(M.h,Math.max(M.s,25),heroL),bg,1,4.5);
+  const brand = hero;
+
+  // Knopffläche: muss 3:1 gegen die Karte tragen und die Hauptfarbe bleiben.
+  const acc1  = flaecheMitSchrift(hslToHex(M.h,Math.max(M.s,30),dunkel?42:26),card,3,4.5);
+  const accT  = sicherAuf(hslToHex(M.h,Math.max(M.s,30),dunkel?70:26),card,4.5);
+  const gold  = sicherAuf(hslToHex(A.h,A.s,A.l),hero,3);
+  // Blasse Fläche in der Akzentfarbe (die kleinen Quadrate mit dem Buchstaben,
+  // die Zusammenfassung im Editor). Auf ihr steht Text, also muss sie die
+  // normale Schriftfarbe tragen – sonst verschwindet der Buchstabe darin.
+  const acc2  = sicherAuf(hslToHex(A.h,Math.min(A.s,dunkel?45:70),dunkel?16:90),ink,4.5);
+  // Die Akzentschrift steht auf der Karte UND auf diesem blassen Feld.
+  const goldT = sicherAufBeiden(hslToHex(A.h,Math.max(A.s,35),dunkel?70:30),card,acc2,4.5);
+
+  const heroInk  = lesbarAuf(hero);
+  const heroMute = sicherAuf(hslToHex(M.h,20,luminanz(hero)>0.35?30:80),hero,4.5);
+  const aufHell  = luminanz(hero)>0.35;
+
+  return {
+    bg,card,ink,mute,line,
+    acc:acc1,'acc-t':accT,acc2,gold,'gold-t':goldT,
+    brand,hero,'hero-ink':heroInk,'hero-mute':heroMute,
+    'on-acc':lesbarAuf(acc1),'on-brand':lesbarAuf(brand),
+    'hero-track':aufHell?'rgba(0,0,0,.14)':'rgba(255,255,255,.18)',
+    'hero-ring':aufHell?'rgba(0,0,0,.16)':'rgba(255,255,255,.22)',
+    over:sicherAuf(hslToHex(14,85,dunkel?72:62),hero,3),
+    warn:sicherAuf(hslToHex(32,90,dunkel?62:34),card,4.5),
+    bad:sicherAuf(hslToHex(0,72,dunkel?75:42),card,4.5),
+  };
+}
+
+/** Aus den vom Benutzer einzeln gesetzten Farben eine vollständige Palette. */
+function paletteAusFreien(c){
+  const g=(k,f)=>hexNorm(c&&c[k])||f;
+  const bg=g('bg','#ffffff'), card=g('card','#f3f6f4'), ink=g('ink','#0d1512');
+  const line=g('line','#d4ded8'), acc=g('acc','#004225'), gold=g('gold','#e8c14a');
+  const brand=g('brand','#004225'), hero=g('hero','#004225'), warn=g('warn','#8a4b00');
+  const mute=g('mute','#5a6661');
+  const aufHell=luminanz(hero)>0.35;
+  const acc2frei=sicherAuf(hslToHex(hexToHsl(gold).h,Math.min(hexToHsl(gold).s,70),luminanz(bg)>0.35?90:16),ink,4.5);
+  return {
+    bg,card,ink,mute,line,acc,gold,brand,hero,warn,
+    'acc-t':sicherAuf(acc,card,4.5),
+    'gold-t':sicherAufBeiden(gold,card,acc2frei,4.5),
+    acc2:acc2frei,
+    'hero-ink':lesbarAuf(hero),
+    'hero-mute':sicherAuf(hslToHex(hexToHsl(hero).h,20,aufHell?30:80),hero,4.5),
+    'on-acc':lesbarAuf(acc),'on-brand':lesbarAuf(brand),
+    'hero-track':aufHell?'rgba(0,0,0,.14)':'rgba(255,255,255,.18)',
+    'hero-ring':aufHell?'rgba(0,0,0,.16)':'rgba(255,255,255,.22)',
+    over:sicherAuf(hslToHex(14,85,aufHell?45:72),hero,3),
+    bad:sicherAuf(hslToHex(0,72,luminanz(card)>0.35?42:75),card,4.5),
+  };
+}
+
+/** Die Palette für ein Thema und ein Farbschema. Steht alles auf Standard,
+    kommen die eingebauten Werte unverändert zurück. */
+function themePalette(theme,schema){
+  const t={...THEME_STD,...(theme||{})};
+  const s=schema==='dark'?'dark':'light';
+  if(t.full&&t.colors) return paletteAusFreien(t.colors);
+  const m=hexNorm(t.main)||THEME_STD.main, a=hexNorm(t.acc)||THEME_STD.acc;
+  if(m===THEME_STD.main&&a===THEME_STD.acc) return {...PALETTE[s]};
+  return paletteAus(m,a,s);
+}
+
+/** Thema aus gespeicherten Daten geradebiegen. Nimmt nur, was erlaubt ist. */
+function themeSanitize(o){
+  const t={...THEME_STD};
+  if(!o||typeof o!=='object') return t;
+  t.main=hexNorm(o.main)||THEME_STD.main;
+  t.acc=hexNorm(o.acc)||THEME_STD.acc;
+  t.mode=['auto','light','dark'].includes(o.mode)?o.mode:'auto';
+  t.full=o.full===true;
+  if(o.colors&&typeof o.colors==='object'&&!Array.isArray(o.colors)){
+    const c={};
+    for(const [k] of FREIE_FARBEN){ const v=hexNorm(o.colors[k]); if(v) c[k]=v }
+    t.colors=Object.keys(c).length?c:null;
+  } else t.colors=null;
+  if(t.full&&!t.colors) t.full=false;
+  return t;
+}
+
 /* ---------- Zustand ---------- */
-const DEF = ()=>({items:[],list:[],prices:[],products:{},goals:{prot:160,kcal:2600,carb:300,fat:80,sugar:50,weight:0}});
+const DEF = ()=>({items:[],list:[],prices:[],products:{},goals:{prot:160,kcal:2600,carb:300,fat:80,sugar:50,weight:0},theme:{...THEME_STD}});
 let S = DEF();
 const setState = o=>{S=o};
 const getState = ()=>S;
@@ -849,6 +1271,7 @@ function parseLabel(text){
   if(n.sugar!=null&&n.carb!=null&&n.sugar>n.carb+0.5) delete n.sugar;
   return n;
 }
+
 /* @core-end */
 
 /* ---------- DOM-Helfer ---------- */
@@ -887,9 +1310,59 @@ function sanitize(o){
   out.list=Array.isArray(out.list)?out.list.filter(x=>x&&typeof x==='object').map(x=>({...x,id:x.id||uid(),name:String(x.name??'')})):[];
   out.prices=Array.isArray(out.prices)?out.prices.filter(p=>p&&num(p.g)>0&&num(p.price)>0):[];
   out.products=(out.products&&typeof out.products==='object'&&!Array.isArray(out.products))?out.products:{};
+  out.theme=themeSanitize(out.theme);   // nimmt nur Hex-Werte und bekannte Namen an
   return out;
 }
 setState(sanitize(S));
+
+/* ---------- Eigene Farben anwenden ----------
+   Die Palette wird nicht als Inline-Stil auf <html> gesetzt: ein Inline-Stil
+   schlägt jede @media-Regel, der Dunkelmodus würde dann stumm aufhören zu
+   wirken. Stattdessen schreibt die App ein eigenes <style>-Element, in dem
+   genau der Satz steht, der gerade gelten soll.
+
+   Damit die Kopfleiste beim Start nicht kurz grün aufblitzt, bevor das
+   Skript läuft, liegt dasselbe CSS zusätzlich unter einem eigenen Schlüssel
+   im Speicher; ein winziges Skript im <head> setzt es sofort ein. Dieser
+   Schlüssel wird nie aus einer Sicherungsdatei gelesen, sondern immer neu
+   aus S.theme erzeugt. */
+const THEME_CSS_KEY='basislager.themeCss.v1';
+const dunkelAbfrage = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+/** Welches Schema gilt gerade – nach Einstellung, sonst nach Gerät. */
+function aktuellesSchema(t){
+  const m=(t||S.theme||{}).mode;
+  if(m==='light'||m==='dark') return m;
+  return dunkelAbfrage&&dunkelAbfrage.matches ? 'dark' : 'light';
+}
+/** Erzeugt den CSS-Text für ein Thema. */
+function themeCss(t){
+  const th={...THEME_STD,...(t||{})};
+  const schema=aktuellesSchema(th);
+  const p=themePalette(th,schema);
+  const zeilen=Object.keys(p).map(k=>`--${k}:${p[k]}`).join(';');
+  // color-scheme steuert, wie der Browser Eingabefelder, Regler und die
+  // Bildlaufleiste zeichnet. Bei fester Wahl muss er mitziehen.
+  const cs=th.mode==='auto' ? 'light dark' : (schema==='dark'?'dark':'light');
+  return `:root{color-scheme:${cs};${zeilen}}`;
+}
+function applyTheme(){
+  const css=themeCss(S.theme);
+  let el=document.getElementById('themeCss');
+  if(!el){ el=document.createElement('style'); el.id='themeCss'; document.head.appendChild(el) }
+  el.textContent=css;
+  try{ localStorage.setItem(THEME_CSS_KEY,css) }catch(e){}
+  const schema=aktuellesSchema(S.theme);
+  const p=themePalette({...THEME_STD,...S.theme},schema);
+  const meta=document.querySelector('meta[name=theme-color]');
+  if(meta) meta.setAttribute('content',p.brand);
+}
+// Wechselt das Gerät zwischen hell und dunkel, während „Wie am Handy“ gilt,
+// muss die Palette neu gerechnet werden – das CSS enthält ja nur einen Satz.
+if(dunkelAbfrage&&dunkelAbfrage.addEventListener){
+  dunkelAbfrage.addEventListener('change',()=>{ if((S.theme||{}).mode==='auto'||!S.theme) applyTheme() });
+}
+applyTheme();
 
 let toastT;
 function toast(m){const t=F('toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true;t.textContent=''},2800)}
@@ -1399,7 +1872,7 @@ function setView(v){
 }
 function ring(val,goal){
   const p=goal>0?Math.min(1,val/goal):0,R=52,C=2*Math.PI*R;
-  return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}" style="stroke:rgba(255,255,255,.22)" stroke-width="12"/><circle class="v" cx="60" cy="60" r="${R}" style="stroke:var(--gold)" stroke-width="12" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/></svg>
+  return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}" style="stroke:var(--hero-ring)" stroke-width="12"/><circle class="v" cx="60" cy="60" r="${R}" style="stroke:var(--gold)" stroke-width="12" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/></svg>
   <div class="c"><b>${fmt0(val)}</b><small>von ${fmt0(goal)} g Eiweiß</small></div>`;
 }
 function bar(label,val,goal,unit,isMax){
@@ -1635,6 +2108,247 @@ F('fName').addEventListener('change',()=>{
   updateHint();
 });
 F('edForm').addEventListener('submit',e=>{e.preventDefault();if(saveEditor())setTimeout(nextQueued,150)});
+/* ---------- Einstellungen: die Farbwähler ----------
+   Ein Wähler je Farbe: ein großes Feld, das die Farbe zeigt, ein Feld für
+   den Farbcode zum Eintippen, und drei Regler. Der erste läuft durch den
+   ganzen Farbkreis (das ist der Regler, der „den Farbcode abläuft“), die
+   beiden anderen regeln, wie kräftig und wie hell sie ist. Die Spur jedes
+   Reglers zeigt selbst, was er tut – man sieht also schon vor dem Schieben,
+   wohin es geht. */
+let setupTheme=null;     // Arbeitskopie, solange der Dialog offen ist
+
+function reglerSpur(h,s,l,art){
+  if(art==='h') return 'linear-gradient(90deg,'+[0,60,120,180,240,300,360].map(x=>hslToHex(x,Math.max(s,55),Math.min(Math.max(l,35),65))).join(',')+')';
+  if(art==='s') return 'linear-gradient(90deg,'+hslToHex(h,0,l)+','+hslToHex(h,100,l)+')';
+  return 'linear-gradient(90deg,'+hslToHex(h,s,0)+','+hslToHex(h,s,50)+','+hslToHex(h,s,100)+')';
+}
+/** Baut einen Wähler. aufgeklappt=false macht nur Kopfzeile mit Farbfeld. */
+function pickHtml(key,name,hex,aufgeklappt){
+  const {h,s,l}=hexToHsl(hex);
+  return `<div class="pick" data-key="${esc(key)}">
+    <div class="head">
+      <button type="button" class="sw" data-toggle="${esc(key)}" style="background:${esc(hex)}" aria-label="${esc(name)} einstellen" aria-expanded="${aufgeklappt?'true':'false'}"></button>
+      <button type="button" class="nm ghost" data-toggle="${esc(key)}" style="justify-content:flex-start">${esc(name)}</button>
+      <input type="text" class="hx" value="${esc(hex)}" inputmode="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(name)} als Farbcode">
+    </div>
+    <div class="body"${aufgeklappt?'':' hidden'}>
+      <div class="lbl"><span>Farbe</span><span class="v-h">${Math.round(h)}°</span></div>
+      <input type="range" class="sl r-h" min="0" max="360" step="1" value="${Math.round(h)}" aria-label="${esc(name)}: Farbe" style="--trk:${reglerSpur(h,s,l,'h')}">
+      <div class="lbl"><span>Kräftig</span><span class="v-s">${Math.round(s)} %</span></div>
+      <input type="range" class="sl r-s" min="0" max="100" step="1" value="${Math.round(s)}" aria-label="${esc(name)}: wie kräftig" style="--trk:${reglerSpur(h,s,l,'s')}">
+      <div class="lbl"><span>Hell</span><span class="v-l">${Math.round(l)} %</span></div>
+      <input type="range" class="sl r-l" min="0" max="100" step="1" value="${Math.round(l)}" aria-label="${esc(name)}: wie hell" style="--trk:${reglerSpur(h,s,l,'l')}">
+    </div>
+  </div>`;
+}
+/** Die aktuell einzustellenden Farben als [schlüssel, name, hex]. */
+function setupFarben(){
+  const t=setupTheme;
+  if(t.full){
+    const c=t.colors||{};
+    return FREIE_FARBEN.map(([k,n])=>[k,n,c[k]||themePalette({...t,full:false},aktuellesSchema(t))[k]||'#808080']);
+  }
+  return [['main','Hauptfarbe',t.main],['acc','Akzentfarbe',t.acc]];
+}
+function renderSetup(behalteOffen){
+  const offen=behalteOffen||new Set(
+    [...F('picks').querySelectorAll('.pick')].filter(p=>!p.querySelector('.body').hidden).map(p=>p.dataset.key));
+  const farben=setupFarben();
+  F('picks').innerHTML=farben.map(([k,n,hex],i)=>
+    pickHtml(k,n,hex, offen.size?offen.has(k):(!setupTheme.full))).join('');
+  F('picksHint').textContent=setupTheme.full
+    ? 'Tipp auf eine Farbe, um sie einzustellen. Alles Übrige – Schriftfarbe auf Knöpfen, Zwischentöne – rechnet die App weiter selbst aus.'
+    : 'Die Hauptfarbe trägt Kopfleiste, Knöpfe und die große Karte. Der Akzent ist die Farbe der Balken und Zahlen.';
+  for(const b of F('picks').querySelectorAll('[data-cmode]')) b.remove();
+  pruefeUndWarne();
+}
+/** Das Thema anwenden, ohne zu speichern – man soll es ja sehen. */
+function setupVorschau(){
+  const alt=S.theme;
+  S.theme=setupTheme;
+  applyTheme();
+  S.theme=alt;
+}
+function pruefeUndWarne(){
+  const schema=aktuellesSchema(setupTheme);
+  const p=themePalette(setupTheme,schema);
+  const schlecht=pruefePalette(p);
+  const w=F('setupWarn');
+  if(!schlecht.length){ w.hidden=true; w.innerHTML=''; return }
+  w.hidden=false;
+  w.innerHTML='<b>Schwer zu lesen</b><br>'+schlecht.slice(0,4).map(x=>
+    `${esc(x.was)}: ${x.ist} statt ${x.soll} zu eins.`).join('<br>')+
+    '<div class="row" style="margin-top:8px"><button type="button" class="sm" id="warnFix">Anpassen</button></div>'+
+    '<p class="mute" style="margin:6px 0 0">Du kannst es auch so lassen.</p>';
+}
+/** Die beanstandeten Farben so weit aufhellen oder abdunkeln, dass es passt.
+    Farbton und Sättigung bleiben – es bleibt also dieselbe Farbe. */
+function warnungAnpassen(){
+  const schema=aktuellesSchema(setupTheme);
+  if(!setupTheme.full){
+    // Im einfachen Modus rechnet die App ohnehin alles ab; bleibt dann noch
+    // etwas übrig, hilft nur, die gewählte Farbe selbst zu verschieben.
+    for(const feld of ['main','acc']){
+      const p=themePalette(setupTheme,schema);
+      if(!pruefePalette(p).length) break;
+      const {h,s,l}=hexToHsl(setupTheme[feld]);
+      let best=null;
+      for(let d=1;d<=100;d++) for(const nl of [l-d,l+d]){
+        if(nl<0||nl>100||best) continue;
+        const probe={...setupTheme,[feld]:hslToHex(h,s,nl)};
+        if(!pruefePalette(themePalette(probe,schema)).length) best=hslToHex(h,s,nl);
+      }
+      if(best) setupTheme={...setupTheme,[feld]:best};
+    }
+  }else{
+    const c={...(setupTheme.colors||{})};
+    for(const {vorn,hinten,soll} of pruefePalette(themePalette(setupTheme,schema))){
+      const p=themePalette(setupTheme,schema);
+      const ziel=FREIE_FARBEN.some(([k])=>k===vorn)?vorn:(FREIE_FARBEN.some(([k])=>k===hinten)?hinten:null);
+      if(!ziel) continue;
+      const gegen=ziel===vorn?p[hinten]:p[vorn];
+      const neu=aufHelligkeit(p[ziel],gegen,soll);
+      if(neu) c[ziel]=neu;
+      setupTheme={...setupTheme,colors:c};
+    }
+  }
+  renderSetup();
+  setupVorschau();
+}
+function setupOeffnen(){
+  setupTheme=themeSanitize(S.theme);
+  for(const b of document.querySelectorAll('[data-cmode]'))
+    b.setAttribute('aria-pressed', String((b.dataset.cmode==='full')===!!setupTheme.full));
+  F('schemeAuto').checked = setupTheme.mode==='auto';
+  F('schemePick').hidden  = setupTheme.mode==='auto';
+  for(const b of document.querySelectorAll('[data-scheme]'))
+    b.setAttribute('aria-pressed', String(b.dataset.scheme===setupTheme.mode));
+  schemeHinweis();
+  renderSetup(new Set());
+  const d=$('#setup');
+  if(!d.open){ if(d.showModal) d.showModal(); else d.setAttribute('open','') }
+}
+function schemeHinweis(){
+  F('schemeHint').textContent = setupTheme.full
+    ? 'Stellst du alle Farben einzeln ein, gelten sie genau so, wie du sie wählst – auch wenn das Handy auf Dunkel steht.'
+    : (setupTheme.mode==='auto'
+      ? 'Die App folgt dem Handy. Im Dunkelmodus rechnet sie aus deinen Farben die dunkle Fassung.'
+      : 'Die App bleibt fest auf dieser Darstellung, egal was das Handy macht.');
+  F('fsScheme').hidden = !!setupTheme.full;
+}
+function setupSchliessen(speichern){
+  if(speichern){ S.theme=themeSanitize(setupTheme); save() }
+  applyTheme();
+  setupTheme=null;
+  $('#setup').close();
+  render();
+}
+
+F('cogBtn').onclick=setupOeffnen;
+F('setupClose').onclick=()=>setupSchliessen(true);
+F('setupDone').onclick=()=>setupSchliessen(true);
+$('#setup').addEventListener('close',()=>{ if(setupTheme){ S.theme=themeSanitize(setupTheme); save(); applyTheme(); setupTheme=null; render() } });
+F('setupReset').onclick=()=>{
+  setupTheme={...THEME_STD};
+  for(const b of document.querySelectorAll('[data-cmode]')) b.setAttribute('aria-pressed',String(b.dataset.cmode==='simple'));
+  F('schemeAuto').checked=true; F('schemePick').hidden=true;
+  for(const b of document.querySelectorAll('[data-scheme]')) b.setAttribute('aria-pressed','false');
+  schemeHinweis(); renderSetup(new Set()); setupVorschau();
+  toast('Wieder Grün und Gold');
+};
+// Umschalten einfach / ausführlich
+for(const b of document.querySelectorAll('[data-cmode]')) b.onclick=()=>{
+  const voll=b.dataset.cmode==='full';
+  if(voll&&!setupTheme.colors){
+    // Beim ersten Wechsel die bisher gerechneten Farben übernehmen, damit
+    // man dort weitermacht, wo man steht, statt bei irgendwelchen Vorgaben.
+    const p=themePalette({...setupTheme,full:false},aktuellesSchema(setupTheme));
+    const c={}; for(const [k] of FREIE_FARBEN) c[k]=p[k];
+    setupTheme={...setupTheme,colors:c};
+  }
+  setupTheme={...setupTheme,full:voll};
+  for(const x of document.querySelectorAll('[data-cmode]')) x.setAttribute('aria-pressed',String(x.dataset.cmode===b.dataset.cmode));
+  schemeHinweis(); renderSetup(new Set()); setupVorschau();
+};
+// Hell/Dunkel
+F('schemeAuto').onchange=()=>{
+  if(F('schemeAuto').checked){ setupTheme={...setupTheme,mode:'auto'}; F('schemePick').hidden=true }
+  else{
+    // Auf das stellen, was gerade zu sehen ist – so ändert sich beim
+    // Abschalten nichts auf dem Schirm, es bleibt einfach stehen.
+    const jetzt=aktuellesSchema(setupTheme);
+    setupTheme={...setupTheme,mode:jetzt};
+    F('schemePick').hidden=false;
+    for(const b of document.querySelectorAll('[data-scheme]')) b.setAttribute('aria-pressed',String(b.dataset.scheme===jetzt));
+  }
+  schemeHinweis(); renderSetup(); setupVorschau();
+};
+for(const b of document.querySelectorAll('[data-scheme]')) b.onclick=()=>{
+  setupTheme={...setupTheme,mode:b.dataset.scheme};
+  for(const x of document.querySelectorAll('[data-scheme]')) x.setAttribute('aria-pressed',String(x===b));
+  schemeHinweis(); renderSetup(); setupVorschau();
+};
+// Eine Farbe im Arbeitsthema setzen
+function setzeFarbe(key,hex){
+  if(setupTheme.full){
+    setupTheme={...setupTheme,colors:{...(setupTheme.colors||{}),[key]:hex}};
+  }else{
+    setupTheme={...setupTheme,[key]:hex};
+  }
+}
+F('picks').addEventListener('click',e=>{
+  const t=e.target.closest('[data-toggle]');
+  if(!t) return;
+  const pick=t.closest('.pick'), body=pick.querySelector('.body');
+  const auf=body.hidden;
+  body.hidden=!auf;
+  pick.querySelector('.sw').setAttribute('aria-expanded',String(auf));
+});
+F('picks').addEventListener('input',e=>{
+  const pick=e.target.closest('.pick'); if(!pick) return;
+  const key=pick.dataset.key;
+  if(e.target.classList.contains('hx')){
+    const hex=hexNorm(e.target.value);
+    if(!hex) return;                       // unfertige Eingabe einfach liegen lassen
+    setzeFarbe(key,hex);
+    pickAktualisieren(pick,hex,false);
+  }else if(e.target.classList.contains('sl')){
+    const h=+pick.querySelector('.r-h').value, s=+pick.querySelector('.r-s').value, l=+pick.querySelector('.r-l').value;
+    const hex=hslToHex(h,s,l);
+    setzeFarbe(key,hex);
+    pickAktualisieren(pick,hex,true);
+  }else return;
+  setupVorschau();
+  pruefeUndWarne();
+});
+// Verlässt man das Codefeld mit etwas Unlesbarem, kommt der letzte gute Wert
+F('picks').addEventListener('blur',e=>{
+  if(!e.target.classList||!e.target.classList.contains('hx')) return;
+  const pick=e.target.closest('.pick');
+  const gueltig=setupFarben().find(([k])=>k===pick.dataset.key);
+  if(gueltig&&hexNorm(e.target.value)!==gueltig[2]) e.target.value=gueltig[2];
+},true);
+
+function pickAktualisieren(pick,hex,vonRegler){
+  const {h,s,l}=hexToHsl(hex);
+  pick.querySelector('.sw').style.background=hex;
+  if(!vonRegler){
+    pick.querySelector('.r-h').value=Math.round(h);
+    pick.querySelector('.r-s').value=Math.round(s);
+    pick.querySelector('.r-l').value=Math.round(l);
+  }else{
+    const hx=pick.querySelector('.hx');
+    if(document.activeElement!==hx) hx.value=hex;
+  }
+  pick.querySelector('.v-h').textContent=Math.round(h)+'°';
+  pick.querySelector('.v-s').textContent=Math.round(s)+' %';
+  pick.querySelector('.v-l').textContent=Math.round(l)+' %';
+  pick.querySelector('.r-h').style.setProperty('--trk',reglerSpur(h,s,l,'h'));
+  pick.querySelector('.r-s').style.setProperty('--trk',reglerSpur(h,s,l,'s'));
+  pick.querySelector('.r-l').style.setProperty('--trk',reglerSpur(h,s,l,'l'));
+}
+F('setupWarn').addEventListener('click',e=>{ if(e.target.id==='warnFix') warnungAnpassen() });
+
 F('edClose').onclick=()=>{queue=[];pendingList=null;$('#ed').close()};
 // Escape oder Klick daneben: Warteschlange ebenfalls leeren
 $('#ed').addEventListener('cancel',()=>{queue=[];pendingList=null});
@@ -1809,7 +2523,9 @@ window.__app={parseEntry,splitEntries,parseLabel,wordsToDigits,num,
   guessMeal,mealKeys,normMeals,mealPlan,mealTotals,
   findFood,priceAt,priceAuto,logPrice,addDays,diffDays,parseYmd,today,fmtDay,produktName,
   FOODS,STORES,MEALS,
-  S:()=>S,setS:o=>{setState(sanitize(o));save();render();renderSearch()}};
+  hexNorm,hexToHsl,hslToHex,kontrast,luminanz,themePalette,pruefePalette,themeSanitize,
+  aktuellesSchema:t=>aktuellesSchema(t),applyTheme,THEME_STD,PALETTE,FREIE_FARBEN,
+  S:()=>S,setS:o=>{setState(sanitize(o));save();applyTheme();render();renderSearch()}};
 }
 </script>
 </body>

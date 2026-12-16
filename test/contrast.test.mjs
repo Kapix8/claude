@@ -14,8 +14,11 @@ function vars(block) {
   for (const m of block.matchAll(/--([\w-]+)\s*:\s*(#[0-9a-fA-F]{3,8})/g)) out[m[1]] = m[2];
   return out;
 }
-const rootBlock = /:root\{([^}]*)\}/.exec(css);
-const darkBlock = /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\{([^}]*)\}/.exec(css);
+// Nur im <style>-Blatt suchen. Im <head> steht inzwischen ein kleines Skript,
+// das selbst ein ':root{...}' als Text zusammenbaut – das ist hier nicht gemeint.
+const blatt = css.slice(css.indexOf('<style>'), css.indexOf('</style>'));
+const rootBlock = /:root\{([^}]*)\}/.exec(blatt);
+const darkBlock = /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\{([^}]*)\}/.exec(blatt);
 assert.ok(rootBlock, ':root-Block nicht gefunden');
 assert.ok(darkBlock, 'Dunkelmodus-Block nicht gefunden');
 
@@ -40,8 +43,8 @@ const PAIRS = (v) => [
   [v.ink, v.card, 4.5, 'Text auf einer Karte'],
   [v.mute, v.bg, 4.5, 'graue Hinweise auf dem Hintergrund'],
   [v.mute, v.card, 4.5, 'graue Hinweise auf einer Karte'],
-  ['#ffffff', v.acc, 4.5, 'weiße Schrift auf dem Hauptknopf'],
-  ['#ffffff', v.brand, 4.5, 'weiße Schrift in der Kopfzeile'],
+  [v['on-acc'], v.acc, 4.5, 'Schrift auf dem Hauptknopf'],
+  [v['on-brand'], v.brand, 4.5, 'Schrift in der Kopfzeile'],
   [v['acc-t'], v.bg, 4.5, 'Akzentfarbe als Text'],
   [v['acc-t'], v.card, 4.5, 'Akzentfarbe als Text auf einer Karte'],
   // Gold trägt nur auf dunkelgrünem Grund – dort sitzt es auch
@@ -85,4 +88,27 @@ test('Berührflächen sind groß genug', () => {
   // 44 px ist die übliche Mindestgröße für Finger
   assert.match(css, /button,\.btn\{[^}]*min-height:44px/);
   assert.match(css, /input,select,textarea\{[^}]*min-height:44px/);
+});
+
+// Seit es eigene Farben gibt, stehen die Standardwerte an zwei Stellen: im
+// <style>-Blatt (damit die Seite ohne JavaScript richtig aussieht) und als
+// PALETTE im Rechenteil (damit „Zurück auf Grün und Gold“ dorthin
+// zurückführt). Laufen die beiden auseinander, ändert sich das Aussehen,
+// sobald jemand die Farben einmal angefasst hat. Darum hier verglichen.
+test('Blatt und PALETTE sagen dasselbe', async () => {
+  const { core } = await import('./core.mjs');
+  for (const [name, imBlatt, inJs] of [['hell', light, core.PALETTE.light], ['dunkel', dark, core.PALETTE.dark]]) {
+    for (const k of Object.keys(inJs)) {
+      if (String(inJs[k]).startsWith('rgba')) continue;   // die stehen nicht als Hex im Blatt
+      assert.equal(imBlatt[k], inJs[k], `${name}: --${k} steht im Blatt als ${imBlatt[k]}, in PALETTE als ${inJs[k]}`);
+    }
+  }
+});
+
+test('der Standard führt genau auf die eingebaute Palette zurück', async () => {
+  const { core } = await import('./core.mjs');
+  for (const schema of ['light', 'dark']) {
+    assert.deepEqual(core.themePalette(core.THEME_STD, schema), core.PALETTE[schema],
+      `Standard in ${schema} weicht von der eingebauten Palette ab`);
+  }
 });
