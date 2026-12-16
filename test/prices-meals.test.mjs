@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { core, setItems, item } from './core.mjs';
 
-const { findFood, priceAt, logPrice, guessMeal, mealOf, mealPlan, mealTotals, today, addDays, FOODS, STORES, MEALS, r1 } = core;
+const { findFood, priceAt, priceAuto, logPrice, guessMeal, mealKeys, normMeals, mealPlan, mealTotals, today, addDays, FOODS, STORES, MEALS, r1 } = core;
 
 /* ---------- Lebensmittel finden ---------- */
 
@@ -159,10 +159,60 @@ test('guessMeal ordnet nach dem Namen zu', () => {
 });
 
 test('eigene Wahl schlägt die Vermutung', () => {
-  assert.equal(mealOf({ name: 'Haferflocken', meal: 'a' }), 'a');
-  assert.equal(mealOf({ name: 'Haferflocken', meal: '' }), 'f', 'leer heißt automatisch');
-  assert.equal(mealOf({ name: 'Haferflocken', meal: 'quatsch' }), 'f', 'unbekannter Wert → automatisch');
-  assert.equal(mealOf({ name: 'Reis', meal: 'x' }), 'x');
+  assert.deepEqual(mealKeys({ name: 'Haferflocken', meal: ['a'] }), ['a']);
+  assert.deepEqual(mealKeys({ name: 'Haferflocken', meal: [] }), ['f'], 'leer heißt automatisch');
+  assert.deepEqual(mealKeys({ name: 'Haferflocken', meal: ['quatsch'] }), ['f'], 'nur Unsinn → automatisch');
+  assert.deepEqual(mealKeys({ name: 'Reis', meal: [], per: 2 }), ['m', 'a'], 'Beilage automatisch auf Mittag und Abend');
+  assert.deepEqual(mealKeys({ name: 'Reis', meal: [], per: 3 }), ['f', 'm', 'a'], 'drei Portionen → drei Mahlzeiten');
+});
+
+test('mehrere Mahlzeiten lassen sich zugleich wählen', () => {
+  // Der Wunsch: „Wenn ich Frühstück und abends will, klicke ich beide an.“
+  assert.deepEqual(mealKeys({ name: 'Magerquark', meal: ['f', 'a'] }), ['f', 'a']);
+  assert.deepEqual(mealKeys({ name: 'Irgendwas', meal: ['f', 'm', 'a', 's'] }), ['f', 'm', 'a', 's'],
+    'alle vier sind erlaubt');
+  // Die Reihenfolge ist immer die des Tages, egal wie angeklickt wurde
+  assert.deepEqual(mealKeys({ name: 'Irgendwas', meal: ['s', 'f'] }), ['f', 's']);
+  // Doppelte Angaben zählen einmal
+  assert.deepEqual(normMeals(['a', 'a', 'f']), ['f', 'a']);
+});
+
+test('alte Mahlzeit-Angaben werden übersetzt', () => {
+  // Früher war meal ein einzelner Buchstabe. Alte Daten und alte
+  // Sicherungsdateien müssen weiter stimmen.
+  assert.deepEqual(normMeals('f'), ['f'], 'einzelner Buchstabe wird Liste');
+  assert.deepEqual(normMeals('s'), ['s']);
+  assert.deepEqual(normMeals(''), [], 'leer bleibt automatisch');
+  assert.deepEqual(normMeals('quatsch'), [], 'Unsinn wird automatisch');
+  assert.deepEqual(normMeals(undefined), []);
+  // „über den Tag verteilt“ behält genau die alte Bedeutung
+  assert.deepEqual(normMeals('x', 2), ['m', 'a'], 'zwei Portionen: Mittag und Abend');
+  assert.deepEqual(normMeals('x', 3), ['f', 'm', 'a'], 'ab drei Portionen: drei Mahlzeiten');
+});
+
+test('mealPlan teilt eine Tagesration auf die gewählten Mahlzeiten', () => {
+  // 300 g am Tag auf Frühstück und Abend → 150 g je Mahlzeit
+  setItems([item({ name: 'Magerquark', qty: 3000, portion: 150, per: 2, meal: ['f', 'a'],
+    n: { prot: 12, kcal: 67 } })]);
+  const plan = mealPlan(today());
+  assert.equal(plan.f.length, 1);
+  assert.equal(plan.a.length, 1);
+  assert.equal(plan.f[0].g, 150);
+  assert.equal(plan.a[0].g, 150);
+  assert.equal(plan.m.length, 0, 'Mittag bleibt frei');
+  assert.equal(plan.s.length, 0);
+  assert.equal(r1(mealTotals(plan.f).prot), 18, '150 g mal 12 g/100 g');
+});
+
+test('priceAuto nimmt den günstigsten Schätzwert über alle Geschäfte', () => {
+  const g = 1000;
+  const auto = priceAuto('Magerquark', g);
+  assert.ok(auto, 'es kommt ein Preis heraus');
+  const alle = STORES.map((st) => priceAt('Magerquark', st, g)).filter(Boolean).map((p) => p.p);
+  assert.ok(alle.length > 1, 'mehrere Geschäfte haben einen Preis');
+  assert.equal(auto.p, Math.min(...alle), 'und zwar der niedrigste');
+  assert.ok(STORES.includes(auto.store), 'das Geschäft wird mitgeliefert');
+  assert.equal(priceAuto('Gibtesnichtgibtesnicht', g), null, 'Unbekanntes ergibt keinen Preis');
 });
 
 test('mealPlan verteilt die Tagesportionen', () => {

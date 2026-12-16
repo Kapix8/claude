@@ -20,24 +20,39 @@
 <style>
 /* Farben als einfache Variablen (kein light-dark(), damit es auch auf
    älteren iPhones/Safari funktioniert). Dunkelmodus über prefers-color-scheme. */
+/* British Racing Green und Gold.
+   Gold ist auf hellem Grund als Fläche nicht lesbar zu bekommen – selbst ein
+   abgedunkeltes Gold schafft gegen eine helle Karte keine 3:1. Darum bekommen
+   die beiden Datenkarten (Ring und Wochenbalken) einen dunkelgrünen Grund:
+   darauf trägt Gold mit über 6:1, und so ist die Paarung ohnehin gemeint.
+   Für Gold als Schrift auf hellen Flächen gibt es --gold-t. */
 :root{
   color-scheme:light dark;
-  --bg:#ffffff;--card:#f4f7f5;--ink:#0d1512;--mute:#5b6762;--line:#dde5e1;
-  --acc:#00804f;      /* Füllfarbe, immer mit weißer Schrift */
-  --acc-t:#00704a;    /* Akzent als Text/Icon auf dem Seitenhintergrund */
-  --acc2:#ffd6e0;--pro:#c2185b;--warn:#b45309;--bad:#c81e1e;
+  --bg:#ffffff;--card:#f3f6f4;--ink:#0d1512;--mute:#5a6661;--line:#d4ded8;
+  --acc:#004225;        /* British Racing Green – Füllfarbe, weiße Schrift */
+  --acc-t:#004225;      /* Akzent als Text/Icon auf dem Seitenhintergrund */
+  --acc2:#f7ebc8;       /* blasses Gold als Fläche */
+  --gold:#e8c14a;       /* Gold auf dunkelgrünem Grund */
+  --gold-t:#7a5c12;     /* Gold als Schrift auf hellem Grund */
+  --brand:#004225;      /* Kopfleiste – in beiden Modi dasselbe tiefe Grün */
+  --hero:#004225;       /* dunkelgrüne Datenkarte */
+  --hero-ink:#eaf4ee;--hero-mute:#bfd8cb;
+  --warn:#8a4b00;--bad:#b91c1c;
 }
 @media (prefers-color-scheme:dark){
   :root{
-    --bg:#04140d;--card:#0c2219;--ink:#e9f3ee;--mute:#93a69d;--line:#1d3a2e;
-    --acc-t:#3ddc97;--acc2:#5a2232;--pro:#ff7aa8;--warn:#fbbf24;--bad:#fca5a5;
+    --bg:#04140d;--card:#0c2219;--ink:#e9f3ee;--mute:#9bb0a6;--line:#1d3a2e;
+    --acc:#0f7d58;--acc-t:#4fd6a0;--acc2:#3a2e12;   /* heller als im Hellmodus: ein dunkles Grün wäre auf dunklem Grund als Fläche unsichtbar */
+    --gold:#e8c14a;--gold-t:#f0c75e;
+    --brand:#06301d;--hero:#06301d;--hero-ink:#eaf4ee;--hero-mute:#bfd8cb;
+    --warn:#fbbf24;--bad:#fca5a5;
   }
 }
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-.top{position:sticky;top:0;z-index:5;background:var(--acc);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));display:flex;align-items:baseline;gap:12px;justify-content:space-between}
+.top{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));display:flex;align-items:baseline;gap:12px;justify-content:space-between}
 .top h1{margin:0;font-size:21px;font-weight:800;line-height:1.1;overflow-wrap:anywhere}
 .top span{font-size:14px;opacity:.95;text-align:right;white-space:nowrap;flex:none}
 main{max-width:760px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left,0px)) calc(96px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px))}
@@ -72,38 +87,53 @@ textarea{min-height:88px;resize:vertical}
 .tabs button[aria-current=page]{color:var(--acc-t)}
 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* hero */
+.card.inv{background:var(--hero);color:var(--hero-ink);border-color:transparent}
+.card.inv h3{color:var(--hero-ink)}
+.card.inv .mute,.card.inv small{color:var(--hero-mute)}
+.card.inv .bar .t{background:rgba(255,255,255,.18)}
+.card.inv .bar .t i{background:var(--gold)}
+.card.inv .bar.over .t i{background:#ffb4a2}
 .hero{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:16px;align-items:center}
 @media(max-width:400px){.hero{grid-template-columns:minmax(0,1fr)}.ring{max-width:200px;margin:0 auto}}
 .ring{position:relative;aspect-ratio:1}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.ring .c b{font-size:34px;line-height:1;font-weight:800;color:var(--pro)}
-.ring .c small{font-size:13px;color:var(--mute)}
+.ring .c b{font-size:36px;line-height:1;font-weight:800;color:var(--gold);letter-spacing:-.5px}
+.ring .c small{font-size:13px;color:var(--hero-mute)}
 .bar{margin:8px 0}
 .bar .l{display:flex;justify-content:space-between;gap:8px;font-size:14px}
 .bar .t{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:3px}
 .bar .t i{display:block;height:100%;background:var(--acc);border-radius:6px}
 .bar.over .t i{background:var(--warn)}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:150px;margin-top:8px;position:relative}
-.week .d{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;font-size:12px;color:var(--mute);cursor:pointer;background:none;border:0;padding:0;min-height:0;border-radius:8px}
-.week .d i{display:block;width:100%;max-width:38px;background:var(--pro);border-radius:6px 6px 2px 2px;min-height:2px}
+.week .d{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;font-size:12px;color:var(--hero-mute);cursor:pointer;background:none;border:0;padding:0;min-height:0;border-radius:8px}
+.week .d i{display:block;width:100%;max-width:38px;background:var(--gold);border-radius:6px 6px 2px 2px;min-height:2px}
 .week .d.low i{opacity:.45}
-.week .d.sel{color:var(--ink);font-weight:800}
+.week .d.sel{color:var(--hero-ink);font-weight:800}
 .week .col{flex:1;width:100%;position:relative;display:flex;align-items:flex-end;justify-content:center}
-.week .col::after{content:"";position:absolute;left:-3px;right:-3px;bottom:var(--g);border-top:2px dashed var(--mute);opacity:.55}
+.week .col::after{content:"";position:absolute;left:-3px;right:-3px;bottom:var(--g);border-top:2px dashed var(--hero-mute);opacity:.6}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .kpi{background:var(--card);border-radius:14px;padding:12px}
 .kpi b{display:block;font-size:22px;line-height:1.15}
 .kpi span{font-size:13px;color:var(--mute)}
 .item{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .item:last-child{border-bottom:0}
+.item.check{flex-wrap:wrap}
+.item .acts{display:flex;gap:8px;flex:none}
+@media(max-width:460px){.item.check .acts{order:4;width:100%;justify-content:flex-end;margin-top:4px}}
 .item .ic{width:42px;height:42px;border-radius:12px;background:var(--acc2);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none;color:var(--ink)}
 .item .tx{flex:1}
 .item .tx b{display:block;overflow-wrap:anywhere}
 .item .tx span{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
 .item .pr{text-align:right;font-size:14px;flex:none}
-.item .pr b{display:block;color:var(--pro);font-size:16px}
+.item .pr b{display:block;color:var(--gold-t);font-size:16px}
 .pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--line);color:var(--ink);margin-left:4px;vertical-align:middle;white-space:nowrap}
+.chips{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}
+.chips legend{padding:0;margin-bottom:6px;font-size:13px;color:var(--mute);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:2px solid var(--line);border-radius:999px;background:var(--card);cursor:pointer;font-size:14px;line-height:1;min-height:40px}
+.chip input{width:18px;height:18px;margin:0;accent-color:var(--acc);flex:none}
+.chip:has(input:checked){border-color:var(--acc);background:var(--acc2);color:var(--ink);font-weight:700}
+.chip:focus-within{outline:3px solid var(--acc-t);outline-offset:2px}
 .pill.g{background:var(--acc);color:#fff}
 .empty{text-align:center;padding:28px 12px;color:var(--mute)}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
@@ -119,7 +149,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .fs{border:0;padding:0;margin:0 0 14px}
 .fs legend{font-weight:800;margin-bottom:8px;padding:0}
 .summary{background:var(--acc2);border-radius:14px;padding:12px;font-size:15px}
-.summary b{color:var(--pro)}
+.summary b{color:var(--gold-t)}
 .hint{background:var(--card);border-left:4px solid var(--warn);border-radius:8px;padding:10px 12px;font-size:15px;margin:0 0 14px}
 video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:cover}
 .scanbox{position:relative}
@@ -139,7 +169,7 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
 .done .tx b{text-decoration:line-through;opacity:.6}
 .mic.on{background:var(--bad);border-color:var(--bad);color:var(--bg)}
 .meal h3{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.meal h3 span{font-size:14px;color:var(--pro);font-weight:800;flex:none}
+.meal h3 span{font-size:14px;color:var(--gold-t);font-weight:800;flex:none}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 @media(prefers-reduced-motion:no-preference){.ring circle.v,.bar .t i,.week .d i{transition:all .35s ease}}
 </style>
@@ -155,12 +185,12 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
     <b id="dLabel">Heute</b>
     <button class="sm" id="dNext" aria-label="Nächster Tag"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
   </div>
-  <div class="card hero">
+  <div class="card inv hero">
     <div class="ring" id="ring"></div>
     <div id="macroBars"></div>
   </div>
-  <div class="card">
-    <div class="row"><h3 class="grow">Protein diese Woche</h3><span class="mute" id="weekSum"></span></div>
+  <div class="card inv">
+    <div class="row"><h3 class="grow">Diese Woche</h3><span class="mute" id="weekSum"></span></div>
     <div class="week" id="week"></div>
   </div>
   <div class="kpis" id="kpis"></div>
@@ -282,11 +312,11 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
           <div><label for="fQty">Menge</label><input id="fQty" type="number" inputmode="decimal" step="any" min="0"></div>
           <div><label for="fUnit">Einheit</label><select id="fUnit"><option value="g">Gramm</option><option value="ml">Milliliter</option><option value="stk">Stück</option></select></div>
           <div id="wPiece" hidden><label for="fPiece">Gramm pro Stück</label><input id="fPiece" type="number" inputmode="decimal" step="any" min="0"></div>
-          <div><label for="fPrice">Preis (€)</label><input id="fPrice" type="number" inputmode="decimal" step="0.01" min="0"></div>
-          <div><label for="fStore">Geschäft</label><select id="fStore"></select></div>
+          <div id="wPrice"><label for="fPrice">Preis (€)</label><input id="fPrice" type="number" inputmode="decimal" step="0.01" min="0"></div>
+          <div id="wStore"><label for="fStore">Geschäft</label><select id="fStore"></select></div>
         </div>
       </fieldset>
-      <fieldset class="fs"><legend>Nährwerte pro 100 g</legend>
+      <fieldset class="fs" id="fsNutri"><legend>Nährwerte pro 100 g</legend>
         <div class="grid3">
           <div><label for="nKcal">Kalorien</label><input id="nKcal" type="number" inputmode="decimal" step="any" min="0"></div>
           <div><label for="nProt">Eiweiß g</label><input id="nProt" type="number" inputmode="decimal" step="any" min="0"></div>
@@ -297,20 +327,21 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
         </div>
         <button type="button" class="sm" id="edPhoto" style="margin-top:10px">Werte aus Foto lesen</button>
       </fieldset>
-      <fieldset class="fs"><legend>Aufteilen</legend>
+      <fieldset class="fs" id="fsSplit"><legend>Aufteilen</legend>
         <div class="grid2">
           <div><label for="fPer">Portionen pro Tag</label><input id="fPer" type="number" inputmode="decimal" step="any" min="0"></div>
           <div><label for="fPortion">Portion (g)</label><input id="fPortion" type="number" inputmode="decimal" step="any" min="0"></div>
           <div><label for="fDays">Reichen soll es (Tage)</label><input id="fDays" type="number" inputmode="decimal" step="any" min="0"></div>
           <div><label for="fStart">Ab</label><input id="fStart" type="date"></div>
-          <div style="grid-column:1/-1"><label for="fMeal">Mahlzeit</label><select id="fMeal">
-            <option value="">Automatisch</option>
-            <option value="f">Frühstück</option>
-            <option value="m">Mittag</option>
-            <option value="a">Abend</option>
-            <option value="s">Snack</option>
-            <option value="x">Über den Tag verteilt</option>
-          </select></div>
+          <div style="grid-column:1/-1">
+            <fieldset class="chips" id="fMeal"><legend>Mahlzeit – mehrere möglich</legend>
+              <label class="chip"><input type="checkbox" id="mAuto" checked><span>Automatisch</span></label>
+              <label class="chip"><input type="checkbox" data-meal="f"><span>Frühstück</span></label>
+              <label class="chip"><input type="checkbox" data-meal="m"><span>Mittag</span></label>
+              <label class="chip"><input type="checkbox" data-meal="a"><span>Abend</span></label>
+              <label class="chip"><input type="checkbox" data-meal="s"><span>Snack</span></label>
+            </fieldset>
+          </div>
         </div>
         <p class="mute" style="margin-top:6px">Gib entweder die Portion oder die Tage an, das andere wird ausgerechnet. Portionen pro Tag auf 0 setzen, wenn das Produkt nur im Vorrat liegt.</p>
       </fieldset>
@@ -519,25 +550,41 @@ function guessMeal(name){
   }
   return 'x';
 }
-function mealOf(it){
-  const m=it&&it.meal;
-  return MEALS.some(x=>x[0]===m)||m==='x' ? m : guessMeal(it&&it.name);
+const istMahlzeit = k=>MEALS.some(x=>x[0]===k);
+// „Über den Tag verteilt“: bei wenigen Portionen trifft Mittag+Abend den
+// Alltag besser als gleichmäßige Drittel.
+const verteilt = per=>num(per)>=3 ? ['f','m','a'] : ['m','a'];
+
+/**
+ * Die gespeicherte Mahlzeit-Angabe auf eine saubere Liste bringen.
+ * Die Angabe war früher ein einzelner Buchstabe, jetzt ist es eine Liste –
+ * alte Daten und alte Sicherungsdateien laufen hier durch und werden
+ * übersetzt. Eine leere Liste heißt „automatisch“.
+ */
+function normMeals(m,per){
+  if(Array.isArray(m)) return MEALS.map(x=>x[0]).filter(k=>m.includes(k));
+  if(typeof m==='string'&&m){
+    if(istMahlzeit(m)) return [m];
+    if(m==='x') return verteilt(per);          // früher „über den Tag verteilt“
+  }
+  return [];
 }
-// Teilt die Tagesration eines Produkts auf Mahlzeiten auf.
-// Bei mehreren Portionen pro Tag wird „verteilt“ auf Mittag und Abend gelegt,
-// wenn es nur zwei Portionen sind – das trifft den Alltag besser als Drittel.
+
+/** Auf welche Mahlzeiten ein Produkt fällt. Leer gespeichert = automatisch. */
+function mealKeys(it){
+  const gewaehlt=normMeals(it&&it.meal,it&&it.per);
+  if(gewaehlt.length) return gewaehlt;
+  const g=guessMeal(it&&it.name);
+  return g==='x' ? verteilt(it&&it.per) : [g];
+}
+
+// Teilt die Tagesration eines Produkts gleichmäßig auf seine Mahlzeiten auf.
 function mealPlan(day){
   const {rows}=dayTotals(day);
   const out={f:[],m:[],a:[],s:[]};
   for(const row of rows){
-    const key=mealOf(row.it);
-    if(key==='x'){
-      const per=num(row.it.per);
-      const spread = per>=3 ? ['f','m','a'] : ['m','a'];
-      for(const k of spread) out[k].push({it:row.it,g:row.g/spread.length,f:row.f});
-    }else{
-      out[key].push({it:row.it,g:row.g,f:row.f});
-    }
+    const keys=mealKeys(row.it);
+    for(const k of keys) out[k].push({it:row.it,g:row.g/keys.length,f:row.f});
   }
   return out;
 }
@@ -576,6 +623,20 @@ function priceAt(name,store,g){
   if(!f) return null;
   const perG = store==='Kaufland Lindau' ? f.kl/f.pack : f.at*(FACTOR[store]??1)/f.pack;
   return {p:perG*g,src:'schätzung'};
+}
+
+/**
+ * Preis ohne festgelegtes Geschäft: der günstigste Schätzwert über alle
+ * Geschäfte. Vorher stand hier fest „Spar“ – dann sah man einen Spar-Preis,
+ * obwohl man gar kein Geschäft ausgewählt hatte.
+ */
+function priceAuto(name,g){
+  let best=null;
+  for(const st of STORES){
+    const p=priceAt(name,st,g);
+    if(p&&(!best||p.p<best.p)) best={...p,store:st};
+  }
+  return best;
 }
 
 /* ---------- Text-Parser (Sprache / Tippen) ---------- */
@@ -768,7 +829,8 @@ function sanitize(o){
   const out={...d,...o,goals:{...d.goals,...(o&&o.goals||{})}};
   out.items=Array.isArray(out.items)?out.items.filter(x=>x&&typeof x==='object').map(x=>({
     ...x,id:x.id||uid(),name:String(x.name??''),unit:['g','ml','stk'].includes(x.unit)?x.unit:'g',
-    start:safeYmd(x.start),n:{kcal:0,prot:0,carb:0,sugar:0,fat:0,fiber:0,...(x.n&&typeof x.n==='object'?x.n:{})}
+    start:safeYmd(x.start),meal:normMeals(x.meal,x.per),
+    n:{kcal:0,prot:0,carb:0,sugar:0,fat:0,fiber:0,...(x.n&&typeof x.n==='object'?x.n:{})}
   })):[];
   out.list=Array.isArray(out.list)?out.list.filter(x=>x&&typeof x==='object').map(x=>({...x,id:x.id||uid(),name:String(x.name??'')})):[];
   out.prices=Array.isArray(out.prices)?out.prices.filter(p=>p&&num(p.g)>0&&num(p.price)>0):[];
@@ -1065,29 +1127,70 @@ async function readLabel(file){
 
 /* ---------- Editor ---------- */
 let edItem=null, lastEdited='', queue=[];
-function fillStores(sel){F('fStore').innerHTML='<option value="">–</option>'+STORES.map(s=>`<option${s===sel?' selected':''}>${esc(s)}</option>`).join('')}
-function openEditor(it,src){
-  edItem={id:null,name:'',brand:'',barcode:'',qty:'',unit:'g',piece:'',price:'',store:'',meal:'',
+function fillStores(sel){F('fStore').innerHTML='<option value="">Automatisch</option>'+STORES.map(s=>`<option${s===sel?' selected':''}>${esc(s)}</option>`).join('')}
+/* --- Mahlzeit-Kästchen: mehrere möglich, „Automatisch“ schließt sie aus --- */
+const mealBoxes = ()=>[...document.querySelectorAll('#fMeal input[data-meal]')];
+function setMealBoxes(keys){
+  const l=Array.isArray(keys)?keys:[];
+  for(const b of mealBoxes()) b.checked=l.includes(b.dataset.meal);
+  F('mAuto').checked=!l.length;
+}
+function readMealBoxes(){
+  return F('mAuto').checked ? [] : mealBoxes().filter(b=>b.checked).map(b=>b.dataset.meal);
+}
+F('fMeal').addEventListener('change',e=>{
+  const t=e.target;
+  if(t===F('mAuto')){
+    // „Automatisch“ schließt die einzelnen Mahlzeiten aus
+    if(t.checked) for(const b of mealBoxes()) b.checked=false;
+    else if(!mealBoxes().some(b=>b.checked)) t.checked=true;   // nichts übrig: zurück auf automatisch
+  }else{
+    const any=mealBoxes().some(b=>b.checked);
+    F('mAuto').checked=!any;
+  }
+  recalc();
+});
+
+/**
+ * Der Editor kennt zwei Modi:
+ *   'item' – ein Produkt im Vorrat (wie bisher)
+ *   'list' – ein Eintrag der Einkaufsliste. Der bleibt beim Speichern auf der
+ *            Liste und rutscht NICHT in den Vorrat.
+ */
+let edMode='item';
+// Einkaufslisten-Eintrag, der nach erfolgreichem Speichern als erledigt gilt.
+// Erst nach dem Speichern – wer abbricht, soll ihn unverändert wiederfinden.
+let pendingList=null;
+
+function openEditor(it,src,mode){
+  edMode = mode==='list' ? 'list' : 'item';
+  edItem={id:null,name:'',brand:'',barcode:'',qty:'',unit:'g',piece:'',price:'',store:'',meal:[],
     n:{kcal:'',prot:'',carb:'',sugar:'',fat:'',fiber:''},per:2,portion:'',start:today(),...it};
   edItem.n={kcal:'',prot:'',carb:'',sugar:'',fat:'',fiber:'',...(it&&it.n||{})};
-  F('edTitle').textContent=edItem.id?'Produkt bearbeiten':'Neues Produkt';
+  const listMode = edMode==='list';
+  F('fsNutri').hidden=listMode; F('fsSplit').hidden=listMode;
+  F('edSum').hidden=listMode; F('wPrice').hidden=listMode; F('wStore').hidden=listMode;
+  F('edSave').textContent = listMode ? 'Speichern' : (pendingList ? 'In den Vorrat' : 'Speichern');
+  F('edTitle').textContent = listMode ? 'Eintrag bearbeiten' : (edItem.id?'Produkt bearbeiten':'Neues Produkt');
   F('edSrc').textContent=src||'';F('edSrc').hidden=!src;
   F('fName').value=edItem.name;F('fQty').value=edItem.qty;F('fUnit').value=edItem.unit;F('fPiece').value=edItem.piece||'';
   F('fPrice').value=edItem.price;fillStores(edItem.store);
   F('nKcal').value=edItem.n.kcal;F('nProt').value=edItem.n.prot;F('nCarb').value=edItem.n.carb;
   F('nSugar').value=edItem.n.sugar;F('nFat').value=edItem.n.fat;F('nFiber').value=edItem.n.fiber;
   F('fPer').value=edItem.per;F('fPortion').value=edItem.portion?r1(edItem.portion):'';
-  F('fStart').value=safeYmd(edItem.start);F('fMeal').value=edItem.meal||'';
+  F('fStart').value=safeYmd(edItem.start);setMealBoxes(normMeals(edItem.meal,edItem.per));
   const c=coverDays(edItem);
   F('fDays').value=c?r1(c):'';
   lastEdited=edItem.portion?'portion':'days';
-  F('edDel').hidden=!edItem.id;
+  F('edDel').hidden = listMode ? !edItem.listId : !edItem.id;
   F('wPiece').hidden=F('fUnit').value!=='stk';
-  if(!edItem.portion&&!c&&num(edItem.qty)>0){F('fDays').value=7;lastEdited='days'}
+  // Vorgabe für neue Produkte: 2 Portionen am Tag, Vorrat für 5 Tage.
+  // Nur für neue – bei bestehenden Produkten bleibt stehen, was eingestellt ist.
+  if(!edItem.id&&!edItem.portion&&!c){F('fDays').value=5;lastEdited='days'}
   // Name → Standardwerte ergänzen, falls leer
   if(!edItem.id&&edItem.name&&!num(edItem.n.kcal)) applyFood(findFood(edItem.name),false);
   if(!edItem.id&&edItem.name&&!num(F('fPrice').value)&&num(F('fQty').value)>0){
-    const p=priceAt(edItem.name,F('fStore').value||'Spar',grams({qty:num(F('fQty').value),unit:F('fUnit').value,piece:num(F('fPiece').value)}));
+    const p=schaetzPreis(edItem.name,grams({qty:num(F('fQty').value),unit:F('fUnit').value,piece:num(F('fPiece').value)}));
     if(p) F('fPrice').value=p.p.toFixed(2);
   }
   recalc();
@@ -1115,9 +1218,14 @@ function updateHint(){
 }
 function readForm(){
   return {...edItem,name:F('fName').value.trim(),qty:num(F('fQty').value),unit:F('fUnit').value,piece:num(F('fPiece').value),
-    price:num(F('fPrice').value),store:F('fStore').value,meal:F('fMeal').value,
+    price:num(F('fPrice').value),store:F('fStore').value,meal:readMealBoxes(),
     n:{kcal:num(F('nKcal').value),prot:num(F('nProt').value),carb:num(F('nCarb').value),sugar:num(F('nSugar').value),fat:num(F('nFat').value),fiber:num(F('nFiber').value)},
     per:num(F('fPer').value),portion:num(F('fPortion').value),start:safeYmd(F('fStart').value)};
+}
+/** Preis schätzen: mit gewähltem Geschäft dessen Preis, sonst der günstigste. */
+function schaetzPreis(name,g){
+  const st=F('fStore').value;
+  return st ? priceAt(name,st,g) : priceAuto(name,g);
 }
 function applyFood(f,overwriteName){
   if(!f) return;
@@ -1127,9 +1235,8 @@ function applyFood(f,overwriteName){
   if(f.unit==='stk'&&!num(F('fPiece').value)) F('fPiece').value=f.piece;
   F('wPiece').hidden=F('fUnit').value!=='stk';
   if(!num(F('fPrice').value)){
-    const st=F('fStore').value||'Spar';
     const g=grams({qty:num(F('fQty').value),unit:F('fUnit').value,piece:num(F('fPiece').value)});
-    const p=priceAt(f.name,st,g);
+    const p=schaetzPreis(f.name,g);
     if(p) F('fPrice').value=(Math.round(p.p*100)/100).toFixed(2);
   }
 }
@@ -1150,7 +1257,8 @@ function recalc(){
   else{
     const days=g/pd;
     const pc=it.unit==='stk'&&it.piece?` (${fmt1(it.portion/it.piece)} Stk)`:'';
-    const mealName=(MEALS.find(m=>m[0]===mealOf(it))||[0,'über den Tag verteilt'])[1];
+    const keys=mealKeys(it);
+    const mealName=keys.map(k=>(MEALS.find(m=>m[0]===k)||[0,'?'])[1]).join(' + ')||'automatisch';
     h=`Portion <b>${fmt1(it.portion)} g</b>${pc} · ${esc(fmt1(it.per))}× am Tag · reicht <b>${fmt1(days)} Tage</b> (bis ${esc(fmtDay(addDays(it.start,Math.max(0,Math.ceil(days-1e-9)-1))))})<br>`+
       `Pro Tag: <b>${fmt1(fac(it.n.prot))} g Eiweiß</b>, ${fmt0(fac(it.n.kcal))} kcal, ${fmt0(fac(it.n.carb))} g KH, ${fmt1(fac(it.n.sugar))} g Zucker, ${fmt1(fac(it.n.fat))} g Fett<br>`+
       `Pro Portion: ${fmt1(it.n.prot*it.portion/100)} g Eiweiß, ${fmt0(it.n.kcal*it.portion/100)} kcal`+
@@ -1160,7 +1268,18 @@ function recalc(){
   F('edSum').innerHTML=h;
   updateHint();
 }
+/** Einkaufslisten-Eintrag zurückschreiben – ohne ihn in den Vorrat zu legen. */
+function saveListEntry(){
+  const name=F('fName').value.trim();
+  if(!name){toast('Bitte einen Namen eingeben');F('fName').focus();return false}
+  const x=S.list.find(i=>i.id===edItem.listId);
+  if(!x){toast('Den Eintrag gibt es nicht mehr');$('#ed').close();render();return false}
+  x.name=name; x.qty=num(F('fQty').value); x.unit=F('fUnit').value;
+  save();$('#ed').close();render();toast('Gespeichert');
+  return true;
+}
 function saveEditor(){
+  if(edMode==='list') return saveListEntry();
   const it=readForm();
   if(!it.name){toast('Bitte einen Namen eingeben');F('fName').focus();return false}
   if(it.unit==='stk'&&!it.piece) it.piece=60;
@@ -1177,6 +1296,12 @@ function saveEditor(){
     }
   }
   if(it.barcode) S.products[it.barcode]={name:it.name,brand:'',qty:it.qty,unit:it.unit,n:it.n};
+  // Der Einkaufslisten-Eintrag gilt erst jetzt als erledigt, nicht schon beim Antippen.
+  if(pendingList){
+    const x=S.list.find(i=>i.id===pendingList);
+    if(x) x.done=true;
+    pendingList=null;
+  }
   save();$('#ed').close();render();toast('Gespeichert');
   return true;
 }
@@ -1196,7 +1321,7 @@ function setView(v){
 }
 function ring(val,goal){
   const p=goal>0?Math.min(1,val/goal):0,R=52,C=2*Math.PI*R;
-  return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}" style="stroke:var(--line)" stroke-width="12"/><circle class="v" cx="60" cy="60" r="${R}" style="stroke:var(--pro)" stroke-width="12" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/></svg>
+  return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}" style="stroke:rgba(255,255,255,.22)" stroke-width="12"/><circle class="v" cx="60" cy="60" r="${R}" style="stroke:var(--gold)" stroke-width="12" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/></svg>
   <div class="c"><b>${fmt0(val)}</b><small>von ${fmt0(goal)} g Eiweiß</small></div>`;
 }
 function bar(label,val,goal,unit,isMax){
@@ -1223,7 +1348,7 @@ function renderHeute(){
   const sum=vals.reduce((a,b)=>a+b,0);
   const gp=G.prot/max*100;
   F('week').innerHTML=days.map((d,i)=>`<button class="d${d===day?' sel':''}${vals[i]<G.prot*.9?' low':''}" data-day="${d}" aria-label="${esc(fmtDay(d))}: ${fmt0(vals[i])} von ${fmt0(G.prot)} g Eiweiß"><span>${fmt0(vals[i])}</span><div class="col" style="--g:${gp}%"><i style="height:${vals[i]/max*100}%"></i></div>${WD[(parseYmd(d)||new Date()).getDay()]}</button>`).join('');
-  F('weekSum').textContent=fmt0(sum)+' / '+fmt0(G.prot*7)+' g';
+  F('weekSum').textContent='Ø '+fmt0(sum/7)+' / '+fmt0(G.prot)+' g Eiweiß';
   // Kennzahlen
   const left=S.items.map(it=>emptyOn(it)).filter(Boolean).map(e=>diffDays(day,e)).filter(x=>x>0);
   const firstOut=left.length?Math.min(...left):0;
@@ -1246,7 +1371,7 @@ function renderHeute(){
           plan[k].map(({it,g,f})=>itemRow(it,g,f,'')).join('')+`</div>`;
       }).join('')
     : `<div class="card"><p class="mute" style="margin:0">Sobald Produkte auf Tagesportionen verteilt sind, stehen sie hier nach Frühstück, Mittag, Abend und Snack sortiert. Die Mahlzeit kannst du bei jedem Produkt selbst wählen.</p></div>`;
-  F('sub').textContent='Woche '+fmt0(sum)+' g';
+  F('sub').textContent='Woche Ø '+fmt0(sum/7)+' g';
 }
 function renderVorrat(){
   const its=[...S.items].sort((a,b)=>(perDayG(b)>0)-(perDayG(a)>0)||String(a.name).localeCompare(String(b.name),'de'));
@@ -1272,7 +1397,8 @@ function renderEinkauf(){
   F('shopList').innerHTML=L.length?L.map(e=>`<div class="item check${e.done?' done':''}" data-sid="${esc(e.id)}">
       <input type="checkbox" ${e.done?'checked':''} aria-label="${esc(e.name)} erledigt" data-tick="${esc(e.id)}">
       <div class="tx"><b>${esc(e.name)}</b><span>${e.qty?fmt0(e.qty)+(e.unit==='stk'?' Stk':e.unit==='ml'?' ml':' g'):'Menge offen'}</span></div>
-      <button class="sm ghost" data-buy="${esc(e.id)}">In Vorrat</button><button class="sm ghost danger" data-rm="${esc(e.id)}" aria-label="${esc(e.name)} entfernen">✕</button></div>`).join('')
+      <div class="acts"><button class="sm ghost" data-edit="${esc(e.id)}">Bearbeiten</button><button class="sm" data-buy="${esc(e.id)}">In den Vorrat</button></div>
+      <button class="sm ghost danger" data-rm="${esc(e.id)}" aria-label="${esc(e.name)} entfernen">✕</button></div>`).join('')
     :`<div class="empty"><b>Liste ist leer</b>Schreib oder sag, was du brauchst, zum Beispiel „Magerquark 1 kg“.</div>`;
   // Vergleich
   const open=L.filter(e=>!e.done);
@@ -1424,14 +1550,20 @@ F('fName').addEventListener('change',()=>{
   updateHint();
 });
 F('edForm').addEventListener('submit',e=>{e.preventDefault();if(saveEditor())setTimeout(nextQueued,150)});
-F('edClose').onclick=()=>{queue=[];$('#ed').close()};
+F('edClose').onclick=()=>{queue=[];pendingList=null;$('#ed').close()};
 // Escape oder Klick daneben: Warteschlange ebenfalls leeren
-$('#ed').addEventListener('cancel',()=>{queue=[]});
+$('#ed').addEventListener('cancel',()=>{queue=[];pendingList=null});
 F('edDel').onclick=()=>{
   const b=F('edDel');
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Wirklich löschen?';setTimeout(()=>{b.dataset.sure='';b.textContent='Löschen'},3000);return}
   b.dataset.sure='';b.textContent='Löschen';
-  S.items=S.items.filter(x=>x.id!==(edItem&&edItem.id));save();$('#ed').close();render();toast('Gelöscht');
+  if(edMode==='list'){
+    S.list=S.list.filter(x=>x.id!==(edItem&&edItem.listId));
+  }else{
+    S.items=S.items.filter(x=>x.id!==(edItem&&edItem.id));
+  }
+  pendingList=null;
+  save();$('#ed').close();render();toast('Gelöscht');
 };
 
 // Einkauf
@@ -1448,10 +1580,28 @@ F('shopIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault(
 F('shopList').addEventListener('click',e=>{
   const rm=e.target.closest('[data-rm]');
   if(rm){S.list=S.list.filter(x=>x.id!==rm.dataset.rm);save();render();return}
+  // „Bearbeiten“: nur den Listeneintrag ändern – er bleibt auf der Liste.
+  const ed=e.target.closest('[data-edit]');
+  if(ed){
+    const x=S.list.find(i=>i.id===ed.dataset.edit);if(!x)return;
+    pendingList=null;
+    openEditor({listId:x.id,name:x.name,qty:x.qty||'',unit:x.unit||'g'},
+      'Eintrag der Einkaufsliste. Das Speichern legt ihn nicht in den Vorrat.','list');
+    return;
+  }
+  // „In den Vorrat“: daraus wird ein Produkt im Vorrat.
   const buy=e.target.closest('[data-buy]');
   if(buy){
     const x=S.list.find(i=>i.id===buy.dataset.buy);if(!x)return;
-    x.done=true;save();render();
+    pendingList=x.id;
+    // Jedes Produkt darf nur einmal im Vorrat liegen. Gibt es den Namen schon,
+    // wird dieses Produkt geöffnet, damit man die Menge aufstockt – statt ein
+    // zweites daneben zu legen.
+    const da=S.items.find(i=>norm(i.name)===norm(x.name));
+    if(da){
+      openEditor(da,'Liegt schon im Vorrat. Trag hier die neue Gesamtmenge ein, dann hast du es nicht doppelt.');
+      return;
+    }
     const f=findFood(x.name);
     openEditor({name:f?f.name:x.name,
       qty:num(x.qty)>0?x.qty:(f?(f.unit==='stk'?Math.round(f.pack/(f.piece||60)):f.pack):''),
@@ -1571,8 +1721,8 @@ setInterval(()=>{if(!document.hidden)checkRollover()},60000);
 // Für die Tests und zum Nachschauen in der Konsole
 window.__app={parseEntry,splitEntries,parseLabel,wordsToDigits,num,
   grams,perDayG,coverDays,activeOn,dayFactor,emptyOn,dayTotals,
-  guessMeal,mealOf,mealPlan,mealTotals,
-  findFood,priceAt,logPrice,addDays,diffDays,parseYmd,today,fmtDay,produktName,
+  guessMeal,mealKeys,normMeals,mealPlan,mealTotals,
+  findFood,priceAt,priceAuto,logPrice,addDays,diffDays,parseYmd,today,fmtDay,produktName,
   FOODS,STORES,MEALS,
   S:()=>S,setS:o=>{setState(sanitize(o));save();render();renderSearch()}};
 }

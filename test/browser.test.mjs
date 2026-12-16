@@ -512,6 +512,197 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.close();
   });
 
+  await t.test('Einkaufsliste: Bearbeiten legt nichts in den Vorrat', async () => {
+    const { ctx, page } = await open();
+    await page.evaluate(() => {
+      const s = window.__app.S();
+      s.list = [{ id: 'l1', name: 'Magerquark', qty: 1000, unit: 'g', done: false }];
+      window.__app.setS(s);
+    });
+    await page.click('.tabs button[data-v="einkauf"]');
+    await page.click('[data-edit="l1"]');
+    await page.waitForSelector('#ed[open]');
+
+    assert.equal(await page.textContent('#edTitle'), 'Eintrag bearbeiten');
+    assert.equal(await page.evaluate(() => document.getElementById('fsNutri').hidden), true,
+      'Nährwerte sind hier nicht im Weg');
+    assert.equal(await page.evaluate(() => document.getElementById('fsSplit').hidden), true,
+      'Aufteilen ebenso wenig');
+
+    await page.fill('#fName', 'Magerquark mager');
+    await page.fill('#fQty', '1500');
+    await page.click('#edSave');
+    await waitFor(page, () => !document.getElementById('ed').open, 'Dialog zu');
+
+    const nach = await page.evaluate(() => {
+      const s = window.__app.S();
+      return { vorrat: s.items.length, liste: s.list.map((e) => `${e.name} ${e.qty} ${e.done ? 'erledigt' : 'offen'}`) };
+    });
+    assert.equal(nach.vorrat, 0, 'der Vorrat bleibt leer – darum ging es');
+    assert.deepEqual(nach.liste, ['Magerquark mager 1500 offen'],
+      'die Änderung steht auf der Liste, der Eintrag bleibt offen');
+    await ctx.close();
+  });
+
+  await t.test('Einkaufsliste: zweimal „In den Vorrat“ ergibt ein Produkt', async () => {
+    const { ctx, page } = await open();
+    await page.evaluate(() => {
+      const s = window.__app.S();
+      s.list = [{ id: 'l1', name: 'Magerquark', qty: 1000, unit: 'g', done: false }];
+      window.__app.setS(s);
+    });
+    await page.click('.tabs button[data-v="einkauf"]');
+
+    await page.click('[data-buy="l1"]');
+    await page.waitForSelector('#ed[open]');
+    assert.equal(await page.textContent('#edSave'), 'In den Vorrat', 'der Knopf sagt, was passiert');
+    await page.click('#edSave');
+    await waitFor(page, () => !document.getElementById('ed').open, 'Dialog zu');
+    assert.equal(await page.evaluate(() => window.__app.S().list[0].done), true,
+      'erst jetzt gilt der Eintrag als erledigt');
+
+    // Noch einmal – jetzt muss das vorhandene Produkt aufgehen, kein zweites.
+    await page.evaluate(() => { const s = window.__app.S(); s.list[0].done = false; window.__app.setS(s); });
+    await page.click('[data-buy="l1"]');
+    await page.waitForSelector('#ed[open]');
+    assert.match(await page.textContent('#edSrc'), /schon im Vorrat/, 'die App sagt, dass es das schon gibt');
+    await page.fill('#fQty', '2000');
+    await page.click('#edSave');
+    await waitFor(page, () => !document.getElementById('ed').open, 'Dialog zu');
+
+    const v = await page.evaluate(() => window.__app.S().items.map((i) => `${i.name} ${i.qty}`));
+    assert.deepEqual(v, ['Magerquark 2000'], 'ein Produkt mit der neuen Menge, nicht zwei');
+    await ctx.close();
+  });
+
+  await t.test('Einkaufsliste: Abbrechen ändert nichts', async () => {
+    const { ctx, page } = await open();
+    await page.evaluate(() => {
+      const s = window.__app.S();
+      s.list = [{ id: 'l1', name: 'Reis', qty: 1000, unit: 'g', done: false }];
+      window.__app.setS(s);
+    });
+    await page.click('.tabs button[data-v="einkauf"]');
+    await page.click('[data-buy="l1"]');
+    await page.waitForSelector('#ed[open]');
+    await page.fill('#fQty', '5000');
+    await page.click('#edClose');
+    await waitFor(page, () => !document.getElementById('ed').open, 'Dialog zu');
+
+    const nach = await page.evaluate(() => {
+      const s = window.__app.S();
+      return { vorrat: s.items.length, erledigt: s.list[0].done, menge: s.list[0].qty };
+    });
+    assert.deepEqual(nach, { vorrat: 0, erledigt: false, menge: 1000 },
+      'nichts im Vorrat, nichts abgehakt, nichts verändert');
+    await ctx.close();
+  });
+
+  await t.test('Vorgabe: 2 Portionen am Tag, 5 Tage – aber nur bei Neuem', async () => {
+    const { ctx, page } = await open();
+    await page.click('.tabs button[data-v="add"]');
+    await page.fill('#voiceIn', 'Haferflocken 1 kg');
+    await page.click('#voiceGo');
+    await page.waitForSelector('#ed[open]');
+    assert.equal(await page.inputValue('#fPer'), '2', 'zwei Portionen am Tag');
+    assert.equal(await page.inputValue('#fDays'), '5', 'Vorrat für fünf Tage');
+    assert.equal(await page.inputValue('#fPortion'), '100', '1000 g auf 5 Tage à 2 Portionen');
+    await page.click('#edClose');
+    await waitFor(page, () => !document.getElementById('ed').open, 'Dialog zu');
+
+    // Ein bestehendes Produkt darf die Vorgabe NICHT überschrieben bekommen.
+    await page.evaluate(() => {
+      const s = window.__app.S();
+      s.items = [{ id: 'v1', name: 'Reis', qty: 2000, unit: 'g', per: 1, portion: 200,
+        n: { kcal: 350, prot: 7, carb: 77, sugar: 0, fat: 1, fiber: 1 }, start: window.__app.today() }];
+      window.__app.setS(s);
+    });
+    await page.click('.tabs button[data-v="vorrat"]');
+    await page.click('#stockList .item .tx');
+    await page.waitForSelector('#ed[open]');
+    assert.equal(await page.inputValue('#fPer'), '1', 'eigene Einstellung bleibt');
+    assert.equal(await page.inputValue('#fPortion'), '200');
+    assert.equal(await page.inputValue('#fDays'), '10', '2000 g bei 200 g am Tag');
+    await ctx.close();
+  });
+
+  await t.test('Mahlzeiten: mehrere ankreuzen, Automatisch schließt sie aus', async () => {
+    const { ctx, page } = await open();
+    await page.evaluate(() => {
+      const s = window.__app.S();
+      s.items = [{ id: 'v1', name: 'Magerquark', qty: 3000, unit: 'g', per: 2, portion: 150,
+        n: { kcal: 67, prot: 12, carb: 4, sugar: 4, fat: 0.3, fiber: 0 }, start: window.__app.today() }];
+      window.__app.setS(s);
+    });
+    await page.click('.tabs button[data-v="vorrat"]');
+    await page.click('#stockList .item .tx');
+    await page.waitForSelector('#ed[open]');
+    assert.equal(await page.isChecked('#mAuto'), true, 'anfangs automatisch');
+
+    await page.check('#fMeal input[data-meal="f"]');
+    await page.check('#fMeal input[data-meal="a"]');
+    assert.equal(await page.isChecked('#mAuto'), false, 'Automatisch geht aus, sobald man wählt');
+    assert.match(await page.textContent('#edSum'), /Frühstück \+ Abend/, 'beide stehen in der Zusammenfassung');
+
+    await page.click('#edSave');
+    await waitFor(page, () => !document.getElementById('ed').open, 'Dialog zu');
+    assert.deepEqual(await page.evaluate(() => window.__app.S().items[0].meal), ['f', 'a']);
+
+    // Auf der Seite „Heute“ muss die Tagesration halbiert ankommen.
+    await page.click('.tabs button[data-v="heute"]');
+    const mahl = await page.evaluate(() => {
+      const p = window.__app.mealPlan(window.__app.today());
+      return { f: p.f.map((x) => x.g), m: p.m.length, a: p.a.map((x) => x.g) };
+    });
+    assert.deepEqual(mahl, { f: [150], m: 0, a: [150] }, '300 g am Tag, je 150 g');
+
+    // Zurück auf Automatisch
+    await page.click('.tabs button[data-v="vorrat"]');
+    await page.click('#stockList .item .tx');
+    await page.waitForSelector('#ed[open]');
+    await page.check('#mAuto');
+    assert.equal(await page.isChecked('#fMeal input[data-meal="f"]'), false,
+      'Automatisch räumt die Einzelwahl ab');
+    assert.equal(await page.isChecked('#fMeal input[data-meal="a"]'), false);
+    await ctx.close();
+  });
+
+  await t.test('Woche zeigt den Schnitt pro Tag, nicht die Summe', async () => {
+    const { ctx, page } = await open();
+    await page.evaluate(() => {
+      const s = window.__app.S();
+      s.goals = { ...s.goals, prot: 160 };
+      // 1400 g Eiweißquelle: 200 g am Tag, genau 7 Tage lang
+      s.items = [{ id: 'v1', name: 'Hühnerbrust', qty: 1400, unit: 'g', per: 2, portion: 100,
+        n: { kcal: 110, prot: 23, carb: 0, sugar: 0, fat: 1.5, fiber: 0 },
+        start: window.__app.addDays(window.__app.today(), -3) }];
+      window.__app.setS(s);
+    });
+    await page.click('.tabs button[data-v="heute"]');
+    const txt = (await page.textContent('#weekSum')).replace(/\s+/g, ' ').trim();
+    assert.match(txt, /^Ø \d+ \/ 160 g Eiweiß$/, `erwartet „Ø … / 160 g Eiweiß“, war: ${txt}`);
+    const schnitt = Number(txt.match(/Ø (\d+)/)[1]);
+    assert.ok(schnitt > 0 && schnitt <= 160, `der Schnitt liegt im Tagesbereich, war ${schnitt}`);
+    assert.match(await page.textContent('#sub'), /^Woche Ø \d+ g$/, 'auch oben steht der Schnitt');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#week .d').length), 7,
+      'die sieben Balken bleiben');
+    await ctx.close();
+  });
+
+  await t.test('Geschäft steht auf Automatisch', async () => {
+    const { ctx, page } = await open();
+    await page.click('.tabs button[data-v="add"]');
+    await page.fill('#voiceIn', 'Magerquark 1 kg');
+    await page.click('#voiceGo');
+    await page.waitForSelector('#ed[open]');
+    assert.equal(await page.inputValue('#fStore'), '', 'kein Geschäft festgelegt');
+    assert.equal(await page.evaluate(() => {
+      const s = document.getElementById('fStore');
+      return s.options[s.selectedIndex].textContent;
+    }), 'Automatisch', 'und es steht auch „Automatisch“ da');
+    await ctx.close();
+  });
+
   await t.test('insgesamt keine Skriptfehler', () => {
     assert.deepEqual(errors, [], 'Skriptfehler:\n' + errors.join('\n'));
   });

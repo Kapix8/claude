@@ -23,8 +23,8 @@ const EXPORTS = [
   'num', 'r0', 'r1', 'ymd', 'today', 'parseYmd', 'safeYmd', 'addDays', 'diffDays', 'norm', 'fmtDay',
   'DEF', 'setState', 'getState',
   'grams', 'perDayG', 'coverDays', 'activeOn', 'dayFactor', 'emptyOn', 'dayTotals',
-  'guessMeal', 'mealOf', 'mealPlan', 'mealTotals',
-  'findFood', 'logPrice', 'priceAt', 'produktName',
+  'guessMeal', 'mealKeys', 'normMeals', 'mealPlan', 'mealTotals',
+  'findFood', 'logPrice', 'priceAt', 'priceAuto', 'produktName',
   'wordsToDigits', 'parseEntry', 'splitEntries', 'parseLabel', 'plausible', 'pickNumber',
 ];
 
