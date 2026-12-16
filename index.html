@@ -1297,10 +1297,11 @@ function nextQueued(){
   const e=queue.shift();
   const f=findFood(e.name);
   const it={name:e.name,qty:e.qty||'',unit:e.unit,price:e.price||'',store:e.store};
+  // Die Einheit aus dem Gesagten gilt („500 g Eier“ bleibt Gramm), die
+  // Nährwerte und das Stückgewicht kommen aus der Liste.
   if(f){
     it.n={...f.n};
-    if(f.unit==='stk'&&e.unit!=='stk') it.piece=f.piece;
-    else if(f.unit==='stk') it.piece=f.piece;
+    if(f.unit==='stk') it.piece=f.piece;
   }
   openEditor(it,(f?'Nährwerte: Richtwerte für „'+f.name+'“. ':'Produkt nicht in der Liste, bitte Nährwerte eintragen. ')+(queue.length?'Danach noch '+queue.length+' weitere.':''));
 }
