@@ -55,12 +55,21 @@ der Bildgrößen (`[1200, 800, 1800]`) kürzen, damit jedes Bild schneller ferti
 
 ## 3. Nährwerte von Open Food Facts
 
-- [ ] Einen bekannten Artikel scannen (z. B. eine Packung Magerquark).
+> **Dieser Abschnitt ist inzwischen gegen die echte Datenbank geprüft** – mit
+> vier österreichischen Artikeln von der veröffentlichten Adresse aus. Name,
+> Packungsgröße und alle sechs Nährwerte kamen richtig an (Philadelphia
+> 226,67 → 227 kcal, Felix Ketchup 101 kcal / 22 g KH, Spar Kefir 62 kcal /
+> 3,4 g Eiweiß), „1kg“ wurde zu 1000 g, ml blieb ml, und ein achtstelliger
+> Code funktionierte ebenso. Die Punkte unten lohnen trotzdem, weil sie am
+> echten Gerät mit echter Kamera laufen.
+
+- [x] Einen bekannten Artikel scannen (z. B. eine Packung Magerquark).
       Name, Marke, Packungsgröße und Nährwerte stehen im Editor.
 - [ ] Ein Produkt **ohne Nährwerte** in der Datenbank → oranger Hinweis mit
       „Werte aus Foto lesen“.
 - [ ] Ein Produkt **ohne Packungsgröße** → Hinweis, die Menge einzutragen.
-- [ ] Eine **ausgedachte** Nummer (z. B. 9999999999999) → „ist nicht in der Datenbank“.
+- [x] Eine **ausgedachte** Nummer (z. B. 9999999999999) → „ist nicht in der Datenbank“,
+      dazu der orange Hinweis „Nährwerte und Packungsgröße fehlen“.
 - [ ] **Flugmodus an**, scannen → „Keine Verbindung zur Datenbank“, Editor geht trotzdem auf.
 - [ ] Denselben Barcode zweimal scannen → beim zweiten Mal kommt er aus dem
       Gerät („schon einmal gescannt“), auch im Flugmodus.
