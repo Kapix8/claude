@@ -30,8 +30,12 @@ Die App muss unter https erreichbar sein. Der schnellste Weg:
 
 Aufs Handy legen (dann startet sie wie eine App)
 ------------------------------------------------
-iPhone / iPad:  Teilen-Symbol  ->  "Zum Home-Bildschirm"
-Android:        Menue  (drei Punkte)  ->  "App installieren"
+Android (Chrome):  Menue (drei Punkte oben rechts)
+                   ->  "App installieren"
+                   Oft bietet die App unter "Ziele" auch selbst einen
+                   Knopf "Auf dem Handy installieren" an.
+
+iPhone / iPad:     Teilen-Symbol  ->  "Zum Home-Bildschirm"
 
 Danach laeuft sie auch ohne Internet. Nur die Barcode-Suche braucht Netz.
 
@@ -64,8 +68,9 @@ Darum gibt es im Reiter "Ziele" unter "Daten" drei Knoepfe:
 
   Sichern (Datei)     schreibt alles in eine Datei mit Datum im Namen,
                       z.B.  einkauf-protein-2026-12-16.json
-                      Auf dem iPhone kommt das Teilen-Blatt — dort
-                      "In Dateien sichern" waehlen.
+                      Auf Android landet sie im Ordner "Download".
+                      (Auf dem iPhone kommt stattdessen das Teilen-Blatt
+                      mit "In Dateien sichern".)
 
   Wiederherstellen    liest so eine Datei wieder ein. Damit kommst du
                       auch auf ein neues Handy: Datei dorthin schicken,
@@ -77,5 +82,6 @@ Darum gibt es im Reiter "Ziele" unter "Daten" drei Knoepfe:
 Mach die Sicherung ab und zu — es dauert zwei Sekunden.
 
 Wenn die App auf dem Home-Bildschirm liegt, bleiben die Daten gut
-erhalten. Ein blosser Safari-Tab, den du wochenlang nicht oeffnest,
-kann dagegen geleert werden; auch darum lohnt sich der Home-Bildschirm.
+erhalten. Auf Android raeumt Chrome den Speicher einer installierten
+App nicht einfach weg; ein gewoehnlicher Browser-Tab dagegen kann
+geleert werden. Auch darum lohnt sich der Home-Bildschirm.

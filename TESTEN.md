@@ -2,9 +2,14 @@
 
 `npm test` prüft die Parser, die Rechenlogik, die Farben und die Oberfläche im
 Chromium. Fünf Dinge kann die Testumgebung **nicht** prüfen, weil sie Kamera,
-Mikrofon oder Internet brauchen. Die folgende Liste einmal auf einem Android-
-Handy und einmal auf einem iPhone durchgehen, nachdem die App veröffentlicht ist
-(siehe README, Abschnitt „Veröffentlichen“).
+Mikrofon oder Internet brauchen. Die folgende Liste am Handy durchgehen,
+nachdem die App veröffentlicht ist (siehe README, Abschnitt „Veröffentlichen“).
+
+> **Zielgerät ist ein Google Pixel 9a, also Android/Chrome.** Die
+> iPhone-Spalten stehen nur der Vollständigkeit halber dabei; wer kein iPhone
+> hat, überspringt sie. Der wichtige Unterschied: auf Android liest
+> `BarcodeDetector` den Barcode direkt im Browser, ZXing wird dort gar nicht
+> geladen.
 
 Vorbereitung: App über **HTTPS** öffnen und auf den Home-Bildschirm legen.
 Über `http://` bleibt die Kamera gesperrt – das ist eine Regel des Browsers,
@@ -22,6 +27,12 @@ kein Fehler der App.
 - [ ] Das Bild der **Rückkamera** erscheint (nicht die Selfie-Kamera).
 - [ ] Einen EAN-Barcode in den grünen Rahmen halten. Erkennung in **unter 3 Sekunden**?
 - [ ] Beim Erkennen vibriert das Handy kurz, die Kamera geht aus, der Editor öffnet sich.
+- [ ] **Android, wichtigster Punkt:** bleibt sekundenlang „Noch nichts erkannt“
+      stehen, obwohl der Barcode gut im Rahmen liegt? Dann fehlt dem Gerät
+      vermutlich noch das Barcode-Modul der Google Play Services. Die App
+      merkt das inzwischen selbst und schaltet nach drei Fehlversuchen still
+      auf ZXing um – es sollte also trotzdem klappen, nur etwas langsamer.
+      Wenn gar nichts geht, bitte melden.
 - [ ] Auf dem iPhone: dauert es länger als ~5 Sekunden, mit mehr Licht und
       5–15 cm Abstand erneut probieren. Bleibt es zäh, ist das der erwartete
       Unterschied – dann lieber **Barcode aus Foto** nehmen.

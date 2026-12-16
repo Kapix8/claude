@@ -889,6 +889,29 @@ function zxDecodeBitmap(bmp){
   return null;
 }
 let stream=null,scanTimer=null,scanning=false;
+/**
+ * Den eingebauten Barcode-Leser holen, falls es ihn gibt (Android/Chrome,
+ * ChromeOS, macOS). Er ist deutlich schneller als ZXing, kann aber auf drei
+ * Arten danebengehen: es gibt ihn nicht, das Gerät kennt die gewünschten
+ * Formate nicht, oder der Konstruktor wirft. In allen drei Fällen wird hier
+ * null zurückgegeben, damit der Aufrufer ZXing nimmt, statt aufzugeben.
+ */
+async function makeNative(){
+  try{
+    if(!('BarcodeDetector' in window)) return null;
+    const WANT=['ean_13','ean_8','upc_a','upc_e'];
+    let formats=WANT;
+    try{
+      const koennen=await window.BarcodeDetector.getSupportedFormats();
+      if(Array.isArray(koennen)&&koennen.length){
+        formats=WANT.filter(f=>koennen.includes(f));
+        if(!formats.length) return null;
+      }
+    }catch(e){/* Liste nicht abfragbar: einfach alle gewünschten versuchen */}
+    return new window.BarcodeDetector({formats});
+  }catch(e){ return null }
+}
+
 async function startScan(){
   if(scanning) return;
   const card=F('scanCard'),v=F('vid');
@@ -905,18 +928,30 @@ async function startScan(){
     if(!scanning){stream.getTracks().forEach(t=>t.stop());stream=null;return}
     v.srcObject=stream;
     await v.play().catch(()=>{});
-    const native = 'BarcodeDetector' in window ? new window.BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']}) : null;
+    let native = await makeNative();
     if(!native) await loadScript(ZXING);
     if(!scanning){stopScan();return}
     F('scanMsg').textContent='Barcode in den Rahmen halten …';
-    let tries=0;
+    let tries=0, nativeFehler=0;
     const loop=async()=>{
       if(!scanning) return;
       try{
         if(v.readyState>=2&&srcW(v)>0){
           if(native){
-            const c=await native.detect(v);
-            if(c.length){gotCode(c[0].rawValue);return}
+            try{
+              const c=await native.detect(v);
+              if(c.length){gotCode(c[0].rawValue);return}
+            }catch(err){
+              // Auf Android lädt Play Services das Barcode-Modul erst bei
+              // Bedarf nach; bis dahin wirft detect() bei jedem Bild. Nach
+              // ein paar Fehlschlägen still auf ZXing wechseln, statt den
+              // Nutzer ewig „Noch nichts erkannt“ lesen zu lassen.
+              if(++nativeFehler>=3){
+                native=null;
+                try{await loadScript(ZXING)}
+                catch(e2){stopScan();toast('Live-Scan geht hier nicht. Nimm „Barcode aus Foto“.');return}
+              }
+            }
           }else{
             const code=zxDecodeBitmap(v);
             if(code){gotCode(code);return}
