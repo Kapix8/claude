@@ -41,6 +41,22 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
   const browser = await chromium.launch();
   const errors = [];
 
+  /**
+   * Warten, bis eine Bedingung stimmt – auch wenn sie im Browser asynchron ist.
+   * Wichtig: page.waitForFunction wartet NICHT auf ein zurückgegebenes Promise.
+   * Ein async-Prädikat liefert dort immer ein Promise-Objekt, und das gilt als
+   * „wahr“ – der Test wartet dann in Wirklichkeit gar nicht. page.evaluate
+   * dagegen löst Promises auf, darum wird hier selbst gepollt.
+   */
+  async function waitFor(page, fn, message, timeout = 30000) {
+    const ende = Date.now() + timeout;
+    for (;;) {
+      if (await page.evaluate(fn)) return;
+      if (Date.now() > ende) throw new Error(`Zeitüberschreitung beim Warten auf: ${message}`);
+      await page.waitForTimeout(100);
+    }
+  }
+
   /** Nur echte Skriptfehler sammeln, keine absichtlich geblockten Dateien. */
   function watch(page) {
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -313,9 +329,8 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await page.goto(url, { waitUntil: 'load' });
     await page.waitForFunction(() => !!window.__app);
     // Warten, bis der Service Worker wirklich übernommen hat UND genau die
-    // Adresse gespeichert ist, die beim Neuladen gebraucht wird. Ohne diese
-    // Prüfung ist der Test unter Last zu früh dran.
-    await page.waitForFunction(async () => {
+    // Adresse gespeichert ist, die beim Neuladen gebraucht wird.
+    await waitFor(page, async () => {
       const reg = await navigator.serviceWorker.getRegistration();
       if (!reg || !reg.active || reg.active.state !== 'activated') return false;
       if (!navigator.serviceWorker.controller) return false;
@@ -324,7 +339,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
       if (!shell) return false;
       const c = await caches.open(shell);
       return !!(await c.match(location.href)) && !!(await c.match('index.html'));
-    }, null, { timeout: 30000 });
+    }, 'Service Worker aktiv und App gespeichert');
 
     // etwas eintragen, damit wir sehen, dass die Daten die Trennung überleben
     await page.evaluate(() => {
