@@ -43,12 +43,22 @@ jobs:
       - run: npm install --no-save playwright@1.49.1
       - run: npm test
 
-  deploy:
+  # Hochladen und Veröffentlichen sind mit Absicht zwei Jobs.
+  #
+  # Lagen sie in einem, schlug das Veröffentlichen immer wieder fehl: der
+  # Upload meldete „successfully uploaded“, und eine halbe Sekunde später
+  # fand deploy-pages „Found 0 artifact(s)“. GitHub braucht einen Moment,
+  # bis ein frisches Artefakt über die API sichtbar ist. Der Wechsel
+  # zwischen zwei Jobs gibt ihm diese Zeit; so macht es auch GitHubs
+  # eigene Vorlage.
+  #
+  # Nicht „Re-run failed jobs“ auf diesem Workflow benutzen: der Upload
+  # läuft dann ein zweites Mal und legt ein zweites Artefakt gleichen
+  # Namens an, woran deploy-pages endgültig scheitert. Stattdessen den
+  # Workflow neu starten (Run workflow).
+  build:
     needs: test
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       # enablement: true schaltet GitHub Pages selbst ein, falls es noch aus
@@ -61,5 +71,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: '.'
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
