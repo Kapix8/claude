@@ -1,0 +1,11 @@
+{
+  "name": "einkauf-und-protein",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vorrat, Nährwerte und Wochen-Protein planen. Eine einzelne HTML-Datei, kein Build, kein Backend.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "serve": "node tools/serve.mjs"
+  }
+}

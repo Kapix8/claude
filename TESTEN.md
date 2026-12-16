@@ -1,0 +1,135 @@
+# Was nur am echten Gerät geht
+
+`npm test` prüft die Parser, die Rechenlogik, die Farben und die Oberfläche im
+Chromium. Fünf Dinge kann die Testumgebung **nicht** prüfen, weil sie Kamera,
+Mikrofon oder Internet brauchen. Die folgende Liste einmal auf einem Android-
+Handy und einmal auf einem iPhone durchgehen, nachdem die App veröffentlicht ist
+(siehe README, Abschnitt „Veröffentlichen“).
+
+Vorbereitung: App über **HTTPS** öffnen und auf den Home-Bildschirm legen.
+Über `http://` bleibt die Kamera gesperrt – das ist eine Regel des Browsers,
+kein Fehler der App.
+
+---
+
+## 1. Live-Scan mit der Kamera
+
+| | Android Chrome | iPhone Safari |
+| --- | --- | --- |
+| Welcher Weg läuft | `BarcodeDetector` (im Browser eingebaut) | ZXing, Einzelbilder aus dem Video |
+
+- [ ] **Neu → Barcode scannen** antippen. Der Browser fragt nach der Kamera → erlauben.
+- [ ] Das Bild der **Rückkamera** erscheint (nicht die Selfie-Kamera).
+- [ ] Einen EAN-Barcode in den grünen Rahmen halten. Erkennung in **unter 3 Sekunden**?
+- [ ] Beim Erkennen vibriert das Handy kurz, die Kamera geht aus, der Editor öffnet sich.
+- [ ] Auf dem iPhone: dauert es länger als ~5 Sekunden, mit mehr Licht und
+      5–15 cm Abstand erneut probieren. Bleibt es zäh, ist das der erwartete
+      Unterschied – dann lieber **Barcode aus Foto** nehmen.
+- [ ] **Abbrechen** antippen: Bild weg, Kamera-Lämpchen aus.
+- [ ] Auf einen anderen Reiter wechseln, während der Scan läuft → Kamera geht aus.
+- [ ] Kamera **ablehnen** → verständliche Meldung, App läuft weiter.
+
+Wenn der Live-Scan auf dem iPhone unbrauchbar ist, steht in `index.html` in
+`startScan()` die Schleife mit `zxDecodeBitmap(v)`. Dort lässt sich die Pause
+zwischen zwei Bildern (`350` ms) verkürzen oder in `zxDecodeBitmap` die Liste
+der Bildgrößen (`[1200, 800, 1800]`) kürzen, damit jedes Bild schneller fertig wird.
+
+## 2. Barcode aus einem Foto
+
+- [ ] **Neu → Barcode aus Foto**, ein Foto von einem Barcode machen.
+- [ ] Der Code wird erkannt, auch wenn das Foto **hochkant** aufgenommen wurde
+      (die Drehung aus dem Foto wird berücksichtigt).
+- [ ] Ein Foto ohne Barcode → „Kein Barcode erkannt …“, kein Absturz.
+- [ ] Auf dem iPhone ein Foto aus der **Fotos-App** wählen (HEIC) → wird gelesen.
+
+## 3. Nährwerte von Open Food Facts
+
+- [ ] Einen bekannten Artikel scannen (z. B. eine Packung Magerquark).
+      Name, Marke, Packungsgröße und Nährwerte stehen im Editor.
+- [ ] Ein Produkt **ohne Nährwerte** in der Datenbank → oranger Hinweis mit
+      „Werte aus Foto lesen“.
+- [ ] Ein Produkt **ohne Packungsgröße** → Hinweis, die Menge einzutragen.
+- [ ] Eine **ausgedachte** Nummer (z. B. 9999999999999) → „ist nicht in der Datenbank“.
+- [ ] **Flugmodus an**, scannen → „Keine Verbindung zur Datenbank“, Editor geht trotzdem auf.
+- [ ] Denselben Barcode zweimal scannen → beim zweiten Mal kommt er aus dem
+      Gerät („schon einmal gescannt“), auch im Flugmodus.
+
+## 4. Nährwert-Foto (Texterkennung)
+
+Beim ersten Mal werden rund 10 MB geladen – im WLAN testen.
+
+- [ ] **Neu → Nährwert-Foto**, die Nährwerttabelle einer österreichischen
+      Packung fotografieren.
+- [ ] Während des Ladens steht „Texterkennung wird geladen …“, danach
+      „Erkenne Text … 42 %“. **Abbrechen** funktioniert.
+- [ ] Die erkannten Werte landen in den Feldern. **Jeden Wert kurz prüfen** –
+      die Texterkennung liegt manchmal daneben, deshalb steht da auch
+      „bitte kurz prüfen“.
+
+Diese Fälle bewusst durchspielen:
+
+- [ ] Tabelle mit **zwei Spalten** („pro 100 g“ und „pro Portion“) →
+      es muss die **100-g-Spalte** übernommen werden.
+- [ ] Tabelle, bei der die **Portionsspalte vorne** steht → trotzdem 100 g.
+- [ ] Packung mit **„Eiweiß“** und eine mit **„Protein“**.
+- [ ] Energie als **„1.450 kJ / 345 kcal“** → es kommen 345 kcal an, nicht 1,45.
+- [ ] **„davon gesättigte Fettsäuren“** → landet nicht im Feld „Fett“.
+- [ ] **„davon Zucker“** → landet im Feld Zucker, nicht bei Kohlenhydraten.
+- [ ] Ein schiefes, unscharfes Foto → „Keine Nährwerte erkannt“, kein Unsinn
+      in den Feldern.
+- [ ] Nach dem ersten Mal: **Flugmodus an**, noch ein Nährwert-Foto →
+      funktioniert weiter (die Sprachdaten liegen im Gerät).
+
+Kommen trotz gutem Foto falsche Zahlen an, hilft der Blick in die Konsole:
+`__app.parseLabel('<erkannter Text>')`. Den Text liefert Tesseract in
+`res.data.text`.
+
+## 5. Sprechen
+
+- [ ] **Neu → Sprechen**, Mikrofon erlauben.
+- [ ] „Reis zwei Kilo zwei Euro neunundvierzig beim Hofer“ sagen.
+      Im Feld steht der Text, nach **Übernehmen** stimmen Name, Menge,
+      Preis und Geschäft.
+- [ ] Zwei Produkte in einem Satz mit „und“ → es kommen zwei Editoren
+      nacheinander, mit Zähler („Danach noch 1 weitere.“).
+- [ ] Mikrofon ablehnen → „Mikrofon nicht erlaubt“, Tippen geht weiter.
+- [ ] **iPhone:** Safari kann die Diktierfunktion auf manchen Geräten nicht
+      über die Webseite anbieten. Dann ist der Knopf ausgeblendet und darunter
+      steht der Hinweis, zu tippen. Die Tastatur des iPhones hat ein eigenes
+      Mikrofon-Symbol – damit geht es trotzdem.
+
+## 6. Als App installieren und offline
+
+- [ ] **Android:** Menü ⋮ → „App installieren“. Oder in der App
+      **Ziele → App → Auf dem Handy installieren**.
+- [ ] **iPhone:** Teilen → „Zum Home-Bildschirm“.
+- [ ] App vom Home-Bildschirm starten: keine Browserleiste, Symbol stimmt.
+- [ ] **Flugmodus an**, App starten → öffnet sich, alle Daten sind da.
+- [ ] Unter **Ziele → App** steht dann „läuft als installierte App“.
+- [ ] Etwas ändern, App schließen, neu öffnen → Änderung ist noch da.
+
+## 7. Zwischendurch
+
+- [ ] **Über Mitternacht:** App offen lassen (oder die Uhr des Handys
+      vorstellen) → „Heute“ springt auf den neuen Tag.
+- [ ] **Zeitumstellung:** Ende März / Ende Oktober stimmen die Restlaufzeiten
+      („noch 5 T“) weiterhin.
+- [ ] **Sichern und Wiederherstellen:** Datei exportieren, alles löschen,
+      Datei wieder einlesen → alles ist zurück.
+- [ ] **Dunkelmodus** am Handy einschalten → alles bleibt lesbar.
+- [ ] **Große Schrift** am Handy einstellen → nichts wird abgeschnitten.
+- [ ] Ein Produkt mit **sehr langem Namen** anlegen → Zeilenumbruch, kein
+      seitliches Scrollen.
+
+---
+
+## Wenn etwas nicht geht
+
+| Beobachtung | wahrscheinliche Ursache |
+| --- | --- |
+| Kamera startet nicht | Seite läuft über `http://` statt `https://` |
+| Kamera startet nicht, trotz HTTPS | Berechtigung früher abgelehnt → in den Website-Einstellungen zurücksetzen |
+| „Barcode-Leser konnte nicht geladen werden“ | kein Internet beim allerersten Scan |
+| Texterkennung bricht ab | kein Internet beim allerersten Nährwert-Foto |
+| Zahlen aus dem Foto sind falsch | Foto gerade und scharf; sonst `__app.parseLabel()` in der Konsole prüfen |
+| Preisvergleich wirkt daneben | die Preise sind Richtwerte; eigene Preise beim Kauf eintragen |

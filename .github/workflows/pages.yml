@@ -1,0 +1,53 @@
+# Veröffentlicht die App auf GitHub Pages.
+#
+# Damit das läuft: im Repository unter Settings → Pages bei „Source“
+# „GitHub Actions“ auswählen. Danach erscheint die App unter
+# https://<benutzername>.github.io/<repository>/
+#
+# Es wird nichts gebaut – die Dateien werden so hochgeladen, wie sie hier
+# liegen. Vorher laufen die Tests; schlagen sie fehl, wird nicht veröffentlicht.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Eine Veröffentlichung zur Zeit, laufende nicht abbrechen
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Keine Abhängigkeiten zu installieren. Playwright nur für die
+      # Browser-Tests; ohne Playwright werden die übersprungen.
+      - run: npx --yes playwright@1.49.1 install --with-deps chromium
+      - run: npm install --no-save playwright@1.49.1
+      - run: npm test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+      - id: deployment
+        uses: actions/deploy-pages@v4

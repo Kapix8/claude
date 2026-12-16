@@ -1,0 +1,23 @@
+{
+  "name": "Einkauf und Protein",
+  "short_name": "Einkauf+Protein",
+  "description": "Vorrat, Nährwerte und Wochen-Protein planen. Barcode scannen, Nährwert-Foto lesen, per Sprache eintragen. Alle Daten bleiben auf dem Gerät.",
+  "lang": "de-AT",
+  "dir": "ltr",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#00804f",
+  "categories": ["food", "health", "lifestyle", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Barcode scannen", "short_name": "Scannen", "url": "./#add", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Einkaufsliste", "short_name": "Einkauf", "url": "./#einkauf", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
