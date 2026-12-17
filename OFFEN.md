@@ -110,3 +110,98 @@ ein paar Zeilen Playwright.
 - **Pinch-to-Zoom in der Gewichtskurve.** Bisher zoomen die fünf Knöpfe
   (Woche, Monat, 3 Monate, Jahr, Gesamt). Ob zusätzlich zwei Finger ziehen
   sollen, ist nicht entschieden.
+
+---
+
+## Bauplan für den Umbau (ab hier um 3 Uhr weiter)
+
+Der Stand im Repo ist geprüft und läuft. Der Umbau unten war begonnen und
+wurde bewusst wieder zurückgenommen, damit nichts Ungetestetes live geht.
+So war er gedacht:
+
+### a) Die Rinne zum Gipfel — in `höhe()`, im Block `if (k > 0)`, ganz unten
+
+```js
+    // Die Rinne zum Gipfel. Der Term oben verschwindet zur Spitze hin – aus
+    // dem oberen Drittel würde sonst eine glatte Haube. Hier treten die
+    // Grate noch einmal hervor, am stärksten auf halbem Weg zwischen
+    // Gipfel und Bergmitte. Dadurch läuft der Weg nach oben durch eine
+    // Schlucht: links und rechts steht eine Wand.
+    const g = 1 - (r > 70 ? r - 70 : 70 - r) / 70;
+    if (g > 0) h += Math.sin(a * 6 + r * 0.012) * GIPFEL * 0.185 * g * achse;
+```
+
+Wichtig: bei `r = 0` ist `achse = 0`, also bleibt `GIPFEL_Y` unverändert.
+Danach prüfen, ob die Kamera über die neuen Wände gehoben wird, statt
+hindurchzufahren — notfalls die Vorausschau in `kamera()` von `[10, 20, 34]`
+weiter spannen oder die Amplitude auf 0,14 senken.
+
+### b) Höhenzonen mit Farbe — im heißen Block, statt der zwei Stufen `hf < 0.40`
+
+Reihenfolge im Block umdrehen: erst Neigung und Licht rechnen, dann die
+Farbe, weil die Farbe die Neigung braucht. In der Nahzone fällt die
+Neigung ohnehin ab:
+
+```js
+    neig = Math.sqrt(hx * hx + hz2 * hz2) / d;   // 0 flach, >1 steil
+```
+
+in der Ferne ersatzweise `neig = steil < 0 ? -steil : steil`.
+
+Dann die Zonen, von unten nach oben:
+
+```js
+const ZONEN = [
+  [0.00, [34,  60,  40]],   // feuchte Matten
+  [0.13, [46,  78,  48]],   // Gras, höher und heller
+  [0.22, [52,  58,  66]],   // Geröll
+  [0.33, [38,  48,  66]],   // Fels, kalt
+  [0.46, [150, 186, 216]],  // Firn
+  [0.60, [110, 178, 230]],  // Gletschereis
+  [0.76, [234, 245, 253]],  // Schnee
+];
+```
+
+Die Grenze darf nicht waagrecht durch den Berg laufen, sonst sieht man
+Streifen. Darum auf die Höhe Rauschen legen und steile Flächen nach unten
+ziehen — eine senkrechte Wand bleibt auch weit oben Fels:
+
+```js
+const wirr = Math.sin(wx * 0.055 + Math.cos(wz * 0.041) * 2.4) * 0.045
+           + Math.sin(wz * 0.148 - wx * 0.093) * 0.022;
+const zo = hf + wirr - (neig > 0.55 ? (neig - 0.55) * 0.30 : 0);
+```
+
+### c) Schichtung im Fels
+
+```js
+if (zo < 0.40 && neig > 0.45) {
+  const band = Math.sin(h * 1.15 + Math.cos(wx * 0.02) * 1.6);
+  const m = 1 + band * (neig > 1 ? 1 : neig) * 0.16;
+  cr *= m; cg *= m; cb *= m;
+}
+```
+
+### d) Morgenlicht auf den besonnten Flächen
+
+`dot` aus der Nahzone aufheben (in der Ferne 0) und nach dem Licht sanft
+ins Warme ziehen, Faktoren klein halten, sonst brennt der Schnee aus:
+
+```js
+if (dot > 0.55) {
+  const w = (dot - 0.55) * 0.40;
+  cr += (255 - cr) * w * 0.18;
+  cg += (236 - cg) * w * 0.14;
+  cb += (196 - cb) * w * 0.05;
+}
+```
+
+### Reihenfolge der Arbeit
+
+1. a) einbauen, Standbilder mit `shot.mjs` ansehen: steht die Rinne?
+2. b) und c), wieder Standbilder, Kontaktbogen mit `blatt.mjs`.
+3. d) zuletzt, sie ist nur die Glasur.
+4. Mit `inapp.mjs` bei 6-fach gedrosselter CPU messen. Bleibt es über
+   16 ms je Bild, die Spaltenzahl in `STUFEN` senken oder die Nahzone für
+   die Normale von `t < 95` auf `t < 80` kürzen.
+5. `npm test` (263 Tests), committen, pushen, Live-Seite prüfen.
