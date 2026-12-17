@@ -37,15 +37,62 @@ sobald alles abgehakt ist.
 - **Anleitung** um „Der Aufstieg beim Start“ und „Mehrmals am Tag gewogen —
   was zählt dann?“ ergänzt. `TESTEN.md` Punkt 7 umgeschrieben.
 
-## Noch zu tun
+## Noch zu tun — WICHTIGSTER PUNKT: das Aussehen der Animation
 
-1. `npm test` komplett durchlaufen lassen und jeden Fehlschlag beheben.
-   (Der Kontrasttest allein braucht rund 6 Minuten.)
-2. `README.md` auf den neuen Stand bringen.
-3. `base-camp-zum-hochladen.zip` neu bauen und mitcommitten.
-4. Committen und nach `claude/beautiful-sagan-u1c5nr` pushen.
-5. Nach dem Deploy https://kapix8.github.io/claude/ prüfen: lädt v9, die
+Der Nutzer hat nachgereicht, wie der Aufstieg aussehen soll. Das ist die
+Hauptarbeit, die noch offen ist. Wörtlich:
+
+> Du stehst am Hange eines eisigen Berges, du siehst von unten nach oben,
+> du rennst wie im Zickzack, schlängelst dich von der Geschwindigkeit her
+> verschieden hoch. Die Berge sind detailliert, es soll schön sein, es soll
+> zwar animiert sein, aber es soll sehr gut animiert sein. Du schlängelst
+> dich zwischen zuerst etwas hügelig, also halt zuerst etwas grün und
+> bergigem Gestein hoch und dann wird es eisig und gletscherhaft. Bist du
+> beim Kreuz, bist du im Zickzack, links und rechts von dir sind Wände und
+> du schlängelst dich da schnell hoch und dann bist du oben am Gipfelkreuz
+> und dann spawnst du wie in die App. Nutze Lichteffekte, nichts
+> Übertriebenes, nutze Movement und schau, dass vor allem die Texturen
+> passen und dass es schön animiert ist und detailreich. Es muss nicht zu
+> viel sein, aber es soll nicht billig aussehen.
+
+Daraus die konkrete Liste:
+
+1. **Höhenzonen mit Farbe.** Unten grüne, hügelige Matten; darüber Fels und
+   Geröll; dann Firn mit Schneeflecken; oben Gletschereis und Schnee. Die
+   Grenzen müssen ausgefranst sein, keine sichtbaren Streifen — Rauschen auf
+   die Zonengrenze legen und über die Höhe UND die Hangneigung entscheiden
+   (steile Wände bleiben auch oben Fels, flache Mulden füllen sich mit
+   Schnee).
+2. **Eine Rinne zum Gipfel.** Im letzten Drittel soll die Kamera zwischen
+   zwei Wänden stecken und sich dort im Zickzack hochschlängeln. Im Höhenfeld
+   eine schmale Schlucht einarbeiten, die dem Kameraweg folgt, mit steilen
+   Flanken links und rechts.
+3. **Texturen.** Fels mit waagrechter Schichtung an steilen Flächen, Firn
+   körnig, Eis bläulich und glatter, in den Spalten tiefes Blau.
+4. **Licht.** Sonne steht schon; dazu weiche Streuung mit der Entfernung
+   (Dunst), ein Hauch Gegenlicht am Grat, kein greller Effekt.
+5. **Bewegung.** Das Tempo wechselt bereits; den Zickzack deutlicher machen
+   und die Kamera leicht mitatmen lassen (Schrittrhythmus), ohne zu wackeln.
+
+Dabei die Grenze im Auge behalten: auf dem Pixel 9a dürfen es nicht mehr als
+rund 16 ms je Bild werden. Messen mit
+`/tmp/claude-0/s/461169825733/scratchpad/intro/inapp.mjs` (drosselt die CPU
+per CDP) und Standbilder mit `shot.mjs` / Kontaktbogen mit `blatt.mjs` im
+selben Ordner. Liegt der Ordner nicht mehr vor, neu schreiben — es sind nur
+ein paar Zeilen Playwright.
+
+## Danach
+
+6. Nach dem Deploy https://kapix8.github.io/claude/ prüfen: lädt v9, die
    Animation läuft, mehrere Wägungen gehen.
+7. `OFFEN.md` löschen, wenn alles abgehakt ist.
+
+## Schon erledigt (nicht noch einmal machen)
+
+- `npm test` läuft komplett durch: 263 Tests, 0 Fehler.
+- `README.md`, `ANLEITUNG.txt`, `TESTEN.md` sind auf dem neuen Stand.
+- `base-camp-zum-hochladen.zip` enthält v9.
+- Alles ist nach `claude/beautiful-sagan-u1c5nr` gepusht (Stand 36341af).
 
 ## Nur am echten Handy prüfbar
 
