@@ -148,6 +148,48 @@ mehr heran. Die schmale Leiste ganz unten mit den Systemknoepfen
 dem Hell-Dunkel-Modus deines Handys.
 
 
+Der Aufstieg beim Start
+-----------------------
+Oeffnest du die App frisch, klettert sie erst einmal den Berg hinauf:
+vom Fuss aus, im Zickzack durch die Eisspalten, bis oben das Gipfelkreuz
+steht. Dazu laeuft eine kurze Fanfare. Danach steht die App da.
+
+Die Animation ist nur eine Decke - darunter ist die App in dem Moment
+schon fertig geladen. Ein Tipp irgendwohin, oder der Knopf
+"Ueberspringen" oben rechts, und du bist sofort drin.
+
+Sie laeuft einmal je Start, nicht bei jedem Antippen. Wechselst du
+kurz in eine andere App und kommst zurueck, kommt sie nicht noch einmal.
+Erst wenn du die App wirklich schliesst und neu oeffnest.
+
+Unter dem Zahnrad oben rechts, gleich ueber den Farben, steht
+"Startanimation":
+
+  Aufstieg   3,5 Sekunden, der ganze Weg (so ist es eingestellt)
+  Kurz       1,5 Sekunden, nur das letzte Stueck zum Gipfel
+  Aus        die App startet sofort, ohne Vorspann
+
+Daneben "Mit Musik" - Haekchen weg, dann laeuft sie stumm. Und
+"Jetzt ansehen" spielt sie dir sofort vor, zum Ausprobieren.
+
+Zwei Dinge, die nicht an der App liegen:
+
+Der Ton. Browser duerfen nicht einfach losspielen, wenn du die Seite
+nicht angefasst hast. Als installierte App (ueber "Zum Startbildschirm
+zufuegen") klappt es in der Regel; rufst du die Adresse nur im Browser
+auf, bleibt der erste Start oft stumm. Die Animation laeuft trotzdem.
+
+"Bewegung reduzieren". Steht das in den Android-Einstellungen unter
+Bedienungshilfen an, laesst die App die Animation beim Start weg - so
+gehoert sich das. In den Einstellungen steht dann ein Hinweis dazu, und
+"Jetzt ansehen" geht trotzdem.
+
+Und wenn die Animation auf deinem Handy ruckeln sollte: sie misst sich
+selbst und schaltet mitten im Lauf auf eine groebere Aufloesung zurueck,
+statt zu stocken. Sollte trotzdem etwas haengen, ist nach sieben
+Sekunden in jedem Fall Schluss und die App ist da.
+
+
 Gewicht verfolgen
 -----------------
 Unten gibt es den Reiter "Gewicht". Oben traegst du ein: Gewicht, Tag
@@ -157,10 +199,11 @@ steht der Tag noch einmal ausgeschrieben ("Do, 17.12.2026") - das Feld
 selbst zeigt ihn in der Schreibweise deines Handys, und so gibt es
 nichts zu verwechseln.
 
-Pro Tag gibt es genau einen Eintrag. Traegst du fuer denselben Tag noch
-einmal etwas ein, ersetzt das den ersten; die App sagt dazu, was sie
-ersetzt hat. Wieg dich am besten immer zur gleichen Zeit, morgens nach
-dem Aufstehen - sonst vergleichst du Aepfel mit Birnen.
+Gedacht ist es fuer eine Waegung am Tag, morgens nach dem Aufstehen.
+Du darfst dich aber so oft wiegen, wie du willst: jede Waegung bleibt
+stehen, keine ueberschreibt die vorherige. Beim zweiten Mal am selben
+Tag sagt die App "2. Waegung an diesem Tag", damit du siehst, dass
+nichts verloren gegangen ist.
 
 Nach dem Speichern springt das Formular immer auf heute und jetzt
 zurueck. Und solange du Tag und Uhrzeit nicht selbst anfasst, gilt beim
@@ -181,6 +224,31 @@ ein.
 
 Die Luecken bleiben Luecken. Ein Tag ohne Waegung rueckt nicht nach -
 eine Pause von drei Wochen sieht in der Kurve auch wie drei Wochen aus.
+
+
+Mehrmals am Tag gewogen - was zaehlt dann?
+------------------------------------------
+Die Kurve hat pro Tag einen Punkt, nicht pro Waegung. Welche Zahl das
+ist, bestimmst du selbst: ueber dem Diagramm sitzt rechts ein kleines
+Zahnrad. Tipp darauf, dann hast du drei Moeglichkeiten.
+
+  Durchschnitt des Tages   alle Waegungen des Tages gemittelt
+                           (so ist es eingestellt)
+  Nur die erste am Tag     die frueheste Uhrzeit zaehlt
+  Die niedrigste am Tag    der kleinste Wert des Tages
+
+Das gilt rueckwirkend fuer alles: fuer die Kurve, fuer die
+Kalenderwochen und fuer das Feld "Koerpergewicht" unter Ziele. Du
+kannst also jederzeit umstellen und dir dieselben Daten anders ansehen -
+eingetragen bleibt immer jede einzelne Waegung.
+
+Tage mit mehr als einer Waegung haben in der Kurve einen Ring um den
+Punkt statt eines vollen Punktes. Tippst du so einen Tag an, stehen
+darunter alle Waegungen dieses Tages einzeln mit Uhrzeit, und bei der,
+die gerade zaehlt, steht "zaehlt". Jede laesst sich einzeln bearbeiten
+oder loeschen. Bei den Kalenderwochen steht dann "5 Tage · 8 Waegungen" -
+gemittelt wird ueber die Tage, nicht ueber die Waegungen, damit ein Tag
+mit drei Messungen die Woche nicht dreifach zieht.
 
 Unter "Kalenderwochen" steht je Woche der Durchschnitt und darunter, wie
 er sich zur Woche davor veraendert hat. Verglichen wird mit der letzten

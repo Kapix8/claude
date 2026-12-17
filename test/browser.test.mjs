@@ -82,6 +82,13 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     const ctx = await browser.newContext({
       viewport: { width: 360, height: 740 }, locale: 'de-AT', serviceWorkers: 'block', ...opts,
     });
+    // Die Startanimation legt sich beim ersten Öffnen über die ganze App. Sie
+    // merkt sich in sessionStorage, dass sie schon lief – dieser Merker wird
+    // hier vorab gesetzt, damit jeder Test sofort die Oberfläche vor sich hat.
+    // Die Animation selbst prüft test/intro.test.mjs, ohne diesen Merker.
+    await ctx.addInitScript(() => {
+      try { sessionStorage.setItem('basecamp.introGesehen', '1') } catch (e) {}
+    });
     const page = await ctx.newPage();
     watch(page);
     // Nichts darf versehentlich ins Netz gehen
@@ -1112,13 +1119,118 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     assert.match(s.weights[0].t, /^\d\d:\d\d$/, 'die Uhrzeit wird mitgeschrieben');
     assert.equal(s.goals.weight, 82.4, 'das Körpergewicht in den Zielen zieht mit');
 
-    // Zweite Wägung am selben Tag ersetzt die erste, statt eine zweite anzulegen
+    // Eine zweite Wägung am selben Tag kommt dazu – sie löscht die erste nicht.
+    // Genau das war vorher anders und ist der Kern dieser Fassung.
     await page.fill('#wKg', '81,9');
     await page.click('#wSave');
-    await page.waitForFunction(() => document.querySelector('#wHero').textContent.includes('81,9'));
+    await page.waitForFunction(() => window.__app.S().weights.length === 2);
     const s2 = await gespeichert(page);
-    assert.equal(s2.weights.length, 1, 'pro Tag ein Eintrag');
-    assert.equal(s2.weights[0].kg, 81.9);
+    assert.equal(s2.weights.length, 2, 'beide Wägungen bleiben stehen');
+    assert.deepEqual(s2.weights.map((x) => x.kg).sort(), [81.9, 82.4]);
+    assert.equal(new Set(s2.weights.map((x) => x.id)).size, 2, 'jede mit eigener Nummer');
+    // Oben steht jetzt der Tageswert, voreingestellt der Durchschnitt.
+    assert.match(await page.textContent('#wHero'), /82,2 kg/, '(82,4 + 81,9) / 2 = 82,15 → 82,2');
+    assert.match(await page.textContent('#wHero'), /2 Wägungen im Schnitt/);
+    assert.equal(s2.goals.weight, 82.2, 'und das Körpergewicht folgt dem Tageswert');
+    await ctx.close();
+  });
+
+  await t.test('Gewicht: drei Wägungen an einem Tag, einzeln zu treffen', async () => {
+    const { ctx, page } = await open();
+    await seed(page, { weights: [
+      { id: 'a', d: tag(0), t: '07:00', kg: 83.0 },
+      { id: 'b', d: tag(0), t: '13:00', kg: 84.2 },
+      { id: 'c', d: tag(0), t: '20:00', kg: 84.8 },
+    ] });
+    await page.click('.tabs button[data-v="gewicht"]');
+    await page.click(`#wList [data-wsel="${tag(0)}"]`);
+    await page.waitForSelector('#wPick .ein');
+
+    assert.equal(await page.locator('#wPick .ein').count(), 3, 'alle drei stehen untereinander');
+    assert.equal(await page.locator('#wList .wrow').count(), 3, 'und in der Liste auch');
+    assert.match(await page.textContent('#wPick'), /3 Wägungen/);
+    assert.match(await page.textContent('#wPick'), /84,0 kg/, 'der Tageswert: (83,0 + 84,2 + 84,8) / 3');
+
+    // Die Kurve zeichnet einen Punkt, nicht drei – mit dem zweiten Ring daran.
+    assert.equal(await page.locator('#wSvg circle.dot').count(), 1, 'ein Punkt je Tag');
+    assert.equal(await page.locator('#wSvg circle.dot2').count(), 1, 'der Ring sagt: mehr als eine');
+
+    // Die mittlere löschen – die anderen beiden bleiben.
+    page.once('dialog', (d) => d.accept());
+    await page.click('#wPick [data-wdel="b"]');
+    await page.waitForFunction(() => window.__app.S().weights.length === 2);
+    const s = await gespeichert(page);
+    assert.deepEqual(s.weights.map((x) => x.id).sort(), ['a', 'c']);
+    assert.equal(s.goals.weight, 83.9, 'der Tageswert rechnet sich neu: (83,0 + 84,8) / 2');
+    await ctx.close();
+  });
+
+  await t.test('Gewicht: das Zahnrad schaltet um, was an einem Tag zählt', async () => {
+    const { ctx, page } = await open();
+    await seed(page, { weights: [
+      { id: 'a', d: tag(0), t: '07:00', kg: 80.0 },
+      { id: 'b', d: tag(0), t: '20:00', kg: 84.0 },
+    ] });
+    await page.click('.tabs button[data-v="gewicht"]');
+    assert.match(await page.textContent('#wModeInfo'), /Durchschnitt des Tages/,
+      'die geltende Regel steht ausgeschrieben neben dem Zahnrad');
+    assert.match(await page.textContent('#wHero'), /82,0 kg/);
+
+    // Das Feld ist zu, bis man das Zahnrad antippt.
+    assert.ok(await page.locator('#wModePanel').isHidden());
+    await page.click('#wGear');
+    await page.waitForSelector('#wModePanel button[data-wmode="erste"]');
+    assert.equal(await page.getAttribute('#wGear', 'aria-expanded'), 'true');
+
+    await page.click('#wModePanel button[data-wmode="erste"]');
+    await page.waitForFunction(() => document.querySelector('#wHero').textContent.includes('80,0'));
+    assert.match(await page.textContent('#wModeInfo'), /erste Wägung am Tag/);
+    let s = await gespeichert(page);
+    assert.equal(s.wmode, 'erste', 'die Einstellung wird gespeichert');
+    assert.equal(s.weights.length, 2, 'und es geht keine Wägung verloren');
+    assert.equal(s.goals.weight, 80, 'das Körpergewicht zieht sofort nach');
+
+    await page.click('#wModePanel button[data-wmode="min"]');
+    await page.waitForFunction(() => window.__app.S().wmode === 'min');
+    assert.match(await page.textContent('#wHero'), /80,0 kg/, 'die niedrigste ist hier dieselbe');
+
+    // Und die Einstellung überlebt den Neustart.
+    await page.reload();
+    await page.waitForFunction(() => window.__app);
+    await page.click('.tabs button[data-v="gewicht"]');
+    assert.match(await page.textContent('#wModeInfo'), /niedrigste am Tag/);
+    await ctx.close();
+  });
+
+  await t.test('Gewicht: zweimal derselbe Wert in derselben Minute bleibt zweimal', async () => {
+    // Der härteste Fall für die Nummernvergabe: gleicher Tag, gleiche Uhrzeit,
+    // gleiches Gewicht. Aus Tag und Uhrzeit allein liesse sich kein
+    // Unterschied bilden – darum bekommt jede Wägung eine eigene Nummer.
+    const { ctx, page } = await open();
+    await page.click('.tabs button[data-v="gewicht"]');
+    for (let i = 0; i < 2; i++) {
+      await page.fill('#wKg', '82,4');
+      await page.click('#wSave');
+      await page.waitForFunction((n) => window.__app.S().weights.length === n, i + 1);
+    }
+    const s = await gespeichert(page);
+    assert.equal(s.weights.length, 2, 'beide stehen da');
+    assert.equal(new Set(s.weights.map((x) => x.id)).size, 2);
+    assert.equal(s.goals.weight, 82.4, 'der Durchschnitt zweier gleicher Werte ist derselbe Wert');
+    await ctx.close();
+  });
+
+  await t.test('Gewicht: alte Wägungen ohne Nummer bekommen eine', async () => {
+    // Wer die App vor dieser Fassung benutzt hat, hat Einträge ohne `id`.
+    // Ohne eigene Nummer zielen Bearbeiten und Löschen auf eine berechnete,
+    // die sich beim Ändern des Gewichts verschiebt – darum wird sie beim
+    // ersten Start nachgetragen und gespeichert.
+    const { ctx, page } = await open();
+    await seed(page, { weights: [{ d: tag(-1), t: '07:00', kg: 83.2 }, { d: tag(0), t: '07:00', kg: 82.8 }] });
+    const s = await gespeichert(page);
+    assert.equal(s.weights.length, 2);
+    assert.ok(s.weights.every((x) => x.id), 'beide haben jetzt eine eigene Nummer');
+    assert.equal(new Set(s.weights.map((x) => x.id)).size, 2, 'und zwar verschiedene');
     await ctx.close();
   });
 

@@ -142,8 +142,14 @@ nicht – die gehören dem Betriebssystem.
 - [ ] Das Feld **Uhrzeit** zeigt **24 Stunden** (`07:56`), kein AM/PM.
 - [ ] Einen **vergangenen Tag** nachtragen: Datum zurückstellen, speichern →
       der Punkt sitzt in der Kurve an der richtigen Stelle.
-- [ ] Für **denselben Tag** noch einmal speichern → die App meldet, was sie
-      ersetzt hat; es entsteht kein zweiter Eintrag.
+- [ ] Für **denselben Tag** noch einmal speichern → es entsteht ein **zweiter**
+      Eintrag („2. Wägung an diesem Tag“), der erste bleibt stehen. Ein drittes
+      Mal: derselbe Punkt in der Kurve bekommt einen Ring, und darunter stehen
+      alle drei Wägungen einzeln mit Uhrzeit.
+- [ ] Das **Zahnrad** über der Kurve antippen → drei Möglichkeiten. Von
+      „Durchschnitt des Tages“ auf „Die niedrigste am Tag“ stellen → der Hero
+      oben und die Kalenderwochen rechnen sofort um. App schließen und neu
+      öffnen → die Einstellung steht noch so.
 - [ ] **Auf die Kurve tippen**: trifft der Finger den Tag, den du meinst?
       Bei „Woche“ sollte das genau gehen, bei „Gesamt“ nur ungefähr.
 - [ ] **Über die Kurve wischen** scrollt die Seite weiter, bleibt nicht hängen.

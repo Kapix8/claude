@@ -77,6 +77,13 @@ test('Live-Scan mit eingebauter Barcode-Erkennung (Android)', { skip: !chromium,
       viewport: { width: 360, height: 740 }, locale: 'de-AT',
       serviceWorkers: 'block', permissions: ['camera'],
     });
+    // Die Startanimation legt sich beim ersten Öffnen über die ganze App. Sie
+    // merkt sich in sessionStorage, dass sie schon lief – dieser Merker wird
+    // hier vorab gesetzt, damit jeder Test sofort die Oberfläche vor sich hat.
+    // Die Animation selbst prüft test/intro.test.mjs, ohne diesen Merker.
+    await ctx.addInitScript(() => {
+      try { sessionStorage.setItem('basecamp.introGesehen', '1') } catch (e) {}
+    });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => {

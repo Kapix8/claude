@@ -187,8 +187,16 @@ const DATEN = (theme) => {
   // Wochenvergleich und die Liste wirklich etwas zu zeichnen haben.
   s.weights = [];
   for (let i = 40; i >= 0; i -= 1) {
-    s.weights.push({ d: a.addDays(a.today(), -i), t: '07:30',
+    const d = a.addDays(a.today(), -i);
+    s.weights.push({ id: `wa${i}`, d, t: '07:30',
       kg: Math.round((84 - (40 - i) * 0.05) * 10) / 10 });
+    // Jeder dritte Tag hat eine zweite, abendliche Waegung. Damit stehen die
+    // Plakette „zaehlt“, der zweite Ring auf der Kurve und die Zeile „3 Tage ·
+    // 5 Waegungen“ wirklich auf dem Schirm, wenn die Farben gemessen werden.
+    if (i % 3 === 0) {
+      s.weights.push({ id: `wb${i}`, d, t: '20:15',
+        kg: Math.round((85 - (40 - i) * 0.05) * 10) / 10 });
+    }
   }
   // Schnellzugriff auf der Neu-Seite
   s.recent = [
@@ -235,6 +243,13 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
 
   for (const [name, theme, modus] of DURCHGAENGE) {
     const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, colorScheme: modus, locale: 'de-AT' });
+    // Die Startanimation legt sich beim ersten Öffnen über die ganze App. Sie
+    // merkt sich in sessionStorage, dass sie schon lief – dieser Merker wird
+    // hier vorab gesetzt, damit jeder Test sofort die Oberfläche vor sich hat.
+    // Die Animation selbst prüft test/intro.test.mjs, ohne diesen Merker.
+    await ctx.addInitScript(() => {
+      try { sessionStorage.setItem('basecamp.introGesehen', '1') } catch (e) {}
+    });
     const page = await ctx.newPage();
     await page.goto(url, { waitUntil: 'load' });
     await page.waitForFunction(() => !!window.__app);
@@ -248,6 +263,13 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
       return a.pruefePalette(a.themePalette(a.S().theme, a.aktuellesSchema())).map((x) => x.was);
     });
     const vorher = befunde.length;
+
+    // Das Zahnrad ist ein Umschalter: zweimal tippen schliesst das Feld wieder.
+    // Darum nur oeffnen, wenn es wirklich zu ist.
+    const zahnradAuf = async () => {
+      if (await page.locator('#wModePanel').isHidden()) await page.click('#wGear');
+      await page.waitForSelector('#wModePanel button[data-wmode]', { state: 'visible' });
+    };
 
     const stellen = [
       ['heute', async () => { await page.click('.tabs button[data-v="heute"]') }],
@@ -269,6 +291,18 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
         await page.click('#wRange button[data-range="alles"]');
         const mehr = await page.$('#wMore');
         if (mehr) await mehr.click();
+      }],
+      ['gewicht, Zahnrad offen', async () => {
+        await page.click('.tabs button[data-v="gewicht"]');
+        await zahnradAuf();
+      }],
+      ['gewicht, niedrigste am Tag', async () => {
+        await page.click('.tabs button[data-v="gewicht"]');
+        await zahnradAuf();
+        await page.click('#wModePanel button[data-wmode="min"]');
+        await page.click('#wRange button[data-range="woche"]');
+        const zeile = await page.$('#wList [data-wsel]');
+        if (zeile) await zeile.click();
       }],
       ['ziele', async () => { await page.click('.tabs button[data-v="ziele"]') }],
       ['Heute, Gruppen aufgeklappt', async () => {

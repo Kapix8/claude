@@ -61,7 +61,7 @@ test('istUhrzeit laesst nur echte Uhrzeiten durch', () => {
   }
 });
 
-test('weightClean wirft Unmoegliches raus und laesst pro Tag einen Eintrag', () => {
+test('weightClean wirft Unmoegliches raus', () => {
   const roh = [
     w('2026-12-15', 83.2),
     { d: '2026-12-16', kg: '82,8', t: '07:10' },   // Komma wie getippt
@@ -83,11 +83,44 @@ test('weightClean wirft Unmoegliches raus und laesst pro Tag einen Eintrag', () 
   assert.deepEqual(weightClean('nein'), []);
 });
 
-test('zwei Waegungen am selben Tag: die spaetere gewinnt', () => {
+test('zwei Waegungen am selben Tag stehen nebeneinander', () => {
+  // Das war frueher anders: die zweite hat die erste ueberschrieben. Genau das
+  // soll sie nicht mehr – wer sich morgens und abends wiegt, verliert nichts.
   const c = weightClean([w('2026-12-16', 83.0, '07:00'), w('2026-12-16', 82.4, '19:00')]);
-  assert.equal(c.length, 1, 'pro Tag genau ein Eintrag');
-  assert.equal(c[0].kg, 82.4);
-  assert.equal(c[0].t, '19:00');
+  assert.equal(c.length, 2, 'beide bleiben');
+  assert.deepEqual(c.map((e) => e.kg), [83.0, 82.4], 'nach Uhrzeit sortiert');
+  assert.deepEqual(c.map((e) => e.t), ['07:00', '19:00']);
+});
+
+test('eine Waegung ohne Uhrzeit sortiert ans Ende des Tages', () => {
+  // Ihre echte Uhrzeit ist unbekannt; eine bekannte soll immer vorgehen, sonst
+  // waere ein Eintrag aus einer alten Sicherung „die erste am Tag“.
+  const c = weightClean([w('2026-12-16', 90, ''), w('2026-12-16', 80, '07:00')]);
+  assert.deepEqual(c.map((e) => e.kg), [80, 90]);
+});
+
+test('dieselbe Messung zweimal notiert faellt zusammen', () => {
+  // Gleicher Tag, gleiche Uhrzeit, gleiches Gewicht – das ist ein Eintrag,
+  // kein zweiter. Sonst verdoppelt ein versehentlicher Doppeltipp die Zeile.
+  const c = weightClean([w('2026-12-16', 82.4, '07:00'), w('2026-12-16', 82.4, '07:00')]);
+  assert.equal(c.length, 1);
+  // Mit eigenen Nummern bleiben es dagegen zwei – die vergibt die App beim
+  // Eintragen, und dann ist es der ausdrueckliche Wille des Benutzers.
+  const zwei = weightClean([
+    { id: 'a', d: '2026-12-16', kg: 82.4, t: '07:00' },
+    { id: 'b', d: '2026-12-16', kg: 82.4, t: '07:00' },
+  ]);
+  assert.equal(zwei.length, 2);
+});
+
+test('eine eigene Nummer bleibt erhalten, sonst wird eine berechnet', () => {
+  const mit = weightClean([{ id: 'abc123', d: '2026-12-16', kg: 82.4, t: '07:00' }]);
+  assert.equal(mit[0].id, 'abc123', 'eine vorhandene Nummer wird nicht ersetzt');
+  const ohne = weightClean([w('2026-12-16', 82.4, '07:00')]);
+  assert.ok(ohne[0].id, 'und eine fehlende wird gebildet');
+  // Entscheidend: zweimal dasselbe ergibt zweimal dieselbe Nummer. Sonst
+  // zielten Bearbeiten und Loeschen nach dem naechsten Neuzeichnen ins Leere.
+  assert.equal(weightClean([w('2026-12-16', 82.4, '07:00')])[0].id, ohne[0].id);
 });
 
 test('die Uhrzeit wird mitgefuehrt', () => {
@@ -246,4 +279,148 @@ test('weightNaechster findet den Punkt unter dem Finger', () => {
   assert.equal(weightNaechster(c.pts, c.pts[1].x + 2).d, '2026-12-15');
   assert.equal(weightNaechster([], 10), null);
   assert.equal(weightNaechster(null, 10), null);
+});
+
+/* ---------- Mehrere Waegungen am Tag: welche Zahl zaehlt? ---------- */
+/* Der Benutzer darf sich so oft wiegen, wie er will, ohne dass etwas verloren
+ * geht. Fuer Kurve, Wochenschnitt und die grosse Zahl oben braucht ein Tag aber
+ * genau eine Zahl. Welche das ist, entscheidet das Zahnrad ueber der Kurve. */
+const { weightTagEintraege, weightTagWert, weightTage, weightModus, W_MODI } = core;
+
+test('weightModus laesst nur die drei bekannten Regeln durch', () => {
+  for (const [k] of W_MODI) assert.equal(weightModus(k), k);
+  assert.equal(W_MODI.length, 3, 'Durchschnitt, erste, niedrigste');
+  for (const falsch of ['hoechste', '', null, undefined, 42, 'SCHNITT']) {
+    assert.equal(weightModus(falsch), 'schnitt', `${falsch} faellt auf den Durchschnitt zurueck`);
+  }
+});
+
+test('weightTagEintraege gibt alle Waegungen eines Tages, in der Reihenfolge des Tages', () => {
+  const liste = [w('2026-12-16', 82.0, '19:00'), w('2026-12-16', 83.0, '07:00'),
+                 w('2026-12-15', 84.0, '07:00')];
+  const tag = weightTagEintraege(liste, '2026-12-16');
+  assert.deepEqual(tag.map((e) => e.t), ['07:00', '19:00']);
+  assert.deepEqual(tag.map((e) => e.kg), [83.0, 82.0]);
+  assert.equal(weightTagEintraege(liste, '2026-12-01').length, 0, 'ein Tag ohne Waegung ist leer');
+  assert.equal(weightTagEintraege(liste, '').length, 0);
+});
+
+test('weightTagWert: Durchschnitt, erste und niedrigste', () => {
+  const tag = weightTagEintraege(
+    [w('2026-12-16', 83.0, '07:00'), w('2026-12-16', 81.4, '13:00'), w('2026-12-16', 82.2, '20:00')],
+    '2026-12-16');
+
+  const schnitt = weightTagWert(tag, 'schnitt');
+  assert.equal(schnitt.kg, 82.2, '(83,0 + 81,4 + 82,2) / 3 = 82,2');
+  assert.equal(schnitt.n, 3);
+  assert.equal(schnitt.t, '', 'ein Durchschnitt hat keine Uhrzeit');
+  assert.equal(schnitt.id, '', 'und zeigt auf keine einzelne Waegung');
+
+  const erste = weightTagWert(tag, 'erste');
+  assert.equal(erste.kg, 83.0);
+  assert.equal(erste.t, '07:00', 'sie zeigt auf die Morgenwaegung');
+  assert.ok(erste.id, 'und nennt sie beim Namen');
+
+  const min = weightTagWert(tag, 'min');
+  assert.equal(min.kg, 81.4);
+  assert.equal(min.t, '13:00');
+
+  assert.equal(weightTagWert([], 'schnitt'), null);
+  assert.equal(weightTagWert(null, 'schnitt'), null);
+});
+
+test('bei nur einer Waegung am Tag sind alle drei Regeln gleich', () => {
+  const tag = weightTagEintraege([w('2026-12-16', 82.4, '07:56')], '2026-12-16');
+  for (const [k] of W_MODI) {
+    const v = weightTagWert(tag, k);
+    assert.equal(v.kg, 82.4, k);
+    assert.equal(v.n, 1, k);
+    assert.equal(v.t, '07:56', `${k}: die Uhrzeit steht da, weil es nur die eine gibt`);
+    assert.ok(v.id, `${k}: und sie ist einzeln zu treffen`);
+  }
+});
+
+test('weightTage macht aus vielen Waegungen einen Punkt je Tag', () => {
+  const liste = [
+    w('2026-12-15', 83.0, '07:00'), w('2026-12-15', 84.0, '19:00'),
+    w('2026-12-16', 82.0, '07:30'),
+  ];
+  const tage = weightTage(liste, 'schnitt');
+  assert.equal(tage.length, 2, 'zwei Tage, nicht drei Waegungen');
+  assert.deepEqual(tage.map((t) => t.d), ['2026-12-15', '2026-12-16'], 'aelteste zuerst');
+  assert.equal(tage[0].kg, 83.5);
+  assert.equal(tage[0].n, 2, 'der Tag weiss, aus wie vielen Waegungen er besteht');
+  assert.equal(tage[1].n, 1);
+  assert.equal(weightTage([], 'schnitt').length, 0);
+
+  assert.equal(weightTage(liste, 'erste')[0].kg, 83.0);
+  assert.equal(weightTage(liste, 'min')[0].kg, 83.0);
+  assert.equal(weightTage(liste, 'min')[0].t, '07:00');
+});
+
+test('der Wochenschnitt mittelt ueber Tage, nicht ueber Waegungen', () => {
+  // Zwei Tage in KW 51. Am ersten einmal 90, am zweiten dreimal um die 80.
+  // Ueber Waegungen gerechnet kaeme 82,5 heraus, weil der zweite Tag dreifach
+  // zaehlte. Ueber Tage sind es 85 – und das ist richtig.
+  const liste = [
+    w('2026-12-14', 90.0, '07:00'),
+    w('2026-12-15', 80.0, '07:00'), w('2026-12-15', 80.0, '13:00'), w('2026-12-15', 80.0, '20:00'),
+  ];
+  const kw = weightWeeks(liste, 'schnitt');
+  assert.equal(kw.length, 1);
+  assert.equal(kw[0].kg, 85.0, '(90 + 80) / 2');
+  assert.equal(kw[0].n, 2, 'n sind die Tage');
+  assert.equal(kw[0].waegungen, 4, 'und daneben steht, wie oft gewogen wurde');
+});
+
+test('die Regel aendert den Wochenvergleich', () => {
+  // Woche davor: ein glatter Tag. Diese Woche: morgens leicht, abends schwer.
+  const liste = [
+    w('2026-12-08', 83.0, '07:00'),
+    w('2026-12-15', 82.0, '07:00'), w('2026-12-15', 84.0, '20:00'),
+  ];
+  const heute = '2026-12-17';
+  assert.equal(weightTrend(liste, heute, 'schnitt').akt.kg, 83.0, 'Durchschnitt: 83,0');
+  assert.equal(weightTrend(liste, heute, 'schnitt').diff, 0);
+  assert.equal(weightTrend(liste, heute, 'erste').akt.kg, 82.0);
+  assert.equal(weightTrend(liste, heute, 'erste').diff, -1, 'nach der Morgenwaegung ein Kilo weniger');
+  assert.equal(weightTrend(liste, heute, 'min').akt.kg, 82.0);
+  // Ohne Angabe gilt der Durchschnitt – so steht es auch in DEF().
+  assert.equal(weightTrend(liste, heute).akt.kg, 83.0);
+  assert.equal(core.DEF().wmode, 'schnitt');
+});
+
+test('die Kurve bekommt einen Punkt je Tag, mit Anzahl', () => {
+  const tage = weightTage([
+    w('2026-12-01', 84, '07:00'), w('2026-12-01', 86, '20:00'), w('2026-12-08', 83, '07:00'),
+  ], 'schnitt');
+  const c = weightChart(tage, '2026-12-01', '2026-12-08', 360, 210);
+  assert.equal(c.pts.length, 2, 'drei Waegungen, zwei Punkte');
+  assert.equal(c.pts[0].n, 2, 'daran erkennt die Kurve, wo mehr als eine steckt');
+  assert.equal(c.pts[1].n, 1);
+  assert.equal(c.pts[0].kg, 85);
+});
+
+/* ---------- Startanimation: die Einstellung ---------- */
+const { introSanitize, introDauer, INTRO_STD, INTRO_ARTEN } = core;
+
+test('introSanitize nimmt nur bekannte Fassungen an', () => {
+  for (const [k] of INTRO_ARTEN) assert.equal(introSanitize({ art: k, ton: true }).art, k);
+  assert.equal(INTRO_ARTEN.length, 3, 'lang, kurz, aus');
+  for (const falsch of ['episch', '', null, 7, undefined]) {
+    assert.equal(introSanitize({ art: falsch }).art, INTRO_STD.art, String(falsch));
+  }
+  assert.equal(introSanitize(null).art, 'lang', 'ab Werk die lange Fassung');
+  assert.equal(introSanitize(null).ton, true, 'und mit Musik');
+  assert.equal(introSanitize({ ton: false }).ton, false);
+  assert.equal(introSanitize({ ton: 'ja' }).ton, true, 'kein Boolean faellt auf den Standard');
+  assert.deepEqual(Object.keys(introSanitize({ art: 'kurz', boeses: 1 })).sort(), ['art', 'ton'],
+    'nichts Fremdes rutscht durch');
+});
+
+test('introDauer gibt Millisekunden, aus gibt null', () => {
+  assert.equal(introDauer('lang'), 3500);
+  assert.equal(introDauer('kurz'), 1500);
+  assert.equal(introDauer('aus'), 0);
+  assert.equal(introDauer('quatsch'), 0, 'was nicht laeuft, dauert nicht');
 });

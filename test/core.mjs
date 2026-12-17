@@ -29,6 +29,10 @@ const EXPORTS = [
   // Gewicht
   'isoWeek', 'isoWeekKey', 'wochenStart', 'weightClean', 'weightVon', 'weightSpanne',
   'weightWeeks', 'weightTrend', 'weightChart', 'weightNaechster', 'W_RANGES', 'istUhrzeit',
+  'weightId', 'weightTagEintraege', 'weightTagWert', 'weightTage',
+  'weightModus', 'W_MODI', 'W_MODUS_KURZ',
+  // Startanimation
+  'INTRO_ARTEN', 'INTRO_STD', 'introSanitize', 'introDauer',
   'wordsToDigits', 'parseEntry', 'splitEntries', 'parseLabel', 'plausible', 'pickNumber',
   // Farben
   'hexNorm', 'hexToHsl', 'hslToHex', 'luminanz', 'kontrast', 'lesbarAuf', 'sicherAuf',

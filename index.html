@@ -60,6 +60,34 @@
     for(var j=0;j<raus.length;j++) if(raus[j].indexOf('--brand:')===0&&mt) mt.setAttribute('content',raus[j].slice(8));
   }catch(e){}
 })();
+/* Soll die Startanimation laufen? Diese Frage muss hier oben entschieden
+   werden, noch bevor das erste Bild auf dem Schirm steht – sonst blitzt die
+   App kurz auf und wird erst danach von der Animation verdeckt.
+   Alles in try/catch: geht irgendetwas davon nicht, startet die App normal. */
+(function(){
+  try{
+    window.__intro=null;
+    // Einmal je App-Start, nicht bei jedem Aufbau der Seite. Holt Android die
+    // App aus den zuletzt geöffneten zurück, läuft hier ohnehin nichts; wird
+    // die Seite dagegen vom Offline-Speicher neu geladen, soll die Animation
+    // nicht ein zweites Mal kommen. Der Merker gilt nur für dieses Fenster.
+    var schon=false;
+    try{
+      schon=sessionStorage.getItem('basecamp.introGesehen')==='1';
+      sessionStorage.setItem('basecamp.introGesehen','1');
+    }catch(e){ schon=false }
+    if(schon) return;
+    // Wer am Handy „Bewegung reduzieren“ eingeschaltet hat, meint es so.
+    if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var o={};
+    try{ o=JSON.parse(localStorage.getItem('einkaufProtein.v1')||'{}')||{} }catch(e){ o={} }
+    var i=(o&&typeof o.intro==='object'&&o.intro)?o.intro:{};
+    var art=(i.art==='kurz'||i.art==='aus'||i.art==='lang')?i.art:'lang';
+    if(art==='aus') return;
+    window.__intro={art:art, ton: typeof i.ton==='boolean'?i.ton:true};
+    document.documentElement.className+=' mitIntro';
+  }catch(e){}
+})();
 </script>
 <style>
 /* Farben als einfache Variablen (kein light-dark(), damit es auch auf
@@ -254,6 +282,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .wchart .dot{fill:var(--gold-t);stroke:none}
 .wchart .mark{stroke:var(--gold-t);stroke-width:1.5;stroke-dasharray:3 3;fill:none}
 .wchart .ring{fill:var(--card);stroke:var(--gold-t);stroke-width:3}
+.wchart .dot2{fill:none;stroke:var(--gold-t);stroke-width:1.5}
 .wchart text{fill:var(--mute);font-size:11px;stroke:none}
 .wrow{cursor:pointer}
 /* Die Auswahl mit einem Strich markieren, nicht mit einer Füllung: eine
@@ -263,6 +292,22 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .wpick{margin-top:10px;font-size:14px;color:var(--mute);min-height:40px}
 .wpick b{color:var(--ink);font-size:16px}
 .wpick .acts{display:flex;gap:8px;margin-top:6px}
+/* Eine Zeile je Wägung des gewählten Tages, jede mit eigenem Bearbeiten und
+   Löschen. Bei drei Wägungen an einem Tag ist das die einzige Stelle, an der
+   man eine einzelne davon noch trifft. */
+.wpick .ein{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.wpick .ein:first-of-type{border-top:0;padding-top:4px}
+.wpick .ein .wkg{flex:1 1 auto;min-width:0;color:var(--ink)}
+.wpick .ein .acts{margin-top:0;flex:none}
+/* Das Zahnrad steht hier auf einer Karte und nicht im dunklen Kopf der App –
+   es braucht darum die normale Schriftfarbe statt der hellen. */
+.card .cog{color:var(--mute);border:1px solid var(--line)}
+.card .cog:focus-visible{outline:3px solid var(--acc-t);outline-offset:2px}
+.card .cog[aria-expanded=true]{background:var(--acc2);color:var(--gold-t);border-color:transparent}
+.wmode{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;padding:10px;border:1px solid var(--line);border-radius:12px}
+.wmode button{justify-content:flex-start;text-align:left;font-size:14px;min-height:42px;padding:8px 12px}
+.wmode button[aria-pressed=true]{background:var(--acc);color:var(--on-acc);border-color:transparent;font-weight:700}
+.wmode p{margin:4px 2px 0;font-size:13px;color:var(--mute)}
 .wdiff{font-weight:800}
 .empty{text-align:center;padding:28px 12px;color:var(--mute)}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
@@ -310,6 +355,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 #setup .chip input{accent-color:var(--s-acc)}
 #setup .fs legend{color:var(--s-ink)}
 #setup .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+#setup .seg.drei{grid-template-columns:repeat(3,minmax(0,1fr))}
+#setup .seg.drei button{flex-direction:column;gap:1px;padding:8px 2px;font-size:14px}
+#setup .seg.drei button small{font-size:11px;font-weight:400;opacity:.75}
 /* ein Farbwähler */
 .pick{border:1px solid var(--s-line);border-radius:14px;padding:10px;margin-bottom:10px;background:var(--s-card)}
 .pick .head{display:flex;align-items:center;gap:10px}
@@ -356,9 +404,29 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
 .meal h3 span{font-size:14px;color:var(--gold-t);font-weight:800;flex:none}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 @media(prefers-reduced-motion:no-preference){.ring circle.v,.bar .t i,.week .d i{transition:all .35s ease}}
+
+/* ---------- Startanimation ---------- */
+/* Die Decke liegt über allem und startet in genau dem Blau, das auch Androids
+   eigener Startbildschirm zeigt (background_color im Manifest). Dadurch gibt
+   es beim Öffnen keinen Farbsprung: der Berg wächst aus derselben Fläche. */
+#splash{position:fixed;inset:0;z-index:100;display:none;background:#071428;
+  overflow:hidden;touch-action:none;contain:strict}
+html.mitIntro #splash{display:block;animation:splashNotbremse 7s forwards}
+#splash canvas{display:block;width:100%;height:100%}
+#splash .introTitel{position:absolute;left:0;right:0;bottom:11%;text-align:center;
+  color:#eaf7ff;font:800 30px/1.1 "Schibsted Grotesk",system-ui,sans-serif;
+  letter-spacing:.08em;opacity:0;text-shadow:0 2px 20px rgba(4,20,45,.95);pointer-events:none}
+#splash .introWeg{position:absolute;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);
+  font-size:13px;color:#cfe6fa;background:rgba(8,26,54,.55);border:1px solid rgba(190,225,255,.35);
+  border-radius:999px;padding:7px 14px;min-height:36px;line-height:1}
+/* Notbremse ohne Skript: Fällt das Zeichnen aus – kein Canvas, ein Fehler in
+   der Grafik, ein angehaltener Zeitgeber –, verschwindet die Decke trotzdem.
+   Ohne das säße man vor einem blauen Bildschirm und käme nicht in die App. */
+@keyframes splashNotbremse{0%,96%{visibility:visible}100%{visibility:hidden;pointer-events:none}}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><canvas></canvas><div class="introTitel">BASE CAMP</div><button type="button" class="introWeg">Überspringen</button></div>
 <header class="top"><h1>Base Camp</h1><div class="topr"><span id="sub"></span><button type="button" id="cogBtn" class="cog" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 14.5a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5v.2a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H2.8a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3h.1a1.7 1.7 0 001-1.5V2.8a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9v.1a1.7 1.7 0 001.5 1h.2a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button></div></header>
 
 <main>
@@ -461,10 +529,19 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
          Oesterreich 17.12.2026, anderswo 12/17/2026. Darum steht der Tag hier
          noch einmal ausgeschrieben: dann gibt es nichts zu verwechseln. -->
     <p class="mute" id="wDateEcho" style="margin:6px 0 0" aria-live="polite"></p>
-    <div class="row" style="margin-top:10px"><small class="mute">Pro Tag ein Eintrag. Ein zweiter für denselben Tag ersetzt den ersten.</small><span class="grow"></span><button class="pri" id="wSave">Eintragen</button></div>
+    <div class="row" style="margin-top:10px"><small class="mute">Du kannst dich an einem Tag auch mehrmals wiegen – jede Wägung bleibt stehen.</small><span class="grow"></span><button class="pri" id="wSave">Eintragen</button></div>
   </div>
   <div class="wrange" id="wRange" role="group" aria-label="Zeitraum"></div>
   <div class="card">
+    <!-- Das Zahnrad entscheidet, welche Zahl an Tagen mit mehreren Waegungen
+         zaehlt. Daneben steht sie ausgeschrieben: sonst verschoeben sich nach
+         dem Umschalten alle Wochenschnitte und nichts auf dem Schirm sagt,
+         warum. Es unterscheidet das Zahnrad auch von dem im Kopf der App. -->
+    <div class="row" style="margin-bottom:10px">
+      <small class="mute grow" id="wModeInfo"></small>
+      <button type="button" class="cog" id="wGear" aria-expanded="false" aria-controls="wModePanel" aria-label="Was zählt an Tagen mit mehreren Wägungen?"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 14.5a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5v.2a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H2.8a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3h.1a1.7 1.7 0 001-1.5V2.8a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9v.1a1.7 1.7 0 001.5 1h.2a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button>
+    </div>
+    <div class="wmode" id="wModePanel" role="group" aria-label="Tageswert" hidden></div>
     <div id="wChartBox"></div>
     <div id="wPick" class="wpick" aria-live="polite"></div>
   </div>
@@ -586,6 +663,17 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
     </fieldset>
 
     <p class="hint" id="setupWarn" role="status" hidden></p>
+
+    <fieldset class="fs" id="fsIntro"><legend>Startanimation</legend>
+      <div class="seg drei" id="introPick" role="group" aria-label="Startanimation">
+        <button type="button" class="sm" data-intro="lang" aria-pressed="false">Aufstieg<small>3,5 s</small></button>
+        <button type="button" class="sm" data-intro="kurz" aria-pressed="false">Kurz<small>1,5 s</small></button>
+        <button type="button" class="sm" data-intro="aus" aria-pressed="false">Aus<small>&nbsp;</small></button>
+      </div>
+      <label class="chip"><input type="checkbox" id="introTon"><span>Mit Musik</span></label>
+      <div class="row" style="margin-top:10px"><button type="button" class="sm" id="introProbe">Jetzt ansehen</button></div>
+      <p class="mute" id="introHint" style="margin:8px 0 0"></p>
+    </fieldset>
 
     <fieldset class="fs" id="fsScheme"><legend>Hell und Dunkel</legend>
       <label class="chip" style="margin-bottom:10px"><input type="checkbox" id="schemeAuto" checked><span>Wie am Handy</span></label>
@@ -1080,8 +1168,21 @@ function themeSanitize(o){
   return t;
 }
 
+/* ---------- Startanimation: Einstellung ---------- */
+/* `art` ist die Fassung ('aus' | 'kurz' | 'lang'), `ton` schaltet die Musik.
+   Die Werte stehen im selben Speicher wie alles andere, damit die Sicherung sie
+   mitnimmt und kein zweiter Schluessel dazukommt. */
+const INTRO_ARTEN=[['lang','Der Aufstieg','3,5 Sekunden'],['kurz','Kurz','1,5 Sekunden'],['aus','Aus','']];
+const INTRO_STD={art:'lang',ton:true};
+const introSanitize = o=>({
+  art: INTRO_ARTEN.some(x=>x[0]===(o&&o.art))?o.art:INTRO_STD.art,
+  ton: (o&&typeof o.ton==='boolean')?o.ton:INTRO_STD.ton,
+});
+/** Wie lange die gewaehlte Fassung dauert, in Millisekunden. 0 heisst: keine. */
+const introDauer = art=>art==='lang'?3500:art==='kurz'?1500:0;
+
 /* ---------- Zustand ---------- */
-const DEF = ()=>({items:[],list:[],prices:[],products:{},weights:[],recent:[],lastBackup:'',goals:{prot:160,kcal:2600,carb:300,fat:80,sugar:50,weight:0},theme:{...THEME_STD}});
+const DEF = ()=>({items:[],list:[],prices:[],products:{},weights:[],recent:[],lastBackup:'',wmode:'schnitt',intro:{...INTRO_STD},goals:{prot:160,kcal:2600,carb:300,fat:80,sugar:50,weight:0},theme:{...THEME_STD}});
 let S = DEF();
 const setState = o=>{S=o};
 const getState = ()=>S;
@@ -1464,11 +1565,39 @@ const KG_MIN=20, KG_MAX=400;
 const istUhrzeit = t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(t||''));
 // Zeitraeume fuer die Kurve: Schluessel, Beschriftung, Anzahl Tage (0 = alles).
 const W_RANGES=[['woche','Woche',7],['monat','Monat',30],['qu','3 Monate',91],['jahr','Jahr',365],['alles','Gesamt',0]];
+/* Was zaehlt an einem Tag, an dem man sich mehrmals gewogen hat? Alle Waegungen
+   bleiben in jedem Fall gespeichert; diese Einstellung entscheidet nur, welche
+   eine Zahl fuer diesen Tag in die Kurve, in den Wochenschnitt und nach oben
+   geht. Ohne sie wuerde ein Tag, an dem jemand dreimal auf die Waage steigt,
+   die ganze Woche verziehen. */
+const W_MODI=[['schnitt','Durchschnitt des Tages'],['erste','Nur die erste am Tag'],['min','Die niedrigste am Tag']];
+const W_MODUS_KURZ={schnitt:'Durchschnitt des Tages',erste:'erste Wägung am Tag',min:'niedrigste am Tag'};
+const weightModus = m=>W_MODI.some(x=>x[0]===m)?m:'schnitt';
+
+/** Eine Waegung ohne Uhrzeit sortiert ans Ende des Tages: ihre echte Uhrzeit
+    ist unbekannt, und eine bekannte soll immer vorgehen. Die Tilde steht im
+    Zeichensatz hinter allen Ziffern, darum genuegt der Zeichenvergleich. */
+const wZeitKey = t=>String(t||'')||'~~~~~';
+const wSort = (a,b)=> a.d<b.d?-1 : a.d>b.d?1
+  : wZeitKey(a.t)<wZeitKey(b.t)?-1 : wZeitKey(a.t)>wZeitKey(b.t)?1
+  : (a.id<b.id?-1:a.id>b.id?1:0);
+/** Die Nummer eines Eintrags. Eigene Nummern vergibt der DOM-Teil beim Laden;
+    fuer Daten aus einer alten Sicherung, die noch keine haben, wird hier eine
+    aus Tag, Uhrzeit und Gewicht gebildet. Die muss bei jedem Durchlauf gleich
+    herauskommen, sonst zielen Bearbeiten und Loeschen nach dem naechsten
+    Neuzeichnen ins Leere. Zwei voellig gleiche Eintraege – gleicher Tag,
+    gleiche Uhrzeit, gleiches Gewicht – fallen dabei zusammen; das ist dieselbe
+    Messung, zweimal notiert. */
+function weightId(e){
+  const eigen=String(e&&e.id||'').trim();
+  if(eigen) return eigen;
+  return 'w'+String(e&&e.d||'').trim()+'T'+(istUhrzeit(e&&e.t)?e.t:'--')+'#'+Math.round(num(e&&e.kg)*10);
+}
 
 /** Die Waegungen geradebiegen: gueltiges Datum, moegliches Gewicht, gueltige
-    Uhrzeit. Pro Tag bleibt genau eine uebrig – steht eine zweite fuer denselben
-    Tag in der Liste, gewinnt die spaetere. Das Datum ist der Schluessel, eine
-    eigene Nummer braucht ein Eintrag darum nicht. Ergebnis nach Datum sortiert. */
+    Uhrzeit. Mehrere am selben Tag bleiben nebeneinander stehen – eine zweite
+    loescht die erste nicht. Doppelt kann nur werden, was dieselbe Nummer traegt.
+    Ergebnis nach Tag, dann Uhrzeit sortiert. */
 function weightClean(liste){
   const nach=new Map();
   for(const e of (Array.isArray(liste)?liste:[])){
@@ -1476,9 +1605,11 @@ function weightClean(liste){
     const d=parseYmd(e.d)?String(e.d).trim():null;
     const kg=num(e.kg);
     if(!d||!(kg>=KG_MIN&&kg<=KG_MAX)) continue;
-    nach.set(d,{d,t:istUhrzeit(e.t)?String(e.t):'',kg:Math.round(kg*10)/10});
+    const g={id:'',d,t:istUhrzeit(e.t)?String(e.t):'',kg:Math.round(kg*10)/10};
+    g.id=weightId({...g,id:e.id});
+    nach.set(g.id,g);
   }
-  return [...nach.values()].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+  return [...nach.values()].sort(wSort);
 }
 /** Erster Tag, der in diesem Zeitraum noch mitzaehlt. „alles“ gibt ''. */
 function weightVon(range,heute){
@@ -1490,28 +1621,64 @@ function weightSpanne(liste,range,heute){
   const alle=weightClean(liste), von=weightVon(range,heute);
   return von?alle.filter(e=>e.d>=von):alle;
 }
-/** Je Kalenderwoche der Durchschnitt, aelteste zuerst. */
-function weightWeeks(liste){
+/** Alle Waegungen eines einzelnen Tages, in der Reihenfolge des Tages. */
+function weightTagEintraege(liste,d){
+  return weightClean(liste).filter(e=>e.d===String(d||'').trim());
+}
+/** Aus den Waegungen eines Tages die eine Zahl machen, die fuer ihn zaehlt.
+    `t` und `id` zeigen auf die Waegung, aus der die Zahl stammt – beim
+    Durchschnitt mehrerer gibt es keine solche, dann bleiben beide leer. */
+function weightTagWert(eintraege,modus){
+  const e=(Array.isArray(eintraege)?eintraege:[]).filter(x=>x&&isFinite(num(x.kg)));
+  if(!e.length) return null;
+  const m=weightModus(modus);
+  if(m==='erste') return {kg:e[0].kg,t:e[0].t,id:e[0].id,n:e.length};
+  if(m==='min'){
+    const k=e.reduce((a,x)=>x.kg<a.kg?x:a);
+    return {kg:k.kg,t:k.t,id:k.id,n:e.length};
+  }
+  const summe=e.reduce((s,x)=>s+x.kg,0);
+  return {kg:Math.round(summe/e.length*10)/10,
+          t:e.length===1?e[0].t:'', id:e.length===1?e[0].id:'', n:e.length};
+}
+/** Ein Punkt je Tag – die Grundlage fuer Kurve, Wochen und die grosse Zahl.
+    `n` sagt, aus wie vielen Waegungen der Tag besteht. */
+function weightTage(liste,modus){
   const nach=new Map();
   for(const e of weightClean(liste)){
-    const k=isoWeekKey(e.d);
+    if(!nach.has(e.d)) nach.set(e.d,[]);
+    nach.get(e.d).push(e);
+  }
+  return [...nach.keys()].sort().map(d=>{
+    const w=weightTagWert(nach.get(d),modus);
+    return {d,kg:w.kg,t:w.t,id:w.id,n:w.n};
+  });
+}
+/** Je Kalenderwoche der Durchschnitt der Tageswerte, aelteste zuerst.
+    Gemittelt wird ueber Tage, nicht ueber Waegungen: wer sich an einem Tag
+    dreimal wiegt, soll diesen Tag nicht dreifach in die Woche einrechnen.
+    `n` sind darum Tage, `waegungen` die Zahl der einzelnen Messungen. */
+function weightWeeks(liste,modus){
+  const nach=new Map();
+  for(const t of weightTage(liste,modus)){
+    const k=isoWeekKey(t.d);
     if(!k) continue;
     if(!nach.has(k)){
-      const w=isoWeek(e.d);
-      nach.set(k,{key:k,jahr:w.jahr,woche:w.woche,von:wochenStart(e.d),summe:0,n:0});
+      const w=isoWeek(t.d);
+      nach.set(k,{key:k,jahr:w.jahr,woche:w.woche,von:wochenStart(t.d),summe:0,n:0,waegungen:0});
     }
-    const g=nach.get(k); g.summe+=e.kg; g.n++;
+    const g=nach.get(k); g.summe+=t.kg; g.n++; g.waegungen+=t.n;
   }
   return [...nach.values()].sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0)
     .map(g=>({key:g.key,jahr:g.jahr,woche:g.woche,von:g.von,bis:addDays(g.von,6),
-              kg:Math.round(g.summe/g.n*10)/10,n:g.n}));
+              kg:Math.round(g.summe/g.n*10)/10,n:g.n,waegungen:g.waegungen}));
 }
 /** Die laufende Woche gegen die letzte Woche MIT Waegungen.
     Nicht gegen „die Woche davor“: wer eine Woche aussetzt, soll nicht mit
     einer leeren verglichen werden, und von KW 1 aus gibt es keine KW 0.
     `diff` ist auf 0,1 kg gerundet, damit die Anzeige nie „-0,0 kg“ sagt. */
-function weightTrend(liste,heute){
-  const w=weightWeeks(liste);
+function weightTrend(liste,heute,modus){
+  const w=weightWeeks(liste,modus);
   if(!w.length) return null;
   const jetzt=isoWeekKey(heute);
   let i=w.findIndex(x=>x.key===jetzt);
@@ -1546,7 +1713,7 @@ function weightChart(tage,von,bis,breite,hoehe,rand){
   const pxProTag=iw/spanne;
   return {
     von:a, bis:b, lo:rd(lo), hi:rd(hi), pxProTag:rd(pxProTag), punkte:pxProTag>=8,
-    pts:tage.map(t=>({d:t.d,kg:t.kg,t:t.t,x:rd(x(t.d)),y:rd(y(t.kg))})),
+    pts:tage.map(t=>({d:t.d,kg:t.kg,t:t.t,n:t.n||1,x:rd(x(t.d)),y:rd(y(t.kg))})),
     achse:[0,0.5,1].map(f=>{const kg=hi-(hi-lo)*f; return {kg:rd(kg),y:rd(y(kg))}}),
   };
 }
@@ -1580,9 +1747,10 @@ const KEY='einkaufProtein.v1';
 // Muss mit VERSION in sw.js übereinstimmen – ein Test in test/robust.test.mjs
 // wacht darüber. Ohne diese Anzeige lässt sich am Handy nicht erkennen, ob ein
 // Update schon angekommen ist; genau das war mehrmals die Frage.
-const APP_VERSION='v8', APP_DATE='2026-12-17';
+const APP_VERSION='v9', APP_DATE='2026-12-17';
 try{
   const raw=localStorage.getItem(KEY);
+  // Nur zusammenführen; geradegebogen wird gleich darunter mit sanitize().
   if(raw){const o=JSON.parse(raw);setState({...DEF(),...o,goals:{...DEF().goals,...(o.goals||{})}})}
 }catch(e){}
 const save = ()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern nicht möglich (Speicher voll oder privat).')}};
@@ -1602,17 +1770,32 @@ function sanitize(o){
   out.list=Array.isArray(out.list)?out.list.filter(echt).map(x=>({...x,id:x.id||uid(),name:String(x.name??'')})):[];
   out.prices=Array.isArray(out.prices)?out.prices.filter(p=>p&&num(p.g)>0&&num(p.price)>0):[];
   out.products=(out.products&&typeof out.products==='object'&&!Array.isArray(out.products))?out.products:{};
-  out.weights=weightClean(out.weights);  // wirft unmögliche Daten und Gewichte raus
+  // Jede Wägung bekommt hier eine eigene, bleibende Nummer – vor dem Prüfen,
+  // damit weightClean sie übernimmt statt eine aus Tag, Uhrzeit und Gewicht zu
+  // rechnen. Die alte Fassung kannte nur eine Wägung pro Tag und brauchte keine
+  // Nummer; seit mehrere nebeneinander stehen dürfen, muss Bearbeiten und
+  // Löschen genau eine treffen – auch zwei mit gleicher Uhrzeit und gleichem
+  // Gewicht. Unmögliche Daten und Gewichte wirft weightClean danach weg.
+  out.weights=weightClean(Array.isArray(out.weights)
+    ? out.weights.map(x=>echt(x)?{...x,id:String(x.id||'').trim()||uid()}:x) : []);
   // Zuletzt benutzt ist eine eigene Liste und nicht aus dem Vorrat abgeleitet:
   // sonst verschwände ein Produkt genau dann aus dem Schnellzugriff, wenn es
   // aufgegessen ist – also genau dann, wenn man es wieder braucht.
   out.recent=Array.isArray(out.recent)
     ? out.recent.filter(x=>echt(x)&&String(x.name??'').trim()).slice(0,RECENT_MAX).map(itemNorm) : [];
   out.lastBackup=parseYmd(out.lastBackup)?String(out.lastBackup).trim():'';
+  out.wmode=weightModus(out.wmode);     // nur die drei bekannten Regeln
+  out.intro=introSanitize(out.intro);
   out.theme=themeSanitize(out.theme);   // nimmt nur Hex-Werte und bekannte Namen an
   return out;
 }
+// Hatten die gespeicherten Wägungen noch keine Nummer, wird die neu vergebene
+// einmal festgeschrieben. Sonst stünde in einer Sicherungsdatei, die vor der
+// ersten Änderung geschrieben wird, eine andere Nummer als in der App.
+const brauchteNummern=Array.isArray(S.weights)
+  && S.weights.some(e=>e&&typeof e==='object'&&!String(e.id||'').trim());
 setState(sanitize(S));
+if(brauchteNummern) save();
 
 /* ---------- Eigene Farben anwenden ----------
    Die Palette wird nicht als Inline-Stil auf <html> gesetzt: ein Inline-Stil
@@ -2192,7 +2375,10 @@ function setView(v){
     if(b.dataset.v!==v) b.removeAttribute('aria-current'); else b.setAttribute('aria-current','page');
   });
   if(v!=='add') stopScan(); else renderRecent();
-  if(v==='gewicht'){wSel='';wFormJetzt()}
+  // Das Zahnrad-Feld geht beim Betreten wieder zu: es ist eine Einstellung,
+  // die man einmal trifft, und soll nicht dauerhaft die Kurve nach unten
+  // schieben.
+  if(v==='gewicht'){wSel='';wFormJetzt();wModeZu()}
   try{localStorage.setItem(KEY+'.view',v)}catch(e){}
   render();window.scrollTo(0,0);
 }
@@ -2451,7 +2637,14 @@ function wChartHtml(tage,von,bis){
   const linie=c.pts.length>1?`<polyline class="lin" points="${c.pts.map(p=>p.x+','+p.y).join(' ')}"/>`:'';
   // Einzelne Tupfen nur, wenn sie auch auseinanderliegen. Bei einem Jahr wären
   // es 365 Punkte auf 312 Pixel – daraus würde ein Band, keine Information.
-  const dots=(c.punkte||c.pts.length===1)?c.pts.map(p=>`<circle class="dot" cx="${p.x}" cy="${p.y}" r="3.5"/>`).join(''):'';
+  // Tage mit mehreren Wägungen bekommen einen zweiten, offenen Kreis. So sieht
+  // man auf der Kurve, wo mehr als eine Messung hintersteckt, ohne tippen zu
+  // müssen – und warum der Punkt vielleicht nicht dort liegt, wo die einzelne
+  // Zahl in der Liste steht.
+  const dots=(c.punkte||c.pts.length===1)
+    ? c.pts.map(p=>`<circle class="dot" cx="${p.x}" cy="${p.y}" r="3.5"/>`+
+        (p.n>1?`<circle class="dot2" cx="${p.x}" cy="${p.y}" r="6.5"/>`:'')).join('')
+    : '';
   const sel=c.pts.find(p=>p.d===wSel);
   const marke=sel?`<line class="mark" x1="${sel.x}" y1="12" x2="${sel.x}" y2="${W_HOEHE-20}"/><circle class="ring" cx="${sel.x}" cy="${sel.y}" r="6"/>`:'';
   const unten=`<text x="38" y="${W_HOEHE-4}">${esc(wTag(c.von))}</text><text x="${W_BREITE-10}" y="${W_HOEHE-4}" text-anchor="end">${esc(wTag(c.bis))}</text>`;
@@ -2459,14 +2652,23 @@ function wChartHtml(tage,von,bis){
 }
 
 function renderGewicht(){
-  const alle=weightClean(S.weights), heute=today();
+  const alle=weightClean(S.weights), heute=today(), modus=weightModus(S.wmode);
+
+  // Was zählt an Tagen mit mehreren Wägungen? Ausgeschrieben neben dem Zahnrad.
+  F('wModeInfo').textContent='Tageswert: '+W_MODUS_KURZ[modus];
+  F('wModePanel').innerHTML=W_MODI.map(([k,label])=>
+    `<button type="button" class="sm" data-wmode="${k}" aria-pressed="${k===modus}">${esc(label)}</button>`).join('')+
+    `<p>Alle Wägungen bleiben gespeichert. Diese Einstellung sagt nur, welche Zahl an einem Tag mit mehreren Wägungen in Kurve, Wochenschnitt und oben steht.</p>`;
 
   // Kopfkarte: aktuelles Gewicht und der Vergleich der Kalenderwochen
-  const letzte=alle[alle.length-1]||null;
-  const tr=weightTrend(alle,heute);
+  const tage=weightTage(alle,modus);
+  const letzte=tage[tage.length-1]||null;
+  const tr=weightTrend(alle,heute,modus);
   F('wHero').innerHTML=letzte
     ? `<div style="font-size:40px;font-weight:800;line-height:1.1">${esc(kgT(letzte.kg))} kg</div>
-       <small>${esc(wTag(letzte.d))}${letzte.t?' um '+esc(letzte.t)+' Uhr':''}</small>`+
+       <small>${esc(wTag(letzte.d))}${letzte.n>1
+          ? ' · '+letzte.n+' Wägungen'+(modus==='schnitt'?' im Schnitt':'')
+          : (letzte.t?' um '+esc(letzte.t)+' Uhr':'')}</small>`+
       (tr&&tr.vor
         ? `<p style="margin:12px 0 0">${tr.laufend?'Diese Woche':'KW '+tr.akt.woche} im Schnitt <b>${esc(kgT(tr.akt.kg))} kg</b>.
              Gegenüber KW ${tr.vor.woche} (Ø ${esc(kgT(tr.vor.kg))} kg) ${Math.abs(tr.diff)<0.05
@@ -2479,33 +2681,44 @@ function renderGewicht(){
   F('wRange').innerHTML=W_RANGES.map(([k,label])=>
     `<button class="sm" data-range="${k}" aria-pressed="${k===wRange}">${esc(label)}</button>`).join('');
 
-  // Kurve
-  const spanne=weightSpanne(alle,wRange,heute);
+  // Kurve – ein Punkt je Tag, nicht je Wägung
+  const spanne=weightTage(weightSpanne(alle,wRange,heute),modus);
   const von=weightVon(wRange,heute);
   const {html,c}=wChartHtml(spanne,von||'',von?heute:'');
   F('wChartBox').innerHTML=html;
   if(c&&wSel&&!c.pts.some(p=>p.d===wSel)) wSel='';   // Auswahl außerhalb des Zeitraums fällt weg
-  const gew=wSel?alle.find(e=>e.d===wSel):null;
-  F('wPick').innerHTML=gew
-    ? `<b>${esc(kgT(gew.kg))} kg</b> am ${esc(wTag(gew.d))}${gew.t?', '+esc(gew.t)+' Uhr':''}
-       <div class="acts"><button class="sm" data-wedit="${esc(gew.d)}">Bearbeiten</button><button class="sm ghost danger" data-wdel="${esc(gew.d)}">Löschen</button></div>`
+
+  // Unter der Kurve der gewählte Tag mit jeder einzelnen Wägung. Bearbeiten und
+  // Löschen hängen an der Nummer der Wägung, nicht am Tag: an einem Tag mit
+  // drei Messungen muss jede einzeln zu treffen sein.
+  const ein=wSel?weightTagEintraege(alle,wSel):[];
+  const tagW=ein.length?weightTagWert(ein,modus):null;
+  F('wPick').innerHTML=ein.length
+    ? `<div style="margin-bottom:6px"><b>${esc(wTag(wSel))}</b>${ein.length>1
+         ? ' · '+ein.length+' Wägungen · Tageswert <b>'+esc(kgT(tagW.kg))+' kg</b>' : ''}</div>`+
+      ein.map(e=>
+        `<div class="ein"><span class="wkg"><b>${esc(kgT(e.kg))} kg</b>${e.t?' · '+esc(e.t)+' Uhr':' · ohne Uhrzeit'}${
+           ein.length>1&&tagW.id===e.id?' <span class="pill zahl">zählt</span>':''}</span>
+         <span class="acts"><button class="sm" data-wedit="${esc(e.id)}">Bearbeiten</button><button class="sm ghost danger" data-wdel="${esc(e.id)}">Löschen</button></span></div>`).join('')
     : (c?`Tippe auf die Kurve oder auf einen Tag in der Liste, dann siehst du ihn einzeln.`:'');
 
   // Kalenderwochen, neueste zuerst
-  const kw=weightWeeks(alle).slice().reverse();
+  const kw=weightWeeks(alle,modus).slice().reverse();
   F('wWeeks').innerHTML=kw.length
     ? kw.slice(0,12).map((g,i)=>{
         const vor=kw[i+1]||null;
         const d=vor?Math.round((g.kg-vor.kg)*10)/10+0:null;
         return `<div class="item"><div class="tx"><b>KW ${g.woche}${g.key===isoWeekKey(heute)?' <span class="pill">läuft</span>':''}</b>
-          <span>${esc(wTag(g.von))} – ${esc(wTag(g.bis))} · ${g.n} ${g.n===1?'Wägung':'Wägungen'}</span></div>
+          <span>${esc(wTag(g.von))} – ${esc(wTag(g.bis))} · ${g.n} ${g.n===1?'Tag':'Tage'}${
+            g.waegungen>g.n?' · '+g.waegungen+' Wägungen':''}</span></div>
           <div class="pr"><b>${esc(kgT(g.kg))} kg</b>${d==null?'':esc(wDiffText(d))}</div></div>`;
       }).join('')
     : `<p class="mute" style="margin:0">Sobald in zwei Wochen etwas steht, vergleicht die App die Durchschnitte.</p>`;
 
-  // Alle Wägungen, neueste zuerst. Die Zeile selbst wählt den Tag aus –
-  // zwei Knöpfe neben jedem Eintrag wären bei vierzig Wägungen eine Wand aus
-  // Text. Bearbeiten und Löschen stehen dann unter der Kurve.
+  // Alle Wägungen, neueste zuerst – jede einzeln, auch mehrere vom selben Tag.
+  // Die Zeile selbst wählt den Tag aus; zwei Knöpfe neben jedem Eintrag wären
+  // bei vierzig Wägungen eine Wand aus Text. Bearbeiten und Löschen stehen
+  // unter der Kurve.
   const liste=alle.slice().reverse();
   const zeigen=wAlle?liste:liste.slice(0,W_LISTE);
   F('wList').innerHTML=liste.length
@@ -2518,6 +2731,14 @@ function renderGewicht(){
         : '')
     : `<div class="empty"><b>Noch nichts eingetragen</b>Die erste Wägung ist der Anfang der Kurve.</div>`;
   if(F('wMore')) F('wMore').onclick=()=>{wAlle=!wAlle;renderGewicht()};
+}
+/** Das Körpergewicht in den Zielen mitziehen: immer der Tageswert des
+    jüngsten Tages, nach der gerade eingestellten Regel. Nie auf null setzen –
+    das löschte ein Gewicht, das jemand von Hand unter Ziele eingetragen hat. */
+function wGewichtNachziehen(){
+  const tage=weightTage(S.weights,S.wmode);
+  const letzt=tage[tage.length-1];
+  if(letzt) S.goals.weight=letzt.kg;
 }
 
 function renderZiele(){
@@ -2791,8 +3012,45 @@ function warnungAnpassen(){
   renderSetup();
   setupVorschau();
 }
+/* ---------- Einstellungen: die Startanimation ---------- */
+const wenigBewegung = ()=>!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function renderIntroSetup(){
+  const i=introSanitize(S.intro);
+  for(const b of document.querySelectorAll('[data-intro]'))
+    b.setAttribute('aria-pressed',String(b.dataset.intro===i.art));
+  F('introTon').checked=i.ton;
+  F('introTon').disabled=i.art==='aus';
+  F('introProbe').disabled=i.art==='aus';
+  // Steht das Handy auf „Bewegung reduzieren“, läuft sie beim Start nicht –
+  // das muss hier stehen, sonst sucht man den Fehler in der App.
+  F('introHint').textContent = i.art==='aus'
+    ? 'Die App startet ohne Vorspann.'
+    : (wenigBewegung()
+        ? 'Dein Handy steht auf „Bewegung reduzieren“. Beim Start läuft die Animation darum nicht – über „Jetzt ansehen“ kannst du sie trotzdem sehen.'
+        : 'Läuft einmal, wenn du die App frisch öffnest. Ein Tipp überspringt sie. Ob der Ton kommt, entscheidet das Handy – manche Browser lassen Musik ohne Berührung nicht zu.');
+}
+F('introPick').onclick=e=>{
+  const b=e.target.closest('button[data-intro]');
+  if(!b) return;
+  S.intro=introSanitize({...S.intro,art:b.dataset.intro});
+  save(); renderIntroSetup();
+};
+F('introTon').onchange=()=>{
+  S.intro=introSanitize({...S.intro,ton:F('introTon').checked});
+  save(); renderIntroSetup();
+};
+F('introProbe').onclick=()=>{
+  const i=introSanitize(S.intro);
+  if(!introDauer(i.art)) return;
+  // Der Dialog liegt in der obersten Ebene des Browsers – darüber kommt keine
+  // Decke, egal wie hoch ihr z-index ist. Also erst schließen, dann zeigen.
+  setupSchliessen(true);
+  introZeigen(i.art,i.ton);
+};
+
 function setupOeffnen(){
   setupTheme=themeSanitize(S.theme);
+  renderIntroSetup();
   F('schemeAuto').checked = setupTheme.mode==='auto';
   F('schemePick').hidden  = setupTheme.mode==='auto';
   for(const b of document.querySelectorAll('[data-scheme]'))
@@ -2991,8 +3249,9 @@ const zwei = n=>String(n).padStart(2,'0');
 // wer sie abends auf dieser Seite liegen lässt und sich morgens wiegt, bekäme
 // sonst den gestrigen Tag und die gestrige Uhrzeit eingetragen.
 let wDirty=false;
-// Welchen Tag bearbeiten wir gerade? Wird beim Speichern mit einem anderen
-// Datum gelöscht, sonst stünde der alte Eintrag doppelt da.
+// Welche Wägung bearbeiten wir gerade? Die Nummer, nicht der Tag: beim
+// Speichern wird genau diese ersetzt. Ohne das stünde sie zweimal da, sobald
+// jemand beim Bearbeiten Tag oder Uhrzeit ändert.
 let wEditFrom='';
 const jetztZeit = ()=>{const n=new Date();return zwei(n.getHours())+':'+zwei(n.getMinutes())};
 /** Tag und Uhrzeit auf jetzt stellen und das Formular für neu erklären. */
@@ -3019,21 +3278,22 @@ F('wSave').onclick=()=>{
   // nicht zu dem, als die Seite zuletzt aufgebaut wurde.
   const d=wDirty&&parseYmd(F('wDate').value)?F('wDate').value:today();
   const t=wDirty&&istUhrzeit(F('wTime').value)?F('wTime').value:jetztZeit();
-  const alt=weightClean(S.weights).find(e=>e.d===d)||null;
-  // Wer einen Eintrag bearbeitet und dabei das Datum ändert, verschiebt ihn.
-  // Ohne das Löschen stünde er zweimal da: einmal alt, einmal neu.
-  const weg=new Set([d]);
-  if(wEditFrom&&wEditFrom!==d) weg.add(wEditFrom);
-  S.weights=weightClean([...S.weights.filter(e=>!weg.has(e.d)),{d,t,kg}]);
+  // Eine neue Wägung kommt dazu, sie ersetzt nichts. Nur wer wirklich eine
+  // bestehende bearbeitet, überschreibt genau diese eine – an ihrer Nummer
+  // erkannt, nicht am Tag. Mehrere Wägungen am selben Tag stehen nebeneinander.
+  const bearbeitet=wEditFrom&&weightClean(S.weights).some(e=>e.id===wEditFrom);
+  const id=bearbeitet?wEditFrom:uid();
+  S.weights=weightClean([...S.weights.filter(e=>!(e&&weightId(e)===id)),{id,d,t,kg}]);
   // Das Körpergewicht in den Zielen zieht mit, damit „g Eiweiß pro kg“ auf
   // Heute stimmt. Das Eiweißziel selbst rührt die App nicht an – das ist eine
   // Entscheidung und kein Messwert.
-  const neu=S.weights[S.weights.length-1];
-  if(neu&&neu.d===d) S.goals.weight=neu.kg;
+  wGewichtNachziehen();
   save();
   F('wKg').value='';
   wSel=d;
-  toast(alt?'Ersetzt: '+fmt1(alt.kg)+' kg'+(alt.t?' von '+alt.t+' Uhr':''):'Eingetragen');
+  const anzahl=weightTagEintraege(S.weights,d).length;
+  toast(bearbeitet?'Geändert'
+        :anzahl>1?'Eingetragen · '+anzahl+'. Wägung an diesem Tag':'Eingetragen');
   // Zurück auf heute und jetzt. Sonst trägt die nächste Eingabe stillschweigend
   // auf den gerade bearbeiteten Tag ein und überschreibt ihn.
   wFormJetzt();
@@ -3055,7 +3315,7 @@ F('wChartBox').onclick=e=>{
   if(!r.width) return;
   const x=(e.clientX-r.left)/r.width*W_BREITE;
   const alle=weightClean(S.weights), heute=today(), von=weightVon(wRange,heute);
-  const c=weightChart(weightSpanne(alle,wRange,heute),von||'',von?heute:'',W_BREITE,W_HOEHE);
+  const c=weightChart(weightTage(weightSpanne(alle,wRange,heute),S.wmode),von||'',von?heute:'',W_BREITE,W_HOEHE);
   const p=c&&weightNaechster(c.pts,x);
   wSel=p?p.d:'';
   renderGewicht();
@@ -3083,28 +3343,50 @@ document.addEventListener('click',e=>{
   }
   const ed=e.target.closest('[data-wedit]'), del=e.target.closest('[data-wdel]');
   if(ed){
-    const g=weightClean(S.weights).find(x=>x.d===ed.dataset.wedit);
+    const g=weightClean(S.weights).find(x=>x.id===ed.dataset.wedit);
     if(!g) return;
     F('wKg').value=String(g.kg).replace('.',',');
     F('wDate').value=g.d; F('wTime').value=g.t||jetztZeit();
-    wDirty=true; wEditFrom=g.d; wDatumEcho();
+    wDirty=true; wEditFrom=g.id; wDatumEcho();
     wZeigeTag(g.d); renderGewicht();
     F('wKg').scrollIntoView({block:'center',behavior:'smooth'}); F('wKg').focus();
     return;
   }
   if(del){
-    const d=del.dataset.wdel, g=weightClean(S.weights).find(x=>x.d===d);
-    if(!g||!confirm(fmt1(g.kg)+' kg vom '+wTag(d)+' löschen?')) return;
-    S.weights=S.weights.filter(x=>String(x&&x.d)!==d);
-    if(wSel===d) wSel='';
-    if(wEditFrom===d) wFormJetzt();
-    // Nur nachziehen, wenn noch eine Wägung da ist. Auf null setzen würde ein
-    // Körpergewicht löschen, das jemand von Hand unter Ziele eingetragen hat.
-    const letzt=weightClean(S.weights).slice(-1)[0];
-    if(letzt) S.goals.weight=letzt.kg;
+    const id=del.dataset.wdel, g=weightClean(S.weights).find(x=>x.id===id);
+    if(!g) return;
+    const wieViele=weightTagEintraege(S.weights,g.d).length;
+    if(!confirm(fmt1(g.kg)+' kg vom '+wTag(g.d)+(g.t?', '+g.t+' Uhr':'')+' löschen?'+
+                (wieViele>1?'\n\nDie anderen '+(wieViele-1)+' Wägungen dieses Tages bleiben.':''))) return;
+    S.weights=S.weights.filter(x=>!(x&&weightId(x)===id));
+    if(wEditFrom===id) wFormJetzt();
+    // Ist der Tag jetzt leer, fällt auch die Auswahl weg – sonst zeigte die
+    // Kurve auf einen Tag, den es nicht mehr gibt.
+    if(wSel===g.d&&!weightTagEintraege(S.weights,g.d).length) wSel='';
+    wGewichtNachziehen();
     save(); toast('Gelöscht'); render();
   }
 });
+/* Das Zahnrad über der Kurve. Beim Umschalten zieht auch das Körpergewicht in
+   den Zielen nach: sonst stünde auf „Heute“ weiter die Zahl der alten Regel. */
+function wModeZu(){
+  F('wModePanel').hidden=true;
+  F('wGear').setAttribute('aria-expanded','false');
+}
+F('wGear').onclick=()=>{
+  const p=F('wModePanel'), auf=p.hidden;
+  p.hidden=!auf;
+  F('wGear').setAttribute('aria-expanded',String(auf));
+};
+F('wModePanel').onclick=e=>{
+  const b=e.target.closest('button[data-wmode]');
+  if(!b) return;
+  S.wmode=weightModus(b.dataset.wmode);
+  wGewichtNachziehen();
+  save();
+  renderGewicht();
+  toast('Tageswert: '+W_MODUS_KURZ[S.wmode]);
+};
 
 /** Den Tag der Sicherung merken – nur wenn sie wirklich stattgefunden hat.
     Ein abgebrochenes Teilen-Blatt ist keine Sicherung, und die Erinnerung
@@ -3178,7 +3460,614 @@ F('updBtn').onclick=async()=>{
 };
 if(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches) F('swState').textContent='Die App läuft als installierte App. Sie funktioniert auch ohne Internet, nur Barcode-Suche und Spracherkennung brauchen eine Verbindung.';
 
+/* ---------- Startanimation: der Aufstieg ----------
+   Gezeichnet wird mit einem winzigen eigenen 3D-Verfahren, Spalte für Spalte:
+   für jede Bildspalte läuft ein Strahl von der Kamera weg ins Gelände, und was
+   höher aufragt als alles davor, wird gemalt. Perspektive und Verdeckung
+   kommen daraus von selbst – ohne Bibliothek, ohne WebGL, ohne zweite Datei.
+   Gerechnet wird in ein kleines Pixelfeld von 210 Spalten und dann hochgezogen:
+   das ist um ein Vielfaches schneller als Tausende Rechtecke je Bild und sieht
+   auf einem Telefon weich statt kantig aus. Gemessen hier: gut 7 ms je Bild. */
+/* ---------- Die Landschaft ---------- */
+const GIPFEL = 130;     // Höhe des Berges in Welteinheiten
+const RADIUS = 290;     // wo der Fuß des Berges liegt
+const KREUZ_H = 5.4;    // Höhe des Gipfelkreuzes
+
+/** Die Höhe des Geländes an einer Stelle. Reine Rechnung, kein Datensatz:
+    ein steiler Kegel mit abgerundeter Spitze, darüber sechs Grate, Absätze
+    und feine Struktur. Immer dasselbe Ergebnis – der Berg sieht bei jedem
+    Start gleich aus. */
+function höhe(x, z, fein) {
+  // Math.hypot und Math.pow sind hier die teuersten Posten – diese Funktion
+  // läuft zehntausende Male je Bild. sqrt und eine Multiplikation tun es.
+  const r = Math.sqrt(x * x + z * z);
+  // Vorberge und Wellen – auch weit draussen, damit es einen Horizont gibt
+  // und nicht nur eine tote Ebene vor dem Berg.
+  let h = 8
+    + Math.sin(x * 0.0125 + 1.3) * Math.cos(z * 0.0108) * 9
+    + Math.sin(x * 0.033) * Math.cos(z * 0.0287) * 3.5;
+  // Der Berg selbst
+  const k = r < RADIUS ? 1 - r / RADIUS : 0;
+  if (k > 0) {
+    const a = Math.atan2(z, x);
+    h += GIPFEL * k * Math.sqrt(k) * (0.74 + 0.26 * k);
+    // Grate laufen vom Gipfel nach unten. Nahe der Achse müssen sie
+    // ausklingen: dort dreht sich der Winkel auf wenigen Metern einmal
+    // herum, und aus der Spitze würde ein Nadelkissen.
+    const achse = r < 34 ? r / 34 : 1;
+    h += Math.sin(a * 6 + r * 0.012) * GIPFEL * 0.55 * k * (1 - k) * achse;
+    h += Math.sin(a * 11 - r * 0.028) * GIPFEL * 0.045 * k * achse;
+  }
+  // Feine Struktur nur dort, wo das Auge sie auflöst. In der Ferne würde
+  // sie zu Flimmern – die Schritte des Strahls sind dort länger als die
+  // Welle selbst.
+  const f = fein === undefined ? 1 : fein;
+  if (f > 0) {
+    h += (Math.sin(x * 0.097 + Math.cos(z * 0.061) * 2.2) * 1.3
+        + Math.sin(x * 0.27 - z * 0.23) * 0.5
+        + Math.sin(x * 0.71 + z * 0.63) * 0.18) * f;
+  }
+  return h > 0.5 ? h : 0.5;
+}
+// Wie hoch der Gipfel wirklich liegt – die Vorberge rechnen mit.
+const GIPFEL_Y = höhe(0, 0, 0);
+
+/** Gletscherspalten: dunkle, geschwungene Linien im Eis. Nur dort, wo auch
+    wirklich Eis liegt – unten im Fels gibt es keine, ganz oben auch nicht. */
+function spalte(x, z, hf) {
+  if (hf < 0.26 || hf > 0.82) return 0;
+  const v = Math.sin(x * 0.115 + Math.cos(z * 0.07) * 3.1)
+          * Math.cos(z * 0.062 + Math.sin(x * 0.043) * 2.2);
+  const s = v < 0 ? -v : v;
+  if (s < 0.80) return 0;
+  // Am Rand des Eisfelds laufen sie aus, sonst enden sie wie abgeschnitten.
+  const rand = Math.min(1, (hf - 0.26) / 0.1, (0.82 - hf) / 0.1);
+  return ((s - 0.80) / 0.20) * rand;
+}
+
+/* ---------- Farben ---------- */
+// Blau und Weiss wie das Symbol der App: Nachthimmel, Fels, Eis, Schnee.
+const HIMMEL_OBEN = [3, 10, 28];
+const HIMMEL_UNTEN = [46, 104, 164];
+const FELS = [31, 42, 62];
+const EIS = [88, 164, 224];
+const SCHNEE = [234, 245, 253];
+const RISS = [8, 28, 58];
+// Schnee im Schatten ist nicht grau, sondern blau. Ohne das wird die obere
+// Hälfte des Berges eine flache weisse Fläche ohne jede Form.
+const SCHATTEN = [34, 62, 108];
+
+const klemm = (v) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
+
+// Woher das Licht kommt: tief von links hinten, wie kurz vor Sonnenaufgang.
+// Das gibt den Hängen Form, ohne dass der Nachthimmel unglaubwürdig wird.
+const SONNE_X = -0.52, SONNE_Y = 0.60, SONNE_Z = -0.61;
+
+/* ---------- Der Weg nach oben ---------- */
+/** Weiche Stufe zwischen zwei Punkten. */
+function stufe(a, b, u) {
+  if (u <= a) return 0;
+  if (u >= b) return 1;
+  const t = (u - a) / (b - a);
+  return t * t * (3 - 2 * t);
+}
+
+/** Das Tempo des Aufstiegs: vier Schübe mit Verschnaufpausen dazwischen –
+    „mit schnelleren und langsameren Bewegungen“. Zu einem Zeitanteil 0..1
+    gibt es den zurückgelegten Anteil 0..1. */
+function tempo(u) {
+  return 0.30 * stufe(0.00, 0.15, u)
+       + 0.20 * stufe(0.21, 0.39, u)
+       + 0.22 * stufe(0.46, 0.64, u)
+       + 0.28 * stufe(0.70, 0.94, u);
+}
+
+// Wie weit der Blick senkrecht reicht, und was daraus für die Projektion
+// folgt. Die Bildhöhe gibt den Maßstab, nicht die Breite: auf einem hohen,
+// schmalen Telefon wäre es sonst ein Fischauge, und der Berg schrumpfte zu
+// einem Hügel am unteren Rand.
+const VFOV = 1.14;
+const K = 1 / (2 * Math.tan(VFOV / 2));
+
+/** Wo die Kamera zu einem Fortschritt p (0 = am Fuß, 1 = am Gipfel) steht
+    und wohin sie blickt. Die Neigung wird nicht vorgegeben, sondern so
+    gerechnet, dass das Gipfelkreuz immer im oberen Drittel steht – damit
+    stimmt der Bildausschnitt auf jedem Seitenverhältnis. */
+function kamera(p) {
+  // Der Abstand zur Bergachse schrumpft: man kommt der Spitze näher.
+  const r = (RADIUS * 1.18 - 24) * Math.pow(1 - p, 1.4) + 24;
+  // Zickzack: dreieinhalb Kehren um den Berg herum, dazu eine Drehung.
+  const a = -2.2 + p * 1.35 + Math.sin(p * Math.PI * 3.5) * 0.62;
+  const x = Math.cos(a) * r;
+  const z = Math.sin(a) * r;
+  // Der Blick wandert nur leicht: bei einem Bildwinkel von gut 30 Grad
+  // schöbe ein größeres Schwenken den Gipfel aus dem Bild. Das Zickzack
+  // steckt in der Position, nicht im Blick.
+  const yaw = Math.atan2(-z, -x) + Math.sin(p * Math.PI * 4.2) * 0.085;
+  // Die Augenhöhe liegt über der nächsten Geländekante, nicht nur über
+  // dem Boden unter den Füßen. Sonst steckt die Kamera am Steilhang mit
+  // der Nase in der Wand und man sieht nichts als eine blaue Fläche.
+  const cos = Math.cos(yaw), sin = Math.sin(yaw);
+  let vor = 0;
+  for (const d of [10, 20, 34]) {
+    const hv = höhe(x + cos * d, z + sin * d, 0) + 2.0 + d * 0.06;
+    if (hv > vor) vor = hv;
+  }
+  const unten = höhe(x, z, 0) + 2.4;
+  // Oben braucht es die Hebung nicht mehr: dort fällt das Gelände von
+  // selbst weg. Bliebe sie, schwebte die Kamera am Schluss über dem Gipfel
+  // und blickte auf ihn herunter statt zu ihm hinauf.
+  const hebung = p < 0.55 ? 1 : p > 0.9 ? 0 : (0.9 - p) / 0.35;
+  const y = vor > unten ? unten + (vor - unten) * hebung : unten;
+  // Das Kreuz soll von 0,30 (ganz unten: man schaut steil hinauf) auf 0,38
+  // der Bildhöhe wandern.
+  const ziel = 0.30 + 0.08 * p;
+  const pitch = ziel - 0.5 + ((GIPFEL_Y + KREUZ_H - y) / r) * K;
+  return { x, y, z, yaw, pitch, r, p };
+}
+
+/* ---------- Das Bild ---------- */
+function Renderer(klein) {
+  const kw = klein.width, kh = klein.height;
+  const kctx = klein.getContext('2d');
+  const img = kctx.createImageData(kw, kh);
+  const buf = new Uint32Array(img.data.buffer);
+  const PROJ = kh * K;
+  const TANH = Math.tan(VFOV / 2) * (kw / kh);   // halbe Breite in Blickeinheiten
+  // Umriss des Geländes je Spalte – damit das Kreuz hinter einem Grat
+  // verschwinden kann, statt davor zu schweben.
+  const umriss = new Int16Array(kw);
+  const MAXH = GIPFEL_Y + KREUZ_H;
+
+  // Der Himmel ändert sich nie: einmal ausrechnen.
+  const himmel = new Uint32Array(kh);
+  const himmelRGB = [];
+  for (let y = 0; y < kh; y++) {
+    const f = Math.pow(y / (kh - 1), 0.8);
+    const c = [
+      HIMMEL_OBEN[0] + (HIMMEL_UNTEN[0] - HIMMEL_OBEN[0]) * f,
+      HIMMEL_OBEN[1] + (HIMMEL_UNTEN[1] - HIMMEL_OBEN[1]) * f,
+      HIMMEL_OBEN[2] + (HIMMEL_UNTEN[2] - HIMMEL_OBEN[2]) * f,
+    ];
+    himmelRGB.push(c);
+    himmel[y] = (255 << 24) | (klemm(c[2]) << 16) | (klemm(c[1]) << 8) | klemm(c[0]);
+  }
+  // Sterne: feste Richtungen am Himmel, sie wandern mit dem Blick.
+  const sterne = [];
+  for (let i = 0; i < 110; i++) {
+    const s = Math.sin(i * 12.9898) * 43758.5453;
+    const s2 = Math.sin(i * 78.233) * 12345.6789;
+    sterne.push({
+      a: (s - Math.floor(s)) * Math.PI * 2,
+      h: 0.08 + (s2 - Math.floor(s2)) * 0.95,
+      hell: 110 + ((i * 97) % 145),
+    });
+  }
+
+  /** Ein Bild zeichnen. */
+  function zeichne(k, zeit) {
+    for (let y = 0; y < kh; y++) {
+      const c = himmel[y], z0 = y * kw;
+      for (let x = 0; x < kw; x++) buf[z0 + x] = c;
+    }
+    const horizont = kh * (0.5 + k.pitch);
+
+    // Sterne
+    for (let i = 0; i < sterne.length; i++) {
+      const st = sterne[i];
+      let da = st.a - k.yaw;
+      while (da > Math.PI) da -= Math.PI * 2;
+      while (da < -Math.PI) da += Math.PI * 2;
+      if (da > 1.2 || da < -1.2) continue;
+      const tx = Math.tan(da);
+      if (tx > TANH || tx < -TANH) continue;
+      const sx = Math.round(kw / 2 + (tx / TANH) * (kw / 2));
+      const sy = Math.round(horizont - st.h * kh * 1.15);
+      if (sx < 0 || sx >= kw || sy < 0 || sy >= kh) continue;
+      const flimmer = 0.72 + 0.28 * Math.sin(zeit * 2.6 + i);
+      const v = klemm(st.hell * flimmer);
+      buf[sy * kw + sx] = (255 << 24) | (v << 16) | (v << 8) | v;
+    }
+
+    // Gelände, Spalte für Spalte
+    const cos = Math.cos(k.yaw), sin = Math.sin(k.yaw);
+    const WEIT = 900;
+    for (let i = 0; i < kw; i++) {
+      const off = (i / (kw - 1) - 0.5) * 2 * TANH;
+      let dx = cos - sin * off, dz = sin + cos * off;
+      const l = Math.hypot(dx, dz);
+      const rx = dx / l, rz = dz / l;
+      // Grundhelligkeit nach Blickrichtung – für die Ferne, wo keine
+      // Flächennormale mehr gerechnet wird.
+      const seite = 0.80 + 0.20 * (rx * SONNE_X + rz * SONNE_Z);
+
+      let höchste = kh;
+      let t = 1.0, schritt = 0.5, vorH = k.y;
+      while (t < WEIT && höchste > 0) {
+        // Liegt der Strahl an dieser Stelle schon über dem höchsten Punkt
+        // der Landschaft, kann weiter hinten nichts mehr auftauchen.
+        if (k.y + ((horizont - höchste) / PROJ) * t > MAXH) break;
+        const wx = k.x + rx * t, wz = k.z + rz * t;
+        const fein = t < 70 ? 1 : t < 200 ? (200 - t) / 130 : 0;
+        const h = höhe(wx, wz, fein);
+        const sy = horizont - ((h - k.y) / t) * PROJ;
+        if (sy < höchste) {
+          const hf = h / GIPFEL_Y;
+          let cr, cg, cb;
+          if (hf < 0.40) {
+            const f = hf / 0.40;
+            cr = FELS[0] + (EIS[0] - FELS[0]) * f;
+            cg = FELS[1] + (EIS[1] - FELS[1]) * f;
+            cb = FELS[2] + (EIS[2] - FELS[2]) * f;
+          } else {
+            const f = Math.min(1, (hf - 0.40) / 0.48);
+            cr = EIS[0] + (SCHNEE[0] - EIS[0]) * f;
+            cg = EIS[1] + (SCHNEE[1] - EIS[1]) * f;
+            cb = EIS[2] + (SCHNEE[2] - EIS[2]) * f;
+          }
+          // Licht. In der Nähe aus der echten Flächenneigung: zwei
+          // zusätzliche Höhenwerte ergeben die Normale, daraus der Winkel
+          // zur Sonne. Weiter weg genügt die Steigung entlang des Strahls –
+          // dort ist ohnehin fast alles Dunst, und zwei weitere Rechnungen
+          // je Pixel wären auf einem Telefon zu viel.
+          let licht;
+          if (t < 95) {
+            // Die Normale über eine längere Strecke messen: über zwei
+            // Einheiten würde jede kleine Welle zu einem Krater.
+            const d = 5.5 + t * 0.07;
+            const hx = höhe(wx + d, wz, fein) - h;
+            const hz2 = höhe(wx, wz + d, fein) - h;
+            const nl = Math.sqrt(hx * hx + d * d + hz2 * hz2);
+            let dot = (-hx * SONNE_X + d * SONNE_Y - hz2 * SONNE_Z) / nl;
+            if (dot < 0) dot = 0;
+            licht = 0.34 + 1.05 * dot;
+            if (licht > 1.0) licht = 1.0;
+          } else {
+            let steil = (h - vorH) / schritt;
+            if (steil > 1.1) steil = 1.1; else if (steil < -1.1) steil = -1.1;
+            licht = seite * (0.74 + steil * 0.46);
+          }
+          if (licht > 1.25) licht = 1.25; else if (licht < 0) licht = 0;
+          if (licht < 1) {
+            cr = SCHATTEN[0] + (cr - SCHATTEN[0]) * licht;
+            cg = SCHATTEN[1] + (cg - SCHATTEN[1]) * licht;
+            cb = SCHATTEN[2] + (cb - SCHATTEN[2]) * licht;
+          } else {
+            cr *= licht; cg *= licht; cb *= licht;
+          }
+          // Gletscherspalte
+          const sp = fein > 0 ? spalte(wx, wz, hf) : 0;
+          if (sp > 0) {
+            const f = sp * 0.9 * fein;
+            cr += (RISS[0] - cr) * f; cg += (RISS[1] - cg) * f; cb += (RISS[2] - cb) * f;
+          }
+          // Dunst in die Ferne
+          const dunst = Math.pow(t / WEIT, 1.15) * 0.82;
+          const hy = sy < 0 ? 0 : sy > kh - 1 ? kh - 1 : sy | 0;
+          const hs = himmelRGB[hy];
+          cr += (hs[0] - cr) * dunst; cg += (hs[1] - cg) * dunst; cb += (hs[2] - cb) * dunst;
+          const pix = (255 << 24) | (klemm(cb) << 16) | (klemm(cg) << 8) | klemm(cr);
+          const von = sy < 0 ? 0 : Math.round(sy);
+          for (let y = von; y < höchste; y++) buf[y * kw + i] = pix;
+          if (von < höchste) höchste = von;
+        }
+        vorH = h;
+        t += schritt;
+        schritt *= 1.031;
+      }
+      umriss[i] = höchste;
+    }
+    kctx.putImageData(img, 0, 0);
+  }
+
+  /** Wo das Gipfelkreuz auf dem Bildschirm steht – null, wenn es hinter der
+      Kamera liegt oder hinter einem Grat verschwindet. Gerechnet in den
+      Massen des grossen Bildes, damit es scharf bleibt. */
+  function kreuzLage(k, bw, bh) {
+    const gx = -k.x, gz = -k.z;
+    const cos = Math.cos(-k.yaw), sin = Math.sin(-k.yaw);
+    const vx = gx * cos - gz * sin;
+    const vz = gx * sin + gz * cos;
+    if (vx < 3) return null;
+    const tx = vz / vx;
+    if (tx > TANH * 1.4 || tx < -TANH * 1.4) return null;
+    const x = bw / 2 + (tx / TANH) * (bw / 2);
+    const horizont = bh * (0.5 + k.pitch);
+    const fuss = horizont - ((GIPFEL_Y - k.y) / vx) * bh * K;
+    const hoch = ((KREUZ_H) / vx) * bh * K;
+    // Was darf man davon sehen? Der Umriss des Geländes in dieser Spalte.
+    const sp = Math.round((x / bw) * (kw - 1));
+    // Sichtbar ist, was oberhalb des Geländeumrisses liegt. Steht ein
+    // näherer Grat davor, bleibt vom Kreuz nur die Spitze – oder nichts.
+    const grenze = sp >= 0 && sp < kw ? (umriss[sp] / kh) * bh + bh * 0.006 : bh;
+    return { x, fuss, hoch, grenze };
+  }
+
+  return { zeichne, kreuzLage, kw, kh, umriss };
+}
+
+/* ---------- Musik ---------- */
+/** Eine kurze Fanfare, im Code erzeugt: Pauke, ein aufsteigendes Motiv und
+    ein heller Akkord am Gipfel. Keine Datei, kein Nachladen, kein Dienst. */
+function musik(ctx, lang) {
+  const t0 = ctx.currentTime + 0.03;
+  const aus = ctx.createGain();
+  aus.gain.value = 0.38;
+  aus.connect(ctx.destination);
+
+  // Nachhall aus selbst erzeugtem Rauschen – gibt dem Ganzen Weite.
+  let hall = null;
+  try {
+    const n = Math.floor(ctx.sampleRate * 1.5);
+    const b = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8);
+    }
+    hall = ctx.createConvolver();
+    hall.buffer = b;
+    const hg = ctx.createGain();
+    hg.gain.value = 0.5;
+    hall.connect(hg); hg.connect(aus);
+  } catch (e) { hall = null; }
+
+  const stimme = (typ, f, start, dauer, pegel, glide) => {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = typ;
+    o.frequency.setValueAtTime(f, t0 + start);
+    if (glide) o.frequency.exponentialRampToValueAtTime(glide, t0 + start + dauer * 0.9);
+    g.gain.setValueAtTime(0.0001, t0 + start);
+    g.gain.exponentialRampToValueAtTime(pegel, t0 + start + Math.min(0.07, dauer * 0.25));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + dauer);
+    o.connect(g); g.connect(aus);
+    if (hall) g.connect(hall);
+    o.start(t0 + start); o.stop(t0 + start + dauer + 0.05);
+  };
+
+  const pauke = (start, pegel) => {
+    stimme('sine', 126, start, 0.5, pegel, 44);
+    try {
+      const n = Math.floor(ctx.sampleRate * 0.07);
+      const b = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+      const s = ctx.createBufferSource(); s.buffer = b;
+      const g = ctx.createGain(); g.gain.value = pegel * 0.45;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1600;
+      s.connect(f); f.connect(g); g.connect(aus);
+      s.start(t0 + start);
+    } catch (e) {}
+  };
+
+  // D-Moll nach D-Dur: unten ernst, am Gipfel hell.
+  const N = { d2: 73.42, a2: 110.00, d3: 146.83, f3: 174.61, g3: 196.00,
+              a3: 220.00, c4: 261.63, d4: 293.66, e4: 329.63,
+              fis4: 369.99, a4: 440.00, d5: 587.33, fis5: 739.99, a5: 880.00 };
+  const pad = (f, start, dauer, pegel) => {
+    stimme('triangle', f, start, dauer, pegel, null);
+    stimme('triangle', f * 1.0007, start, dauer, pegel * 0.85, null);
+  };
+
+  if (lang) {
+    pauke(0.00, 0.85);
+    pad(N.d2, 0.00, 3.2, 0.16);
+    pad(N.a2, 0.12, 3.0, 0.10);
+    const melodie = [
+      [0.16, N.d3, 0.40], [0.52, N.f3, 0.32], [0.80, N.a3, 0.46],
+      [1.26, N.g3, 0.28], [1.52, N.a3, 0.32], [1.82, N.c4, 0.48],
+      [2.26, N.d4, 0.32], [2.54, N.e4, 0.28], [2.80, N.fis4, 0.42],
+    ];
+    for (let i = 0; i < melodie.length; i++) {
+      stimme('sawtooth', melodie[i][1], melodie[i][0], melodie[i][2], 0.12, null);
+    }
+    pauke(1.26, 0.55);
+    pauke(2.26, 0.62);
+    pauke(2.95, 0.95);
+    const akkord = [N.d4, N.fis4, N.a4, N.d5];
+    for (let i = 0; i < akkord.length; i++) pad(akkord[i], 2.95, 1.4, 0.11);
+    stimme('sine', N.fis5, 3.00, 1.2, 0.08, null);
+    stimme('sine', N.a5, 3.06, 1.1, 0.06, null);
+  } else {
+    pauke(0.00, 0.8);
+    pad(N.d2, 0.00, 1.5, 0.15);
+    stimme('sawtooth', N.d3, 0.06, 0.24, 0.12, null);
+    stimme('sawtooth', N.a3, 0.30, 0.24, 0.12, null);
+    stimme('sawtooth', N.d4, 0.52, 0.28, 0.12, null);
+    pauke(0.84, 0.9);
+    const akkord = [N.d4, N.fis4, N.a4, N.d5];
+    for (let i = 0; i < akkord.length; i++) pad(akkord[i], 0.84, 1.1, 0.11);
+    stimme('sine', N.fis5, 0.90, 0.9, 0.07, null);
+  }
+}
+
+/* ---------- Ablauf ---------- */
+/**
+ * Die Animation starten.
+ * @param {HTMLElement} huelle   Enthält ein <canvas> und optional .introTitel.
+ * @param {Object} o  { art:'lang'|'kurz', ton:boolean, fertig:Function }
+ * @returns {Function} Abbrechen – beendet sofort und ruft `fertig`.
+ */
+function introSpielen(huelle, o) {
+  const lang = o.art !== 'kurz';
+  const DAUER = lang ? 3500 : 1500;
+  const VON = lang ? 0 : 0.58;      // die kurze Fassung beginnt weiter oben
+
+  const gross = huelle.querySelector('canvas');
+  const titel = huelle.querySelector('.introTitel');
+  const bctx = gross.getContext('2d');
+  let tot = false, raf = 0, actx = null;
+  const kosten = [];
+
+  const jetzt = () => (window.performance && performance.now ? performance.now() : Date.now());
+  const t0 = jetzt();
+
+  function ende() {
+    if (tot) return;
+    tot = true;
+    if (raf) cancelAnimationFrame(raf);
+    if (actx) { try { actx.close() } catch (e) {} }
+    actx = null;
+    if (typeof o.fertig === 'function') o.fertig();
+  }
+
+  if (!bctx) { ende(); return ende }
+
+  // Die Zeichenfläche braucht nicht die volle Pixeldichte: das Bild wird
+  // ohnehin aus 210 Spalten hochgezogen. Bei doppelter Dichte wäre allein das
+  // Hochziehen viermal so teuer, ohne dass man mehr sähe.
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+  const bw = Math.max(1, Math.round((huelle.clientWidth || 360) * dpr));
+  const bh = Math.max(1, Math.round((huelle.clientHeight || 640) * dpr));
+  gross.width = bw; gross.height = bh;
+
+  // Auf einem langsamen Gerät wird die Rechenauflösung gesenkt, statt dass
+  // die Bewegung stockt. Welches Telefon wie schnell ist, lässt sich nicht
+  // vorher wissen – also wird gemessen: nach ein paar Bildern einmal, nach
+  // zwanzig noch einmal. Die Breite bleibt dieselbe, nur gröber gerechnet.
+  const STUFEN = [210, 150, 108];
+  let stufe_i = 0;
+  let klein = null, r = null;
+  function machRenderer() {
+    const kw = STUFEN[stufe_i];
+    const kh = Math.max(1, Math.round((kw * bh) / bw));
+    klein = document.createElement('canvas');
+    klein.width = kw; klein.height = kh;
+    r = Renderer(klein);
+  }
+  machRenderer();
+
+  if (o.ton) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        actx = new AC();
+        const losgehen = () => { try { musik(actx, lang) } catch (e) {} };
+        if (actx.state === 'running') losgehen();
+        else if (actx.resume) {
+          // Ohne Fingertipp darf eine Seite im Browser nicht tönen. Eine
+          // installierte App darf es meistens; geht es nicht, läuft die
+          // Animation eben stumm – ein Grund zum Abbrechen ist das nicht.
+          actx.resume().then(() => { if (!tot && actx && actx.state === 'running') losgehen() },
+            () => {});
+        }
+      }
+    } catch (e) { actx = null }
+  }
+
+  function bild() {
+    if (tot) return;
+    try {
+      const u = Math.min(1, (jetzt() - t0) / DAUER);
+      const p = VON + (1 - VON) * tempo(u);
+      const k = kamera(p > 0.995 ? 0.995 : p);
+
+      const vorm = jetzt();
+      r.zeichne(k, (u * DAUER) / 1000);
+      bctx.imageSmoothingEnabled = true;
+      bctx.drawImage(klein, 0, 0, klein.width, klein.height, 0, 0, bw, bh);
+      kosten.push(jetzt() - vorm);
+      // Zweimal nachsehen, ob das Gerät mitkommt – mehr nicht, sonst flackert
+      // die Auflösung hin und her.
+      if ((kosten.length === 7 || kosten.length === 22) && stufe_i < STUFEN.length - 1) {
+        const letzte = kosten.slice(-5).sort((a, c) => a - c)[2];
+        if (letzte > 15) { stufe_i += 1; machRenderer() }
+      }
+
+      // Gipfelkreuz – nur, soweit der Berg es nicht verdeckt
+      const kl = r.kreuzLage(k, bw, bh);
+      if (kl && kl.hoch > 3 && kl.fuss - kl.hoch < kl.grenze) {
+        const g = kl.hoch, dicke = Math.max(1.4 * dpr, g * 0.085);
+        bctx.save();
+        bctx.beginPath();
+        bctx.rect(0, 0, bw, kl.grenze);
+        bctx.clip();
+        bctx.shadowColor = 'rgba(190,230,255,.95)';
+        bctx.shadowBlur = Math.min(18 * dpr, g * 0.24);
+        bctx.fillStyle = '#f4fcff';
+        bctx.fillRect(kl.x - dicke / 2, kl.fuss - g, dicke, g);
+        bctx.fillRect(kl.x - g * 0.21, kl.fuss - g * 0.72, g * 0.42, dicke);
+        bctx.restore();
+      }
+
+      // Der Name blendet zum Schluss auf
+      if (titel) {
+        const ein = Math.min(1, Math.max(0, lang ? (u - 0.60) / 0.28 : (u - 0.30) / 0.40));
+        titel.style.opacity = String(ein);
+        titel.style.transform = 'translateY(' + (12 - 12 * ein).toFixed(1) + 'px)';
+      }
+
+      // Zum Schluss aufhellen und wegblenden
+      const schluss = Math.max(0, (u - 0.86) / 0.14);
+      if (schluss > 0) {
+        bctx.fillStyle = 'rgba(226,243,255,' + (schluss * 0.6).toFixed(3) + ')';
+        bctx.fillRect(0, 0, bw, bh);
+        huelle.style.opacity = String(Math.max(0, 1 - Math.max(0, (u - 0.93) / 0.07)));
+      }
+
+      if (u >= 1) { ende(); return }
+      raf = requestAnimationFrame(bild);
+    } catch (e) {
+      // Was hier platzt, darf die App nicht aufhalten.
+      ende();
+    }
+  }
+
+  raf = requestAnimationFrame(bild);
+  return ende;
+}
+
+/* ---------- Startanimation: Ablauf in der App ---------- */
+// Läuft sie gerade? Dann ist hier die Abbruchfunktion hinterlegt.
+let introLaeuft=null;
+/** Die Decke wegräumen. Darf mehrfach aufgerufen werden. */
+function introWeg(){
+  const el=F('splash');
+  if(!el) return;
+  el.style.display='none';
+  el.style.opacity='';
+  document.documentElement.classList.remove('mitIntro');
+  introLaeuft=null;
+}
+/** Die Animation zeigen. `vorschau` ist der Knopf aus den Einstellungen: der
+    läuft auch dann, wenn am Handy „Bewegung reduzieren“ eingeschaltet ist –
+    wer ausdrücklich darauf tippt, will sie sehen. */
+function introZeigen(art,ton){
+  const el=F('splash');
+  if(!el||!introDauer(art)) { introWeg(); return false }
+  if(introLaeuft){ try{introLaeuft()}catch(e){} }
+  el.style.display='block';
+  el.style.opacity='1';
+  // Die Notbremse in CSS neu anstoßen: ohne das liefe sie bei der zweiten
+  // Vorschau nicht mehr, und ein Fehler bliebe unbemerkt stehen.
+  document.documentElement.classList.remove('mitIntro');
+  void el.offsetWidth;
+  document.documentElement.classList.add('mitIntro');
+  try{
+    introLaeuft=introSpielen(el,{art,ton,fertig:introWeg});
+  }catch(e){ introWeg(); return false }
+  return true;
+}
+// Ein Tipp irgendwohin überspringt. Der Knopf oben rechts sagt es auch denen,
+// die nicht auf die Idee kommen, einfach auf den Bildschirm zu tippen.
+if(F('splash')){
+  F('splash').addEventListener('pointerdown',()=>{
+    if(introLaeuft){ try{introLaeuft()}catch(e){ introWeg() } } else introWeg();
+  });
+}
+
 /* ---------- Start ---------- */
+// Ob die Animation laufen soll, hat das Skript im Kopf der Seite entschieden –
+// dort, wo es noch vor dem ersten Bildaufbau geschieht. Hier wird sie nur noch
+// gestartet. Die App darunter ist zu diesem Zeitpunkt fertig aufgebaut und
+// sofort bedienbar, sobald die Decke weg ist.
+if(window.__intro){
+  const wunsch=introSanitize(window.__intro);
+  window.__intro=null;
+  if(!introZeigen(wunsch.art,wunsch.ton)) introWeg();
+} else {
+  introWeg();
+}
 // Dieselbe Reihenfolge wie die Knöpfe unten. Wer hier einen Bereich vergisst,
 // landet nach dem Neuladen wortlos wieder auf „Heute“.
 const VIEWS=['heute','vorrat','add','einkauf','gewicht','ziele'];
@@ -3215,6 +4104,8 @@ window.__app={parseEntry,splitEntries,parseLabel,wordsToDigits,num,
   FOODS,STORES,MEALS,
   hexNorm,hexToHsl,hslToHex,kontrast,luminanz,themePalette,pruefePalette,themeSanitize,
   aktuellesSchema:t=>aktuellesSchema(t),applyTheme,THEME_STD,PALETTE,
+  weightClean,weightTage,weightTagEintraege,weightTagWert,weightWeeks,weightTrend,weightId,
+  introSanitize,introDauer,INTRO_STD,introZeigen,introKamera:kamera,introTempo:tempo,
   S:()=>S,setS:o=>{setState(sanitize(o));save();applyTheme();render();renderSearch()}};
 }
 </script>
