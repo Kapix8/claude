@@ -18,9 +18,15 @@ Alle Daten bleiben auf dem Gerät.
 - **Mahlzeiten** – die Tagesportionen nach Frühstück, Mittag, Abend und Snack.
 - **Einkaufsliste** mit geschätzter Summe pro Geschäft (Vorarlberg und Kaufland
   Lindau). Eigene eingetragene Preise ersetzen die Schätzung.
-- **Gewicht** – ein Eintrag pro Tag mit Uhrzeit, Kurve über Woche bis Gesamt,
-  und je Kalenderwoche (ISO 8601) der Durchschnitt im Vergleich zur letzten
-  Woche, in der etwas steht.
+- **Gewicht** – beliebig viele Wägungen pro Tag, jede mit Uhrzeit und keine
+  überschreibt die andere. Ein Zahnrad über der Kurve bestimmt, welche Zahl
+  je Tag zählt: Durchschnitt des Tages (Standard), nur die erste oder die
+  niedrigste. Kurve über Woche bis Gesamt, und je Kalenderwoche (ISO 8601)
+  der Durchschnitt der Tageswerte im Vergleich zur letzten Woche, in der
+  etwas steht.
+- **Startanimation** – ein Aufstieg am Berg beim Öffnen, mit im Code erzeugter
+  Fanfare. 3,5 s, 1,5 s oder aus; läuft einmal je App-Start und lässt sich
+  mit einem Tipp überspringen. Bei „Bewegung reduzieren“ bleibt sie weg.
 - **Zuletzt benutzt** – die sechs zuletzt gespeicherten Produkte als
   Schnellzugriff beim Hinzufügen.
 - **Speichern** nur im Browser (`localStorage`), Sichern und Wiederherstellen
@@ -109,6 +115,7 @@ Danach startet die App ohne Browserleiste und funktioniert auch ohne Internet.
 | | ohne Internet |
 | --- | --- |
 | App öffnen, Vorrat, Tagesansicht, Einkaufsliste, Gewicht, Ziele | ✅ |
+| Startanimation samt Fanfare | ✅ beides entsteht im Code |
 | Barcode **scannen** (die Nummer lesen) | ✅ nach dem ersten Mal |
 | Nährwerte zu einem **neuen** Barcode holen | ❌ braucht Open Food Facts |
 | Barcode, der schon einmal gescannt wurde | ✅ wird im Gerät gemerkt |
@@ -133,8 +140,17 @@ nicht da, werden sie übersprungen.
 
 ```bash
 node --test "test/calc.test.mjs"       # nur die Rechenlogik
+node --test "test/intro.test.mjs"      # nur die Startanimation
 node tools/make-icons.mjs              # Icons neu erzeugen (braucht Playwright)
 ```
+
+Die Startanimation legt sich beim ersten Öffnen über die ganze App. Damit die
+übrigen Browser-Tests sofort die Oberfläche vor sich haben, setzen sie per
+`addInitScript` vorab den Merker `basecamp.introGesehen` in `sessionStorage`.
+`test/intro.test.mjs` ist die einzige Datei ohne diesen Merker – sie sieht die
+App also so, wie der Benutzer sie beim Öffnen sieht, und prüft auch die beiden
+Notbremsen: scheitert `getContext`, verschwindet die Decke sofort; bleibt das
+Zeichnen stehen, blendet eine CSS-Animation sie nach sieben Sekunden aus.
 
 ### Wie die Tests an den Code kommen
 
