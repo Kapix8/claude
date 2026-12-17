@@ -1218,6 +1218,94 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.close();
   });
 
+  await t.test('Gewicht: nach dem Bearbeiten steht das Formular wieder auf heute', async () => {
+    // Der gefährlichste Fall des ganzen Bereichs: einen vergangenen Tag
+    // korrigieren und gleich danach das Gewicht von heute eintippen. Bleibt
+    // das alte Datum im Feld stehen, überschreibt die zweite Eingabe stumm
+    // genau die Korrektur, die man eben gemacht hat.
+    const { ctx, page } = await open();
+    await seed(page, { weights: [
+      { d: tag(-3), t: '07:00', kg: 84.0 },
+      { d: tag(-2), t: '07:00', kg: 83.5 },
+      { d: tag(-1), t: '07:00', kg: 83.0 },
+    ] });
+    await page.click('.tabs button[data-v="gewicht"]');
+    await page.click(`#wList [data-wsel="${tag(-2)}"]`);
+    await page.click('#wPick [data-wedit]');
+    assert.equal(await page.inputValue('#wDate'), tag(-2));
+
+    await page.fill('#wKg', '83,8');
+    await page.click('#wSave');
+    await page.waitForFunction((d) => window.__app.S().weights.some((w) => w.d === d && w.kg === 83.8), tag(-2));
+    assert.equal(await page.inputValue('#wDate'), await page.evaluate(() => window.__app.today()),
+      'nach dem Speichern steht wieder heute im Feld');
+
+    // Und jetzt die zweite Eingabe – sie muss auf HEUTE landen
+    await page.fill('#wKg', '82,6');
+    await page.click('#wSave');
+    await page.waitForFunction(() => window.__app.S().weights.some((w) => w.kg === 82.6));
+    const w = await zustand(page);
+    assert.equal(w.weights.length, 4, 'drei alte plus heute');
+    assert.equal(w.weights.find((x) => x.d === tag(-2)).kg, 83.8, 'die Korrektur steht noch');
+    assert.equal(w.weights[w.weights.length - 1].d, await page.evaluate(() => window.__app.today()));
+    assert.equal(w.weights[w.weights.length - 1].kg, 82.6);
+    await ctx.close();
+  });
+
+  await t.test('Gewicht: ein liegengebliebenes Datum im Feld zählt nicht', async () => {
+    // Android holt eine App aus den zuletzt geöffneten zurück, ohne sie neu zu
+    // laden. Wer sie abends auf dieser Seite liegen lässt und sich morgens
+    // wiegt, darf den Eintrag nicht auf gestern bekommen.
+    const { ctx, page } = await open();
+    await page.click('.tabs button[data-v="gewicht"]');
+    // Felder direkt setzen, ohne Ereignisse – genau so sieht ein alter
+    // Vorschlag aus, den niemand angefasst hat.
+    await page.evaluate((d) => {
+      document.getElementById('wDate').value = d;
+      document.getElementById('wTime').value = '19:45';
+    }, tag(-1));
+    await page.fill('#wKg', '82,2');
+    await page.click('#wSave');
+    await page.waitForFunction(() => window.__app.S().weights.length === 1);
+    const w = (await zustand(page)).weights[0];
+    assert.equal(w.d, await page.evaluate(() => window.__app.today()),
+      'gespeichert wird auf heute, nicht auf den liegengebliebenen Tag');
+    assert.notEqual(w.t, '19:45', 'und mit der Uhrzeit von jetzt');
+    await ctx.close();
+  });
+
+  await t.test('Gewicht: das Datum beim Bearbeiten ändern verschiebt den Eintrag', async () => {
+    const { ctx, page } = await open();
+    await seed(page, { weights: [{ d: tag(-2), t: '07:00', kg: 83.5 }, { d: tag(0), t: '07:00', kg: 82.9 }] });
+    await page.click('.tabs button[data-v="gewicht"]');
+    await page.click(`#wList [data-wsel="${tag(-2)}"]`);
+    await page.click('#wPick [data-wedit]');
+    // Vertippt: es war der Tag davor
+    await page.fill('#wDate', tag(-3));
+    await page.click('#wSave');
+    await page.waitForFunction((d) => window.__app.S().weights.some((w) => w.d === d), tag(-3));
+    const w = await zustand(page);
+    assert.equal(w.weights.length, 2, 'verschoben, nicht verdoppelt');
+    assert.ok(!w.weights.some((x) => x.d === tag(-2)), 'der alte Tag ist weg');
+    assert.equal(w.weights.find((x) => x.d === tag(-3)).kg, 83.5);
+    await ctx.close();
+  });
+
+  await t.test('Gewicht: die letzte Wägung löschen lässt das Körpergewicht stehen', async () => {
+    const { ctx, page } = await open();
+    await seed(page, { weights: [], goals: { prot: 160, kcal: 2600, carb: 300, fat: 80, sugar: 50, weight: 79 } });
+    await page.click('.tabs button[data-v="gewicht"]');
+    await page.fill('#wKg', '82,4');
+    await page.click('#wSave');
+    await page.waitForFunction(() => window.__app.S().goals.weight === 82.4);
+    page.once('dialog', (d) => d.accept());
+    await page.click('#wPick [data-wdel]');
+    await page.waitForFunction(() => window.__app.S().weights.length === 0);
+    assert.equal((await zustand(page)).goals.weight, 82.4,
+      'kein Zurücksetzen auf 0 – das würde ein von Hand eingetragenes Gewicht löschen');
+    await ctx.close();
+  });
+
   await t.test('Gewicht: ein Tag aus der Liste holt den Zeitraum nach', async () => {
     const { ctx, page } = await open();
     await seed(page, { weights: [{ d: tag(-60), t: '07:00', kg: 86 }, { d: tag(0), t: '07:00', kg: 82 }] });
@@ -1264,10 +1352,20 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     assert.match(await page.textContent('#backupState'), /vor 99 Tagen/);
     const dl = page.waitForEvent('download');
     await page.click('#exp');
-    await dl;
+    const datei = await dl;
     await page.waitForFunction(() => document.querySelector('#backupState').textContent.includes('heute'));
     const s = await gespeichert(page);
-    assert.equal(s.lastBackup, await page.evaluate(() => window.__app.today()));
+    const heute = await page.evaluate(() => window.__app.today());
+    assert.equal(s.lastBackup, heute);
+
+    // Das Datum muss SCHON in der Datei stehen. Sonst trägt jede Sicherung das
+    // Datum der vorherigen in sich, und nach dem Wiederherstellen auf einem
+    // neuen Handy mahnt die App eine Sicherung an, die gerade gemacht wurde.
+    const pfad = path.join(os.tmpdir(), `base-camp-test-${process.pid}.json`);
+    await datei.saveAs(pfad);
+    const inhalt = JSON.parse(fs.readFileSync(pfad, 'utf8'));
+    fs.unlinkSync(pfad);
+    assert.equal(inhalt.lastBackup, heute, 'die Datei kennt ihr eigenes Sicherungsdatum');
     await ctx.close();
   });
 

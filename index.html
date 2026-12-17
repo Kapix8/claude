@@ -1580,7 +1580,7 @@ const KEY='einkaufProtein.v1';
 // Muss mit VERSION in sw.js übereinstimmen – ein Test in test/robust.test.mjs
 // wacht darüber. Ohne diese Anzeige lässt sich am Handy nicht erkennen, ob ein
 // Update schon angekommen ist; genau das war mehrmals die Frage.
-const APP_VERSION='v7', APP_DATE='2026-12-17';
+const APP_VERSION='v8', APP_DATE='2026-12-17';
 try{
   const raw=localStorage.getItem(KEY);
   if(raw){const o=JSON.parse(raw);setState({...DEF(),...o,goals:{...DEF().goals,...(o.goals||{})}})}
@@ -2985,13 +2985,21 @@ function downloadDatei(text,name){
 }
 /* ---------- Gewicht: Bedienung ---------- */
 const zwei = n=>String(n).padStart(2,'0');
-/** Tag und Uhrzeit auf jetzt stellen. Erst beim Öffnen der Seite, nicht beim
-    Laden der App: wer sie seit gestern offen hat, bekäme sonst die Uhrzeit
-    von gestern vorgeschlagen. */
+// Hat der Benutzer Tag oder Uhrzeit selbst angefasst? Solange nicht, gilt
+// beim Speichern immer JETZT – nie das, was zufällig im Feld steht. Android
+// holt eine App aus den zuletzt geöffneten zurück, ohne sie neu zu laden:
+// wer sie abends auf dieser Seite liegen lässt und sich morgens wiegt, bekäme
+// sonst den gestrigen Tag und die gestrige Uhrzeit eingetragen.
+let wDirty=false;
+// Welchen Tag bearbeiten wir gerade? Wird beim Speichern mit einem anderen
+// Datum gelöscht, sonst stünde der alte Eintrag doppelt da.
+let wEditFrom='';
+const jetztZeit = ()=>{const n=new Date();return zwei(n.getHours())+':'+zwei(n.getMinutes())};
+/** Tag und Uhrzeit auf jetzt stellen und das Formular für neu erklären. */
 function wFormJetzt(){
-  const n=new Date();
   F('wDate').value=today();
-  F('wTime').value=zwei(n.getHours())+':'+zwei(n.getMinutes());
+  F('wTime').value=jetztZeit();
+  wDirty=false; wEditFrom='';
   wDatumEcho();
 }
 /** Den gewählten Tag ausgeschrieben unter das Feld setzen. */
@@ -3001,15 +3009,22 @@ function wDatumEcho(){
     ? WD[d.getDay()]+', '+d.toLocaleDateString('de-AT')+(F('wDate').value===today()?' (heute)':'')
     : 'Kein gültiger Tag';
 }
-F('wDate').onchange=wDatumEcho;
-F('wDate').oninput=wDatumEcho;
+const wAngefasst=()=>{wDirty=true;wDatumEcho()};
+F('wDate').onchange=wAngefasst; F('wDate').oninput=wAngefasst;
+F('wTime').onchange=()=>{wDirty=true}; F('wTime').oninput=()=>{wDirty=true};
 F('wSave').onclick=()=>{
   const kg=num(F('wKg').value);
   if(!(kg>=KG_MIN&&kg<=KG_MAX)){toast('Gewicht zwischen '+KG_MIN+' und '+KG_MAX+' kg eintragen');F('wKg').focus();return}
-  const d=parseYmd(F('wDate').value)?F('wDate').value:today();
-  const t=istUhrzeit(F('wTime').value)?F('wTime').value:'';
+  // Unangetastet heisst jetzt – und zwar jetzt zum Zeitpunkt des Tippens,
+  // nicht zu dem, als die Seite zuletzt aufgebaut wurde.
+  const d=wDirty&&parseYmd(F('wDate').value)?F('wDate').value:today();
+  const t=wDirty&&istUhrzeit(F('wTime').value)?F('wTime').value:jetztZeit();
   const alt=weightClean(S.weights).find(e=>e.d===d)||null;
-  S.weights=weightClean([...S.weights.filter(e=>e.d!==d),{d,t,kg}]);
+  // Wer einen Eintrag bearbeitet und dabei das Datum ändert, verschiebt ihn.
+  // Ohne das Löschen stünde er zweimal da: einmal alt, einmal neu.
+  const weg=new Set([d]);
+  if(wEditFrom&&wEditFrom!==d) weg.add(wEditFrom);
+  S.weights=weightClean([...S.weights.filter(e=>!weg.has(e.d)),{d,t,kg}]);
   // Das Körpergewicht in den Zielen zieht mit, damit „g Eiweiß pro kg“ auf
   // Heute stimmt. Das Eiweißziel selbst rührt die App nicht an – das ist eine
   // Entscheidung und kein Messwert.
@@ -3019,6 +3034,9 @@ F('wSave').onclick=()=>{
   F('wKg').value='';
   wSel=d;
   toast(alt?'Ersetzt: '+fmt1(alt.kg)+' kg'+(alt.t?' von '+alt.t+' Uhr':''):'Eingetragen');
+  // Zurück auf heute und jetzt. Sonst trägt die nächste Eingabe stillschweigend
+  // auf den gerade bearbeiteten Tag ein und überschreibt ihn.
+  wFormJetzt();
   render();
 };
 F('wKg').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();F('wSave').click()}};
@@ -3068,7 +3086,8 @@ document.addEventListener('click',e=>{
     const g=weightClean(S.weights).find(x=>x.d===ed.dataset.wedit);
     if(!g) return;
     F('wKg').value=String(g.kg).replace('.',',');
-    F('wDate').value=g.d; F('wTime').value=g.t||''; wDatumEcho();
+    F('wDate').value=g.d; F('wTime').value=g.t||jetztZeit();
+    wDirty=true; wEditFrom=g.d; wDatumEcho();
     wZeigeTag(g.d); renderGewicht();
     F('wKg').scrollIntoView({block:'center',behavior:'smooth'}); F('wKg').focus();
     return;
@@ -3078,8 +3097,11 @@ document.addEventListener('click',e=>{
     if(!g||!confirm(fmt1(g.kg)+' kg vom '+wTag(d)+' löschen?')) return;
     S.weights=S.weights.filter(x=>String(x&&x.d)!==d);
     if(wSel===d) wSel='';
+    if(wEditFrom===d) wFormJetzt();
+    // Nur nachziehen, wenn noch eine Wägung da ist. Auf null setzen würde ein
+    // Körpergewicht löschen, das jemand von Hand unter Ziele eingetragen hat.
     const letzt=weightClean(S.weights).slice(-1)[0];
-    S.goals.weight=letzt?letzt.kg:0;
+    if(letzt) S.goals.weight=letzt.kg;
     save(); toast('Gelöscht'); render();
   }
 });
@@ -3092,7 +3114,10 @@ function backupNotiert(){
   if(view==='ziele') renderZiele();
 }
 async function sichern(){
-  const text=JSON.stringify(S,null,1), name='base-camp-'+today()+'.json';
+  // Das Datum gehört SCHON in die Datei. Sonst trägt jede Sicherung das Datum
+  // der vorherigen in sich, und nach dem Wiederherstellen auf einem neuen
+  // Handy mahnt die App sofort eine Sicherung an, die man gerade gemacht hat.
+  const text=JSON.stringify({...S,lastBackup:today()},null,1), name='base-camp-'+today()+'.json';
   if(istApple&&navigator.canShare){
     let f=null;
     try{f=new File([text],name,{type:'application/json'})}catch(e){}
@@ -3171,6 +3196,10 @@ window.addEventListener('hashchange',()=>{
 // Nach Mitternacht auf den neuen Tag weiterschalten, wenn „Heute“ gewählt war
 function checkRollover(){
   const t=today();
+  // Kommt die App aus dem Hintergrund zurück, steht im Gewichtsformular noch
+  // die Uhrzeit von damals. Solange nichts eingetippt und nichts von Hand
+  // gewählt ist, wieder auf jetzt stellen.
+  if(view==='gewicht'&&!wDirty&&!F('wKg').value.trim()) wFormJetzt();
   if(dayIsToday&&day!==t){day=t;render()}
   else render();
 }

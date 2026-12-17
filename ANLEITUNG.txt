@@ -162,6 +162,14 @@ einmal etwas ein, ersetzt das den ersten; die App sagt dazu, was sie
 ersetzt hat. Wieg dich am besten immer zur gleichen Zeit, morgens nach
 dem Aufstehen - sonst vergleichst du Aepfel mit Birnen.
 
+Nach dem Speichern springt das Formular immer auf heute und jetzt
+zurueck. Und solange du Tag und Uhrzeit nicht selbst anfasst, gilt beim
+Speichern wirklich der Augenblick - auch wenn die App stundenlang im
+Hintergrund lag und noch die alte Uhrzeit im Feld steht.
+
+Beim Bearbeiten kannst du auch das Datum aendern. Dann wandert der
+Eintrag auf den neuen Tag, statt doppelt dazustehen.
+
 Darunter laeuft die Kurve. Die fuenf Knoepfe - Woche, Monat, 3 Monate,
 Jahr, Gesamt - sind der Zoom. Bei kurzen Zeitraeumen bekommt jeder Tag
 einen Punkt; bei einem Jahr waeren das 365 Tupfen nebeneinander, darum
@@ -200,7 +208,7 @@ dann willst du es ja wieder kaufen.
 Welcher Stand laeuft gerade
 ---------------------------
 Unter "Ziele" ganz unten unter "App" steht die Versionsnummer und das
-Datum, z.B. "Base Camp v7 - Stand 17.12.2026". Daran siehst du in zwei
+Datum, z.B. "Base Camp v8 - Stand 17.12.2026". Daran siehst du in zwei
 Sekunden, ob ein Update schon angekommen ist. Steht dort noch die alte
 Nummer, hat dein Handy die neue Fassung noch nicht geholt.
 
