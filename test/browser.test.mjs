@@ -913,6 +913,34 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.close();
   });
 
+  // In die Kopfzeile darf nur, was fuer alle Packungen stimmt. „10 Stueck“
+  // heisst nicht ueberall gleich viel Gramm – das Stueckgewicht steht je
+  // Packung. Dann waere „2x 600 g = 1 300 g“ schlicht falsch gerechnet.
+  await t.test('die Kopfzeile rechnet nur vor, was wirklich aufgeht', async () => {
+    const { ctx, page } = await open();
+    await page.evaluate(() => {
+      const a = window.__app, s = a.S();
+      const ei = (id, piece) => ({ id, name: 'Eier', qty: 10, unit: 'stk', piece, price: 3.49,
+        store: 'Billa', per: 2, portion: 0, start: a.today(),
+        n: { kcal: 143, prot: 13, carb: 1, sugar: 1, fat: 10, fiber: 0 } });
+      const quark = (id) => ({ id, name: 'Quark', qty: 500, unit: 'g', piece: 0, price: 1.19,
+        store: 'Hofer', per: 1, portion: 150, start: a.today(),
+        n: { kcal: 67, prot: 12, carb: 4, sugar: 4, fat: 0.3, fiber: 0 } });
+      s.items = [ei('e1', 60), ei('e2', 70), quark('q1'), quark('q2')];
+      a.setS(s);
+    });
+    await page.click('.tabs button[data-v="vorrat"]');
+    const zeile = async (name) => (await page.locator('#stockList .item[data-grp]')
+      .filter({ hasText: name }).locator('.tx > span').textContent()).replace(/\s+/g, ' ');
+
+    assert.match(await zeile('Quark'), /2× 500 g = 1 000 g/,
+      'gleich schwere Packungen: die Rechnung steht da');
+    const eier = await zeile('Eier');
+    assert.match(eier, /1 300 g/, 'verschieden schwere: nur die Summe, und die stimmt');
+    assert.doesNotMatch(eier, /=/, 'und keine Rechnung, die nicht aufgeht');
+    await ctx.close();
+  });
+
   // Das durchgaengige Format: Gleiches steht ueberall als eine Zeile mit „xN“
   // da – im Vorrat, auf Heute und in jeder Mahlzeitenkarte. Und jede Stelle
   // klappt fuer sich auf: Unter Fruehstueck aufzumachen darf die Tagesliste

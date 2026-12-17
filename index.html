@@ -2116,9 +2116,15 @@ function vorratKopf(gr){
   const prot=gr.items.reduce((a,it)=>a+(coverDays(it)?perDayG(it)*num(it.n.prot)/100:0),0);
   const status=einheitlich(gr.items,vorratStatus)||'<span class="pill">verschieden</span>';
   const laden=einheitlich(gr.items,it=>it.store);
+  // „6 Stück“ heißt nicht überall gleich viel Gramm: Bei Eiern hängt das am
+  // Stückgewicht, und das steht je Packung. Nur wenn alle gleich schwer sind,
+  // darf die Rechnung dastehen – sonst bloß die Summe.
+  const gleich=einheitlich(gr.items,it=>Math.round(grams(it)*10));
+  const menge=gleich!==null
+    ? `${n}×&nbsp;${fmt0(grams(erst))}&nbsp;g&nbsp;=&nbsp;${fmt0(g)}&nbsp;g` : `${fmt0(g)}&nbsp;g`;
   return gruppenKopf('vorrat',gr.key,{
     marke:icon(erst.name), titel:esc(erst.name), anzahl:n,
-    zeile2:`${status} ${n}×&nbsp;${fmt0(grams(erst))}&nbsp;g&nbsp;=&nbsp;${fmt0(g)}&nbsp;g${preis?' · '+eur(preis):''}${laden?' · '+esc(laden):''}`,
+    zeile2:`${status} ${menge}${preis?' · '+eur(preis):''}${laden?' · '+esc(laden):''}`,
     rechts:prot>0?`<b>${fmt1(prot)} g</b>Eiweiß/Tag`:'',
   });
 }
