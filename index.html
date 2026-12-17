@@ -606,6 +606,10 @@ const MEAL_HINTS = [
 // übergebenen Objekt der Produktname „[object Object]“.
 const alsText = v=>typeof v==='string' ? v : (typeof v==='number'&&isFinite(v) ? String(v) : '');
 const num = v=>{
+  // Eine echte Zahl ist schon eine Zahl. Sie durch die Erkennung der
+  // deutschen Tausendertrennung zu schicken waere falsch: aus 13.332 wuerde
+  // 13 332, und in der Einkaufsliste stand dann „€ 13.332,00“ statt „€ 13,50“.
+  if(typeof v==='number') return isFinite(v)?Math.max(-1e12,Math.min(1e12,v)):0;
   let s=String(v??'').trim();
   if(!s) return 0;
   // Deutsche Schreibweise: 1.234,56 → 1234.56 ; 1,5 → 1.5 ; 1.234 (Tausender) → 1234
@@ -618,11 +622,7 @@ const num = v=>{
   // „Infinity g“ oder – über das Datum – „NaN-NaN-NaN“.
   return Math.max(-1e12,Math.min(1e12,x));
 };
-// Zahlen bleiben Zahlen (nur begrenzt). Sie durch num() zu schicken wäre
-// falsch: num() liest „0.995“ als deutsche Tausendertrennung und macht 995
-// daraus. Nur Text geht durch num().
-const endlich = x=>typeof x==='number' ? (isFinite(x)?Math.max(-1e12,Math.min(1e12,x)):0) : num(x);
-const r0 = x=>Math.round(endlich(x)), r1 = x=>Math.round(endlich(x)*10)/10;
+const r0 = x=>Math.round(num(x)), r1 = x=>Math.round(num(x)*10)/10;
 const pad = n=>String(n).padStart(2,'0');
 const ymd = d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const today = ()=>ymd(new Date());
@@ -2360,9 +2360,8 @@ function renderSetup(behalteOffen){
     [...F('picks').querySelectorAll('.pick')].filter(p=>!p.querySelector('.body').hidden).map(p=>p.dataset.key));
   F('picks').innerHTML=setupFarben().map(([k,n,hex])=>
     pickHtml(k,n,hex, offen.size?offen.has(k):true)).join('');
-  F('picksHint').textContent='Mehr braucht es nicht: Kopfleiste, Karten und Flächen '+
-    'nimmt die App aus dem Hintergrund – manches heller, manches dunkler. Balken, '+
-    'Zahlen und die Schrift darauf rechnet sie so, dass alles lesbar bleibt.';
+  F('picksHint').textContent='Mehr braucht es nicht. Kopfleiste, Karten und Schrift '+
+    'rechnet die App daraus aus – hell wie dunkel, und immer lesbar.';
   pruefeUndWarne();
 }
 /** Das Thema anwenden, ohne zu speichern – man soll es ja sehen. */

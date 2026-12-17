@@ -24,6 +24,17 @@ test('num: deutsche Zahlen', () => {
   assert.equal(num(undefined), 0);
   assert.equal(num('abc'), 0);
   assert.equal(num(12.5), 12.5);
+
+  // Eine echte Zahl darf nicht durch die Tausender-Erkennung laufen. Genau
+  // das ist passiert: Die Einkaufsliste summierte auf 13.332 Euro und zeigte
+  // „€ 13.332,00“ an, weil String(13.332) wie „dreizehntausend“ aussieht.
+  assert.equal(num(13.332), 13.332, 'drei Nachkommastellen bleiben Nachkommastellen');
+  assert.equal(num(0.995), 0.995);
+  assert.equal(num(1.234), 1.234);
+  assert.equal(num(NaN), 0);
+  assert.equal(num(Infinity), 0);
+  // als Text gelesen gilt die deutsche Schreibweise weiter
+  assert.equal(num('13.332'), 13332, 'getippt ist derselbe Text eine Tausenderzahl');
 });
 
 test('Grundfall aus der Anleitung', () => {
