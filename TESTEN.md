@@ -1,4 +1,4 @@
-# Basislager – was nur am echten Gerät geht
+# Base Camp – was nur am echten Gerät geht
 
 `npm test` prüft die Parser, die Rechenlogik, die Farben und die Oberfläche im
 Chromium. Fünf Dinge kann die Testumgebung **nicht** prüfen, weil sie Kamera,

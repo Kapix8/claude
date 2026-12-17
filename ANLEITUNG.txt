@@ -1,9 +1,10 @@
-BASISLAGER — was mit diesen Dateien zu tun ist
+BASE CAMP — was mit diesen Dateien zu tun ist
 ==============================================
 Vorrat, Naehrwerte und Wochen-Protein planen.
 
-Die App hiess frueher "Einkauf und Protein". Deine Daten bleiben beim
-Umstieg erhalten — der Speicher heisst unveraendert weiter wie bisher.
+Die App hiess frueher "Einkauf und Protein", dann "Basislager". Deine
+Daten bleiben bei jedem Namenswechsel erhalten — der Speicher heisst
+unveraendert weiter wie bisher.
 
 In diesem Ordner liegt die fertige App. Sie braucht keinen Server, keine
 Anmeldung und kein Abo. Alle Daten bleiben auf dem Gerät.
@@ -66,6 +67,20 @@ iPhone / iPad:     Teilen-Symbol  ->  "Zum Home-Bildschirm"
 
 Danach laeuft sie auch ohne Internet. Nur die Barcode-Suche braucht Netz.
 
+Wenn nach einem Update der Name oder das Symbol auf dem Home-Bildschirm
+noch das alte ist: Android merkt sich beides vom Tag der Installation und
+holt sich Neues nur ab und zu von selbst. Nachhelfen geht so:
+
+  1. Chrome oeffnen (den normalen Browser, nicht die App)
+  2. In die Adresszeile  chrome://webapks  eintippen
+  3. Bei "Base Camp" auf "Update" tippen - der Status springt auf
+     "Pending"
+  4. Die App schliessen (aus den zuletzt benutzten Apps wegwischen)
+  5. Nach ein paar Minuten wieder oeffnen
+
+Ohne das dauert es in der Regel einen bis ein paar Tage. Deine Daten
+bleiben dabei in jedem Fall erhalten.
+
 
 Mehrere vom Gleichen - ueberall dasselbe Format
 -----------------------------------------------
@@ -126,9 +141,11 @@ Haekchen weg, dann waehlst du selbst hell oder dunkel, fest.
 
 "Zurueck auf Gruen und Gold" ganz oben stellt alles wieder her.
 
-Eines noch: Das Symbol auf dem Home-Bildschirm und das Startbild bleiben
-gruen und gold. Die legt das Handy beim Installieren fest, da kommt die
-App spaeter nicht mehr heran.
+Eines noch: Das Symbol auf dem Home-Bildschirm aendert sich nicht mit.
+Das legt das Handy beim Installieren fest, da kommt die App spaeter nicht
+mehr heran. Die schmale Leiste ganz unten mit den Systemknoepfen
+(zurueck, Start, Uebersicht) gehoert Android, nicht der App - sie folgt
+dem Hell-Dunkel-Modus deines Handys.
 
 
 Beim ersten Mal
@@ -158,7 +175,7 @@ Browserdaten loeschst, sind sie weg.
 Darum gibt es im Reiter "Ziele" unter "Daten" drei Knoepfe:
 
   Sichern (Datei)     schreibt alles in eine Datei mit Datum im Namen,
-                      z.B.  basislager-2026-12-16.json
+                      z.B.  base-camp-2026-12-16.json
                       Auf Android landet sie im Ordner "Download".
                       (Auf dem iPhone kommt stattdessen das Teilen-Blatt
                       mit "In Dateien sichern".)

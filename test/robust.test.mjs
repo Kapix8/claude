@@ -8,7 +8,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { core, setItems, item } from './core.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { core, setItems, item, htmlPath } from './core.mjs';
 
 const {
   parseEntry, splitEntries, parseLabel, wordsToDigits, num,
@@ -252,4 +254,34 @@ test('runden liefert immer eine Zahl', () => {
     assert.ok(Number.isFinite(r1(num(v))), `r1(num(${v}))`);
     assert.ok(Number.isFinite(num(v)), `num(${v})`);
   }
+});
+
+// Jede Datei, die der Service Worker oder das Manifest nennt, muss es auch
+// geben. Wird ein Symbol umbenannt und eine Stelle vergessen, faellt die
+// Installation am Handy still auf das alte Bild zurueck oder bleibt leer –
+// und das sieht man hier, nicht erst dort.
+test('Service Worker und Manifest nennen nur Dateien, die es gibt', () => {
+  const wurzel = path.dirname(htmlPath);
+  const da = (p) => fs.existsSync(path.join(wurzel, p));
+
+  const sw = fs.readFileSync(path.join(wurzel, 'sw.js'), 'utf8');
+  const liste = /const SHELL_FILES = \[([\s\S]*?)\]/.exec(sw);
+  assert.ok(liste, 'SHELL_FILES steht im Service Worker');
+  const dateien = [...liste[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).filter((f) => f !== './');
+  assert.ok(dateien.length >= 4, `nur ${dateien.length} Dateien gefunden`);
+  for (const f of dateien) assert.ok(da(f), `sw.js nennt ${f}, die Datei fehlt`);
+
+  const mf = JSON.parse(fs.readFileSync(path.join(wurzel, 'manifest.webmanifest'), 'utf8'));
+  const bilder = [...mf.icons.map((i) => i.src),
+    ...(mf.shortcuts || []).flatMap((s) => (s.icons || []).map((i) => i.src))];
+  assert.ok(bilder.length >= 3);
+  for (const f of bilder) {
+    assert.ok(da(f), `das Manifest nennt ${f}, die Datei fehlt`);
+    assert.ok(dateien.includes(f) || f === 'icons/apple-touch-icon.png',
+      `${f} steht im Manifest, aber nicht im Speicher des Service Workers`);
+  }
+  // Die Startfarbe darf kein Gruen mehr erzwingen: theme_color faerbt am
+  // Handy die Leiste mit den Systemknoepfen, und die soll dem Telefon folgen.
+  assert.equal(mf.theme_color, undefined, 'kein festes theme_color im Manifest');
+  assert.equal(mf.short_name, 'Base Camp');
 });

@@ -1,4 +1,4 @@
-/* Service Worker für „Basislager“.
+/* Service Worker für „Base Camp“.
  *
  * Was hier passiert:
  *  - Die App selbst (index.html, manifest, Icons) wird beim Installieren
@@ -21,7 +21,7 @@
  * Nährwert-Foto müsste sie bei schlechtem Netz erst wieder holen.
  * Diese Nummer nur erhöhen, wenn die Adressen in LIB_HOSTS wechseln.
  */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const SHELL = 'basislager-shell-' + VERSION;
 const LIBS = 'basislager-libs-v3';
 
@@ -31,9 +31,9 @@ const SHELL_FILES = [
   './',
   'index.html',
   'manifest.webmanifest',
-  'icons/icon-192.png',
-  'icons/icon-512.png',
-  'icons/icon-maskable-512.png',
+  'icons/icon-192-v2.png',
+  'icons/icon-512-v2.png',
+  'icons/icon-maskable-512-v2.png',
   'icons/apple-touch-icon.png',
 ];
 
