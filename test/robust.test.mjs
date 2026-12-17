@@ -284,4 +284,25 @@ test('Service Worker und Manifest nennen nur Dateien, die es gibt', () => {
   // Handy die Leiste mit den Systemknoepfen, und die soll dem Telefon folgen.
   assert.equal(mf.theme_color, undefined, 'kein festes theme_color im Manifest');
   assert.equal(mf.short_name, 'Base Camp');
+  assert.equal(mf.name, 'Base Camp', 'auch der lange Name ist kurz – er steht in Androids App-Info');
+});
+
+test('die angezeigte Versionsnummer ist dieselbe wie im Service Worker', () => {
+  // Diese Zeile gibt es nur, damit am Handy ablesbar ist, welcher Stand
+  // laeuft. Liefe sie der echten Version hinterher, waere sie schlimmer als
+  // keine Zeile: sie wuerde ein angekommenes Update behaupten, das fehlt.
+  const wurzel = path.dirname(htmlPath);
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  const sw = fs.readFileSync(path.join(wurzel, 'sw.js'), 'utf8');
+
+  const inHtml = /const APP_VERSION\s*=\s*'([^']+)'/.exec(html);
+  const inSw = /const VERSION\s*=\s*'([^']+)'/.exec(sw);
+  assert.ok(inHtml, 'APP_VERSION steht in index.html');
+  assert.ok(inSw, 'VERSION steht in sw.js');
+  assert.equal(inHtml[1], inSw[1],
+    `index.html sagt ${inHtml[1]}, sw.js sagt ${inSw[1]} – beim Aendern beide hochzaehlen`);
+
+  const datum = /const APP_VERSION[^;]*APP_DATE\s*=\s*'(\d{4}-\d{2}-\d{2})'/.exec(html);
+  assert.ok(datum, 'APP_DATE steht daneben und ist ein Datum');
+  assert.ok(core.parseYmd(datum[1]), `${datum[1]} ist kein gueltiges Datum`);
 });

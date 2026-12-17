@@ -183,6 +183,22 @@ const DATEN = (theme) => {
     { id: 'l1', name: 'Skyr', qty: 1000, unit: 'g', done: false },
     { id: 'l2', name: 'Thunfisch', qty: 3, unit: 'stk', done: true },
   ];
+  // Gewicht: genug Tage fuer mehrere Kalenderwochen, damit Kurve, Achsen,
+  // Wochenvergleich und die Liste wirklich etwas zu zeichnen haben.
+  s.weights = [];
+  for (let i = 40; i >= 0; i -= 1) {
+    s.weights.push({ d: a.addDays(a.today(), -i), t: '07:30',
+      kg: Math.round((84 - (40 - i) * 0.05) * 10) / 10 });
+  }
+  // Schnellzugriff auf der Neu-Seite
+  s.recent = [
+    { name: 'Skyr', qty: 450, unit: 'g', price: 1.99, store: 'Hofer',
+      n: { kcal: 63, prot: 11 }, per: 1, portion: 150 },
+    { name: 'Haferflocken', qty: 1000, unit: 'g', price: 1.29, store: 'Lidl',
+      n: { kcal: 370, prot: 13.5 }, per: 1, portion: 80 },
+  ];
+  // Vor zwei Monaten gesichert: damit die orange Erinnerung mitgeprueft wird.
+  s.lastBackup = a.addDays(a.today(), -60);
   if (theme) s.theme = theme;
   a.setS(s);
   if (window.__app.applyTheme) window.__app.applyTheme();
@@ -238,6 +254,22 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
       ['vorrat', async () => { await page.click('.tabs button[data-v="vorrat"]') }],
       ['neu', async () => { await page.click('.tabs button[data-v="add"]') }],
       ['einkauf', async () => { await page.click('.tabs button[data-v="einkauf"]') }],
+      ['gewicht', async () => { await page.click('.tabs button[data-v="gewicht"]') }],
+      ['gewicht, ein Tag ausgewählt', async () => {
+        await page.click('.tabs button[data-v="gewicht"]');
+        await page.click('#wRange button[data-range="woche"]');
+        await page.waitForTimeout(120);
+        // Auf einen Tag in der Liste tippen statt auf die Kurve: das trifft
+        // sicher, egal wie hoch das Fenster gerade ist.
+        const zeile = await page.$('#wList [data-wsel]');
+        if (zeile) await zeile.click();
+      }],
+      ['gewicht, alles zeigen', async () => {
+        await page.click('.tabs button[data-v="gewicht"]');
+        await page.click('#wRange button[data-range="alles"]');
+        const mehr = await page.$('#wMore');
+        if (mehr) await mehr.click();
+      }],
       ['ziele', async () => { await page.click('.tabs button[data-v="ziele"]') }],
       ['Heute, Gruppen aufgeklappt', async () => {
         await page.click('.tabs button[data-v="heute"]');

@@ -26,6 +26,9 @@ const EXPORTS = [
   'guessMeal', 'mealKeys', 'normMeals', 'mealPlan', 'mealTotals',
   'findFood', 'logPrice', 'priceAt', 'priceAuto', 'produktName',
   'vorratSchluessel', 'vorratGruppen',
+  // Gewicht
+  'isoWeek', 'isoWeekKey', 'wochenStart', 'weightClean', 'weightVon', 'weightSpanne',
+  'weightWeeks', 'weightTrend', 'weightChart', 'weightNaechster', 'W_RANGES', 'istUhrzeit',
   'wordsToDigits', 'parseEntry', 'splitEntries', 'parseLabel', 'plausible', 'pickNumber',
   // Farben
   'hexNorm', 'hexToHsl', 'hslToHex', 'luminanz', 'kontrast', 'lesbarAuf', 'sicherAuf',

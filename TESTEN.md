@@ -128,7 +128,29 @@ Kommen trotz gutem Foto falsche Zahlen an, hilft der Blick in die Konsole:
 - [ ] Unter **Ziele → App** steht dann „läuft als installierte App“.
 - [ ] Etwas ändern, App schließen, neu öffnen → Änderung ist noch da.
 
-## 7. Zwischendurch
+## 7. Gewicht am echten Handy
+
+Die Rechnerei ist durchgetestet, die Tastatur und die Datumsauswahl sind es
+nicht – die gehören dem Betriebssystem.
+
+- [ ] **Gewicht → Feld „Gewicht (kg)“** antippen: es kommt eine Tastatur mit
+      Zahlen **und Komma**. `82,4` eintippen → nach dem Speichern steht oben
+      `82,4 kg`, nicht `824` und nicht `82`.
+- [ ] Das Feld **Tag** zeigt das Datum in **österreichischer** Schreibweise
+      (`17.12.2026`). Darunter steht derselbe Tag ausgeschrieben – beide
+      müssen übereinstimmen.
+- [ ] Das Feld **Uhrzeit** zeigt **24 Stunden** (`07:56`), kein AM/PM.
+- [ ] Einen **vergangenen Tag** nachtragen: Datum zurückstellen, speichern →
+      der Punkt sitzt in der Kurve an der richtigen Stelle.
+- [ ] Für **denselben Tag** noch einmal speichern → die App meldet, was sie
+      ersetzt hat; es entsteht kein zweiter Eintrag.
+- [ ] **Auf die Kurve tippen**: trifft der Finger den Tag, den du meinst?
+      Bei „Woche“ sollte das genau gehen, bei „Gesamt“ nur ungefähr.
+- [ ] **Über die Kurve wischen** scrollt die Seite weiter, bleibt nicht hängen.
+- [ ] Nach zwei Wochen Einträgen: stimmt der **Wochenvergleich** mit dem,
+      was du selbst ausrechnest?
+
+## 8. Zwischendurch
 
 - [ ] **Über Mitternacht:** App offen lassen (oder die Uhr des Handys
       vorstellen) → „Heute“ springt auf den neuen Tag.
@@ -140,6 +162,10 @@ Kommen trotz gutem Foto falsche Zahlen an, hilft der Blick in die Konsole:
 - [ ] **Große Schrift** am Handy einstellen → nichts wird abgeschnitten.
 - [ ] Ein Produkt mit **sehr langem Namen** anlegen → Zeilenumbruch, kein
       seitliches Scrollen.
+- [ ] **Sechs Knöpfe unten:** passen alle sechs Beschriftungen nebeneinander,
+      ohne abgeschnitten zu werden? Mit großer Systemschrift noch einmal.
+- [ ] Unter **Ziele → App** steht die Versionsnummer. Stimmt sie mit dem
+      überein, was zuletzt veröffentlicht wurde?
 
 ---
 

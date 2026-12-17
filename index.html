@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Base Camp – Vorrat und Protein</title>
+<title>Base Camp</title>
 <meta name="description" content="Vorrat, Nährwerte und Wochen-Protein planen. Barcode scannen, Nährwert-Foto lesen, per Sprache eintragen, Preis-Richtwerte für Vorarlberg und Kaufland.">
 <meta name="theme-color" content="#004225">
 <link rel="manifest" href="manifest.webmanifest">
@@ -147,8 +147,10 @@ textarea{min-height:88px;resize:vertical}
 .big-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .big-actions button{flex-direction:column;min-height:96px;font-size:15px;text-align:center;background:var(--card);border:0}
 .big-actions button svg{width:30px;height:30px;stroke:var(--acc-t)}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabs button{border:0;border-radius:0;flex-direction:column;gap:2px;font-size:12px;min-height:60px;background:transparent;color:var(--mute);padding:6px 2px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+/* Sechs statt fünf: auf 412 px bleiben 68 px je Knopf, auf 320 px noch 53.
+   Darum 11 px Schrift und kein Umbruch – „Einkauf“ ist das längste Wort. */
+.tabs button{border:0;border-radius:0;flex-direction:column;gap:2px;font-size:11px;min-height:60px;background:transparent;color:var(--mute);padding:6px 1px;white-space:nowrap;overflow:hidden}
 .tabs button svg{width:24px;height:24px;stroke:currentColor}
 .tabs button[aria-current=page]{color:var(--acc-t)}
 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -233,6 +235,35 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
    zwei zu eins Kontrast. Darum hier spezifisch genug zurückgeholt. */
 .item .tx .pill{font-size:12px;color:var(--ink)}
 .item .tx .pill.g{color:var(--on-acc)}
+/* Zuletzt benutzt: Knöpfe, die umbrechen statt zu überlaufen. */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{font-size:13px;padding:8px 12px;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chips button small{color:var(--mute);font-weight:400}
+/* Ein Hinweis, der auffallen soll, ohne zu schreien. --warn ist derselbe Ton
+   wie bei den anderen Warnungen, also auch von den Kontrasttests abgedeckt. */
+.warnline{color:var(--warn);font-weight:700}
+/* Gewicht */
+.wrange{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.wrange button{padding:8px 1px;font-size:12px;white-space:nowrap;overflow:hidden}
+.wrange button[aria-pressed=true]{background:var(--acc);color:var(--on-acc);border-color:transparent;font-weight:700}
+/* pan-y, damit ein Wisch über die Kurve die Seite weiterscrollt und nicht
+   hängen bleibt – getippt wird zum Ablesen, gewischt zum Blättern. */
+.wchart{display:block;width:100%;height:auto;touch-action:pan-y;overflow:visible}
+.wchart .netz{stroke:var(--line);stroke-width:1}
+.wchart .lin{stroke:var(--gold-t);stroke-width:2.5;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.wchart .dot{fill:var(--gold-t);stroke:none}
+.wchart .mark{stroke:var(--gold-t);stroke-width:1.5;stroke-dasharray:3 3;fill:none}
+.wchart .ring{fill:var(--card);stroke:var(--gold-t);stroke-width:3}
+.wchart text{fill:var(--mute);font-size:11px;stroke:none}
+.wrow{cursor:pointer}
+/* Die Auswahl mit einem Strich markieren, nicht mit einer Füllung: eine
+   getönte Fläche wird bei freier Akzentfarbe schnell matschig. */
+.wrow.sel{border-left:3px solid var(--gold-t);padding-left:9px;margin-left:-12px}
+.wrow.sel .tx b{color:var(--gold-t)}
+.wpick{margin-top:10px;font-size:14px;color:var(--mute);min-height:40px}
+.wpick b{color:var(--ink);font-size:16px}
+.wpick .acts{display:flex;gap:8px;margin-top:6px}
+.wdiff{font-weight:800}
 .empty{text-align:center;padding:28px 12px;color:var(--mute)}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
 .daynav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
@@ -305,8 +336,11 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
 .scanbox{position:relative}
 .scanbox::after{content:"";position:absolute;left:12%;right:12%;top:40%;height:20%;border:3px solid var(--acc-t);border-radius:12px;pointer-events:none}
 .res{list-style:none;padding:0;margin:8px 0 0}
-.res li button{width:100%;justify-content:space-between;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;text-align:left;gap:12px}
-.res li button span{color:var(--mute);font-size:13px;font-weight:400;text-align:right;flex:none}
+.res li button{width:100%;justify-content:space-between;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;text-align:left;gap:4px 12px;flex-wrap:wrap}
+/* Umbrechen statt überlaufen: „Süßkartoffeln“ und „1,6 g Eiweiß · 86 kcal
+   /100 g“ nebeneinander sind auf einem 320 px breiten Handy zu viel. Mit
+   flex:none stand die Nährwertzeile vorher einfach über den Rand hinaus. */
+.res li button span{color:var(--mute);font-size:13px;font-weight:400;text-align:right;flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
 .cmp{width:100%;border-collapse:collapse;font-size:15px}
 .cmp td,.cmp th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
 .cmp tbody tr:last-child td{border-bottom:0}
@@ -360,6 +394,11 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
 <!-- HINZUFÜGEN -->
 <section id="v-add" class="view" aria-label="Produkt hinzufügen" hidden>
   <h2>Produkt hinzufügen</h2>
+  <div class="card" id="recentCard" hidden>
+    <h3>Zuletzt benutzt</h3>
+    <p class="mute">Ein Tipp legt dieselbe Packung noch einmal an – Nährwerte, Preis und Geschäft stehen schon drin.</p>
+    <div class="chips" id="recent"></div>
+  </div>
   <div class="big-actions">
     <button id="aScan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>Barcode scannen</button>
     <button id="aLabel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z"/><circle cx="12" cy="13" r="4"/></svg>Nährwert-Foto</button>
@@ -409,6 +448,32 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
 </section>
 
 <!-- ZIELE -->
+<section id="v-gewicht" class="view" aria-label="Gewicht" hidden>
+  <div class="card inv" id="wHero"></div>
+  <div class="card">
+    <div><label for="wKg">Gewicht (kg)</label>
+      <input id="wKg" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="82,4"></div>
+    <div class="grid2" style="margin-top:10px">
+      <div><label for="wDate">Tag</label><input id="wDate" type="date"></div>
+      <div><label for="wTime">Uhrzeit</label><input id="wTime" type="time"></div>
+    </div>
+    <!-- Das Feld oben zeigt das Datum in der Schreibweise des Geraets – in
+         Oesterreich 17.12.2026, anderswo 12/17/2026. Darum steht der Tag hier
+         noch einmal ausgeschrieben: dann gibt es nichts zu verwechseln. -->
+    <p class="mute" id="wDateEcho" style="margin:6px 0 0" aria-live="polite"></p>
+    <div class="row" style="margin-top:10px"><small class="mute">Pro Tag ein Eintrag. Ein zweiter für denselben Tag ersetzt den ersten.</small><span class="grow"></span><button class="pri" id="wSave">Eintragen</button></div>
+  </div>
+  <div class="wrange" id="wRange" role="group" aria-label="Zeitraum"></div>
+  <div class="card">
+    <div id="wChartBox"></div>
+    <div id="wPick" class="wpick" aria-live="polite"></div>
+  </div>
+  <h2>Kalenderwochen</h2>
+  <div class="card" id="wWeeks"></div>
+  <h2>Alle Wägungen</h2>
+  <div id="wList"></div>
+</section>
+
 <section id="v-ziele" class="view" aria-label="Ziele und Daten" hidden>
   <h2>Tagesziele</h2>
   <div class="card">
@@ -425,6 +490,7 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
   <h2>Daten</h2>
   <div class="card">
     <p class="mute">Alles bleibt nur auf diesem Gerät gespeichert – es gibt keine Kopie woanders. Sichere ab und zu als Datei, sonst ist bei einem Gerätewechsel alles weg.</p>
+    <p id="backupState" class="mute" style="margin:8px 0 0"></p>
     <div class="row" style="margin-top:8px">
       <button id="exp">Sichern (Datei)</button>
       <button id="impBtn">Wiederherstellen</button>
@@ -435,6 +501,7 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
   </div>
   <h2>App</h2>
   <div class="card">
+    <p class="mute" id="appVer"></p>
     <p class="mute" id="swState">Die App lässt sich auf dem Handy installieren: im Browser-Menü „Zum Home-Bildschirm“.</p>
     <div class="row" style="margin-top:8px"><button id="instBtn" hidden>Auf dem Handy installieren</button><span class="grow"></span><button class="sm" id="updBtn">Nach Update suchen</button></div>
   </div>
@@ -447,6 +514,7 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
   <button data-v="vorrat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/></svg>Vorrat</button>
   <button data-v="add"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Neu</button>
   <button data-v="einkauf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 002 1.6h7.7a2 2 0 002-1.6L21 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="17" cy="20" r="1"/></svg>Einkauf</button>
+  <button data-v="gewicht"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19l5-7 4 4 7-9"/><path d="M4 5v14h16"/></svg>Gewicht</button>
   <button data-v="ziele"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Ziele</button>
 </nav>
 
@@ -1013,7 +1081,7 @@ function themeSanitize(o){
 }
 
 /* ---------- Zustand ---------- */
-const DEF = ()=>({items:[],list:[],prices:[],products:{},goals:{prot:160,kcal:2600,carb:300,fat:80,sugar:50,weight:0},theme:{...THEME_STD}});
+const DEF = ()=>({items:[],list:[],prices:[],products:{},weights:[],recent:[],lastBackup:'',goals:{prot:160,kcal:2600,carb:300,fat:80,sugar:50,weight:0},theme:{...THEME_STD}});
 let S = DEF();
 const setState = o=>{S=o};
 const getState = ()=>S;
@@ -1362,6 +1430,132 @@ function vorratGruppen(liste,hol){
   return [...nach.values()];
 }
 
+/* ---------- Gewicht ---------- */
+/** Kalenderwoche nach ISO 8601, so wie man sie in Oesterreich zaehlt: die
+    Woche beginnt am Montag, und Woche 1 ist die mit dem ersten Donnerstag des
+    Jahres. Der 1. Januar gehoert darum oft noch zur letzten Woche des
+    Vorjahres – 2027 faengt die erste Woche erst am 4. Januar an. Jede Woche
+    traegt deshalb ihr eigenes Jahr mit sich, sonst laegen Silvester und
+    Neujahr in zwei verschiedenen Toepfen, obwohl es dieselbe Woche ist. */
+function isoWeek(s){
+  const d=parseYmd(s);
+  if(!d) return null;
+  // Der Donnerstag derselben Woche entscheidet, zu welchem Jahr sie gehoert.
+  const don=new Date(d.getTime());
+  don.setDate(don.getDate()-((d.getDay()+6)%7)+3);
+  const jahr=don.getFullYear();
+  // Der 4. Januar liegt immer in Woche 1; von dessen Donnerstag wird gezaehlt.
+  const eins=new Date(jahr,0,4,12,0,0,0);
+  eins.setDate(eins.getDate()-((eins.getDay()+6)%7)+3);
+  return {jahr,woche:1+Math.round((don-eins)/(7*864e5))};
+}
+/** Ein Schluessel, der ueber den Jahreswechsel traegt: „2026-W53“. */
+function isoWeekKey(s){
+  const w=isoWeek(s);
+  return w?w.jahr+'-W'+String(w.woche).padStart(2,'0'):'';
+}
+/** Der Montag der Woche, in der s liegt. */
+function wochenStart(s){
+  const d=parseYmd(s);
+  return d?addDays(s,-((d.getDay()+6)%7)):'';
+}
+
+const KG_MIN=20, KG_MAX=400;
+const istUhrzeit = t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(t||''));
+// Zeitraeume fuer die Kurve: Schluessel, Beschriftung, Anzahl Tage (0 = alles).
+const W_RANGES=[['woche','Woche',7],['monat','Monat',30],['qu','3 Monate',91],['jahr','Jahr',365],['alles','Gesamt',0]];
+
+/** Die Waegungen geradebiegen: gueltiges Datum, moegliches Gewicht, gueltige
+    Uhrzeit. Pro Tag bleibt genau eine uebrig – steht eine zweite fuer denselben
+    Tag in der Liste, gewinnt die spaetere. Das Datum ist der Schluessel, eine
+    eigene Nummer braucht ein Eintrag darum nicht. Ergebnis nach Datum sortiert. */
+function weightClean(liste){
+  const nach=new Map();
+  for(const e of (Array.isArray(liste)?liste:[])){
+    if(!e||typeof e!=='object') continue;
+    const d=parseYmd(e.d)?String(e.d).trim():null;
+    const kg=num(e.kg);
+    if(!d||!(kg>=KG_MIN&&kg<=KG_MAX)) continue;
+    nach.set(d,{d,t:istUhrzeit(e.t)?String(e.t):'',kg:Math.round(kg*10)/10});
+  }
+  return [...nach.values()].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+}
+/** Erster Tag, der in diesem Zeitraum noch mitzaehlt. „alles“ gibt ''. */
+function weightVon(range,heute){
+  const r=W_RANGES.find(x=>x[0]===range)||W_RANGES[1];
+  return r[2]>0?addDays(heute,-(r[2]-1)):'';
+}
+/** Die Waegungen eines Zeitraums. */
+function weightSpanne(liste,range,heute){
+  const alle=weightClean(liste), von=weightVon(range,heute);
+  return von?alle.filter(e=>e.d>=von):alle;
+}
+/** Je Kalenderwoche der Durchschnitt, aelteste zuerst. */
+function weightWeeks(liste){
+  const nach=new Map();
+  for(const e of weightClean(liste)){
+    const k=isoWeekKey(e.d);
+    if(!k) continue;
+    if(!nach.has(k)){
+      const w=isoWeek(e.d);
+      nach.set(k,{key:k,jahr:w.jahr,woche:w.woche,von:wochenStart(e.d),summe:0,n:0});
+    }
+    const g=nach.get(k); g.summe+=e.kg; g.n++;
+  }
+  return [...nach.values()].sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0)
+    .map(g=>({key:g.key,jahr:g.jahr,woche:g.woche,von:g.von,bis:addDays(g.von,6),
+              kg:Math.round(g.summe/g.n*10)/10,n:g.n}));
+}
+/** Die laufende Woche gegen die letzte Woche MIT Waegungen.
+    Nicht gegen „die Woche davor“: wer eine Woche aussetzt, soll nicht mit
+    einer leeren verglichen werden, und von KW 1 aus gibt es keine KW 0.
+    `diff` ist auf 0,1 kg gerundet, damit die Anzeige nie „-0,0 kg“ sagt. */
+function weightTrend(liste,heute){
+  const w=weightWeeks(liste);
+  if(!w.length) return null;
+  const jetzt=isoWeekKey(heute);
+  let i=w.findIndex(x=>x.key===jetzt);
+  const laufend=i>=0;
+  if(i<0) i=w.length-1;
+  const akt=w[i], vor=w[i-1]||null;
+  // Das +0 ist kein Zierrat: Math.round(-0.0) ist in JavaScript -0, und daraus
+  // macht die Zahlenausgabe „-0“. Auf dem Bildschirm staende „-0,0 kg“.
+  return {akt,vor,diff:vor?Math.round((akt.kg-vor.kg)*10)/10+0:null,laufend};
+}
+/** Die Kurve ausrechnen. Die Lage auf der Querachse kommt vom Datum, nicht von
+    der Position in der Liste: sonst ruecken Tage ohne Waegung zusammen, und
+    eine Pause von drei Wochen saehe aus wie ein einziger Tag.
+    `punkte` sagt, ob fuer jeden Tag ein Pfeiler gezeichnet werden soll. Bei
+    einem Jahr waeren das 365 Tupfen auf 370 Pixel – dann bleibt nur die Linie,
+    und genau das ist der Unterschied zwischen „Gesamt“ und „Woche“. */
+function weightChart(tage,von,bis,breite,hoehe,rand){
+  if(!tage||!tage.length) return null;
+  const r={l:38,r:10,o:12,u:20,...(rand||{})};
+  const a=(von&&parseYmd(von))?von:tage[0].d;
+  const b=(bis&&parseYmd(bis))?bis:tage[tage.length-1].d;
+  const spanne=Math.max(1,diffDays(a,b));
+  let lo=Math.min(...tage.map(t=>t.kg)), hi=Math.max(...tage.map(t=>t.kg));
+  // Eine einzige Waegung oder eine schnurgerade Linie braucht trotzdem Luft,
+  // sonst wird durch null geteilt und die Kurve klebt am Rand.
+  if(hi-lo<1){const m=(hi+lo)/2; lo=m-1; hi=m+1}
+  const luft=(hi-lo)*0.15; lo-=luft; hi+=luft;
+  const iw=Math.max(1,breite-r.l-r.r), ih=Math.max(1,hoehe-r.o-r.u);
+  const rd=v=>Math.round(v*10)/10;
+  const x=d=>r.l+iw*(diffDays(a,d)/spanne);
+  const y=kg=>r.o+ih*(1-(kg-lo)/(hi-lo));
+  const pxProTag=iw/spanne;
+  return {
+    von:a, bis:b, lo:rd(lo), hi:rd(hi), pxProTag:rd(pxProTag), punkte:pxProTag>=8,
+    pts:tage.map(t=>({d:t.d,kg:t.kg,t:t.t,x:rd(x(t.d)),y:rd(y(t.kg))})),
+    achse:[0,0.5,1].map(f=>{const kg=hi-(hi-lo)*f; return {kg:rd(kg),y:rd(y(kg))}}),
+  };
+}
+/** Der Punkt, der einem Tipp am naechsten liegt. */
+function weightNaechster(pts,x){
+  if(!pts||!pts.length) return null;
+  return pts.reduce((a,p)=>Math.abs(p.x-x)<Math.abs(a.x-x)?p:a);
+}
+
 /* @core-end */
 
 /* ---------- DOM-Helfer ---------- */
@@ -1383,23 +1577,38 @@ const icon = name=>esc(([...String(name||'?').trim()][0]||'?').toUpperCase());
 // heißt: Wer sie schon auf dem Handy hat, verlöre beim Umbenennen den
 // ganzen Vorrat. Der Name ist nach außen sichtbar, der Schlüssel nicht.
 const KEY='einkaufProtein.v1';
+// Muss mit VERSION in sw.js übereinstimmen – ein Test in test/robust.test.mjs
+// wacht darüber. Ohne diese Anzeige lässt sich am Handy nicht erkennen, ob ein
+// Update schon angekommen ist; genau das war mehrmals die Frage.
+const APP_VERSION='v7', APP_DATE='2026-12-17';
 try{
   const raw=localStorage.getItem(KEY);
   if(raw){const o=JSON.parse(raw);setState({...DEF(),...o,goals:{...DEF().goals,...(o.goals||{})}})}
 }catch(e){}
 const save = ()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern nicht möglich (Speicher voll oder privat).')}};
 // Importierte oder alte Daten geradebiegen, damit das Rendern nie abstürzt
+const RECENT_MAX=12;
+/** Ein Produkt so geradebiegen, dass das Rendern es sicher verträgt. */
+const itemNorm = x=>({
+  ...x,id:x.id||uid(),name:String(x.name??''),unit:['g','ml','stk'].includes(x.unit)?x.unit:'g',
+  start:safeYmd(x.start),meal:normMeals(x.meal,x.per),
+  n:{kcal:0,prot:0,carb:0,sugar:0,fat:0,fiber:0,...(x.n&&typeof x.n==='object'?x.n:{})}
+});
 function sanitize(o){
   const d=DEF();
   const out={...d,...o,goals:{...d.goals,...(o&&o.goals||{})}};
-  out.items=Array.isArray(out.items)?out.items.filter(x=>x&&typeof x==='object').map(x=>({
-    ...x,id:x.id||uid(),name:String(x.name??''),unit:['g','ml','stk'].includes(x.unit)?x.unit:'g',
-    start:safeYmd(x.start),meal:normMeals(x.meal,x.per),
-    n:{kcal:0,prot:0,carb:0,sugar:0,fat:0,fiber:0,...(x.n&&typeof x.n==='object'?x.n:{})}
-  })):[];
-  out.list=Array.isArray(out.list)?out.list.filter(x=>x&&typeof x==='object').map(x=>({...x,id:x.id||uid(),name:String(x.name??'')})):[];
+  const echt = x=>x&&typeof x==='object';
+  out.items=Array.isArray(out.items)?out.items.filter(echt).map(itemNorm):[];
+  out.list=Array.isArray(out.list)?out.list.filter(echt).map(x=>({...x,id:x.id||uid(),name:String(x.name??'')})):[];
   out.prices=Array.isArray(out.prices)?out.prices.filter(p=>p&&num(p.g)>0&&num(p.price)>0):[];
   out.products=(out.products&&typeof out.products==='object'&&!Array.isArray(out.products))?out.products:{};
+  out.weights=weightClean(out.weights);  // wirft unmögliche Daten und Gewichte raus
+  // Zuletzt benutzt ist eine eigene Liste und nicht aus dem Vorrat abgeleitet:
+  // sonst verschwände ein Produkt genau dann aus dem Schnellzugriff, wenn es
+  // aufgegessen ist – also genau dann, wenn man es wieder braucht.
+  out.recent=Array.isArray(out.recent)
+    ? out.recent.filter(x=>echt(x)&&String(x.name??'').trim()).slice(0,RECENT_MAX).map(itemNorm) : [];
+  out.lastBackup=parseYmd(out.lastBackup)?String(out.lastBackup).trim():'';
   out.theme=themeSanitize(out.theme);   // nimmt nur Hex-Werte und bekannte Namen an
   return out;
 }
@@ -1924,6 +2133,26 @@ function saveListEntry(){
   save();$('#ed').close();render();toast('Gespeichert');
   return true;
 }
+/* ---------- Zuletzt benutzt ---------- */
+/** Ein gespeichertes Produkt vorne in die Merkliste stellen. Dieselbe Packung
+    steht nur einmal drin – verglichen wird mit demselben Schlüssel wie im
+    Vorrat, also Name und Packungsgröße. Nummer, Startdatum und ob die Packung
+    angebrochen ist, gehören zum einzelnen Stück und kommen nicht mit. */
+function merkeZuletzt(it){
+  if(!it||!String(it.name||'').trim()) return;
+  const {id,added,opened,start,...rest}=it;
+  const k=vorratSchluessel(rest);
+  S.recent=[rest,...(S.recent||[]).filter(x=>vorratSchluessel(x)!==k)].slice(0,RECENT_MAX);
+}
+function renderRecent(){
+  const liste=(S.recent||[]).slice(0,6);
+  F('recentCard').hidden=!liste.length;
+  F('recent').innerHTML=liste.map((r,i)=>{
+    const g=grams(r);
+    return `<button data-recent="${i}"><b>${esc(r.name)}</b>${g?` <small>${esc(fmt0(g))} g</small>`:''}</button>`;
+  }).join('');
+}
+
 function saveEditor(){
   if(edMode==='list') return saveListEntry();
   const it=readForm();
@@ -1942,6 +2171,7 @@ function saveEditor(){
     }
   }
   if(it.barcode) S.products[it.barcode]={name:it.name,brand:'',qty:it.qty,unit:it.unit,n:it.n};
+  merkeZuletzt(it);
   // Der Einkaufslisten-Eintrag gilt erst jetzt als erledigt, nicht schon beim Antippen.
   if(pendingList){
     const x=S.list.find(i=>i.id===pendingList);
@@ -1961,7 +2191,8 @@ function setView(v){
   document.querySelectorAll('.tabs button').forEach(b=>{
     if(b.dataset.v!==v) b.removeAttribute('aria-current'); else b.setAttribute('aria-current','page');
   });
-  if(v!=='add') stopScan();
+  if(v!=='add') stopScan(); else renderRecent();
+  if(v==='gewicht'){wSel='';wFormJetzt()}
   try{localStorage.setItem(KEY+'.view',v)}catch(e){}
   render();window.scrollTo(0,0);
 }
@@ -2009,8 +2240,8 @@ function renderHeute(){
   // Ohne Körpergewicht sagt „– g Eiweiß pro kg“ nichts. Dann lieber schreiben,
   // woran es liegt.
   F('kpis').innerHTML=(G.weight>0
-      ?`<div class="kpi"><b>${fmt1(t.prot/G.weight)}</b><span>g Eiweiß pro kg</span></div>`
-      :`<div class="kpi"><b>–</b><span>Gewicht in Ziele eintragen</span></div>`)+
+      ?`<div class="kpi" role="button" tabindex="0" data-go="gewicht"><b>${fmt1(t.prot/G.weight)}</b><span>g Eiweiß pro kg, bei ${fmt1(G.weight)} kg</span></div>`
+      :`<div class="kpi" role="button" tabindex="0" data-go="gewicht"><b>–</b><span>Gewicht eintragen</span></div>`)+
     `<div class="kpi"><b>${t.cost?eur(t.cost):'–'}</b><span>Essen kostet an dem Tag</span></div>`+
     `<div class="kpi"><b>${firstOut?firstOut+' T':'–'}</b><span>bis das Erste leer ist</span></div>`;
   // Liste
@@ -2191,14 +2422,131 @@ function renderEinkauf(){
    :`<p class="mute" style="margin-top:0">Für diese Liste gibt es noch keine Preise. Trag beim Kauf den Preis ein, dann rechnet die App ihn mit.</p>`)+
    (unknown.length?`<p class="mute">Ohne Preis: ${esc(unknown.join(', '))}. Trag den Preis beim Kauf ein, dann rechnet die App ihn mit.</p>`:'');
 }
+/* ---------- Gewicht ---------- */
+let wRange='monat';          // gewählter Zeitraum
+let wSel='';                 // angetippter Tag, '' = keiner
+let wAlle=false;             // zeigt die Liste alles oder nur die letzten Tage
+const W_BREITE=360, W_HOEHE=210, W_LISTE=14;
+
+/** Gewichte immer mit einer Nachkommastelle. Sonst stünde „84 kg“ neben
+    „84,2 kg“ und die Spalte franst aus – eine Waage zeigt ja auch immer eine. */
+const NFkg=new Intl.NumberFormat('de-AT',{minimumFractionDigits:1,maximumFractionDigits:1});
+const kgT = x=>NFkg.format(isFinite(x)?x:0);
+/** Das Datum kurz: „Mi, 17.12.“ */
+const wTag = d=>{const x=parseYmd(d);return x?WD[x.getDay()]+', '+x.getDate()+'.'+(x.getMonth()+1)+'.':d};
+/** Die Veränderung als Satzstück, nie mit einem Minus vor einer Null. */
+function wDiffText(diff){
+  if(diff==null) return '';
+  if(Math.abs(diff)<0.05) return 'gleich geblieben';
+  return fmt1(Math.abs(diff))+' kg '+(diff<0?'abgenommen':'zugenommen');
+}
+
+/** Die Kurve als SVG. Gezeichnet wird in einem festen Koordinatensystem von
+    360 × 170 und per viewBox auf die Kartenbreite gezogen – so stimmt die
+    Rechnerei unabhängig davon, wie breit das Telefon gerade ist. */
+function wChartHtml(tage,von,bis){
+  const c=weightChart(tage,von,bis,W_BREITE,W_HOEHE);
+  if(!c) return {html:`<div class="empty"><b>Noch keine Wägung</b>Trag oben dein Gewicht ein, dann wächst hier die Kurve.</div>`,c:null};
+  const netz=c.achse.map(a=>`<line class="netz" x1="38" y1="${a.y}" x2="${W_BREITE-10}" y2="${a.y}"/><text x="34" y="${a.y+4}" text-anchor="end">${esc(kgT(a.kg))}</text>`).join('');
+  const linie=c.pts.length>1?`<polyline class="lin" points="${c.pts.map(p=>p.x+','+p.y).join(' ')}"/>`:'';
+  // Einzelne Tupfen nur, wenn sie auch auseinanderliegen. Bei einem Jahr wären
+  // es 365 Punkte auf 312 Pixel – daraus würde ein Band, keine Information.
+  const dots=(c.punkte||c.pts.length===1)?c.pts.map(p=>`<circle class="dot" cx="${p.x}" cy="${p.y}" r="3.5"/>`).join(''):'';
+  const sel=c.pts.find(p=>p.d===wSel);
+  const marke=sel?`<line class="mark" x1="${sel.x}" y1="12" x2="${sel.x}" y2="${W_HOEHE-20}"/><circle class="ring" cx="${sel.x}" cy="${sel.y}" r="6"/>`:'';
+  const unten=`<text x="38" y="${W_HOEHE-4}">${esc(wTag(c.von))}</text><text x="${W_BREITE-10}" y="${W_HOEHE-4}" text-anchor="end">${esc(wTag(c.bis))}</text>`;
+  return {c,html:`<svg class="wchart" id="wSvg" viewBox="0 0 ${W_BREITE} ${W_HOEHE}" role="img" aria-label="Gewichtsverlauf, ${c.pts.length} Wägungen zwischen ${esc(wTag(c.von))} und ${esc(wTag(c.bis))}">${netz}${linie}${dots}${marke}${unten}</svg>`};
+}
+
+function renderGewicht(){
+  const alle=weightClean(S.weights), heute=today();
+
+  // Kopfkarte: aktuelles Gewicht und der Vergleich der Kalenderwochen
+  const letzte=alle[alle.length-1]||null;
+  const tr=weightTrend(alle,heute);
+  F('wHero').innerHTML=letzte
+    ? `<div style="font-size:40px;font-weight:800;line-height:1.1">${esc(kgT(letzte.kg))} kg</div>
+       <small>${esc(wTag(letzte.d))}${letzte.t?' um '+esc(letzte.t)+' Uhr':''}</small>`+
+      (tr&&tr.vor
+        ? `<p style="margin:12px 0 0">${tr.laufend?'Diese Woche':'KW '+tr.akt.woche} im Schnitt <b>${esc(kgT(tr.akt.kg))} kg</b>.
+             Gegenüber KW ${tr.vor.woche} (Ø ${esc(kgT(tr.vor.kg))} kg) ${Math.abs(tr.diff)<0.05
+               ?'ist dein Schnitt <span class="wdiff">gleich geblieben</span>.'
+               :'hast du <span class="wdiff">'+esc(wDiffText(tr.diff))+'</span>.'}</p>`
+        : `<p style="margin:12px 0 0"><small>Ab der zweiten Woche steht hier, wie sich dein Schnitt gegenüber der Woche davor verändert hat.</small></p>`)
+    : `<p style="margin:0"><b>Noch kein Gewicht eingetragen.</b></p><p style="margin:8px 0 0"><small>Trag es ein, am besten morgens nach dem Aufstehen – immer zur gleichen Zeit, sonst vergleichst du Äpfel mit Birnen.</small></p>`;
+
+  // Zeitraum-Knöpfe
+  F('wRange').innerHTML=W_RANGES.map(([k,label])=>
+    `<button class="sm" data-range="${k}" aria-pressed="${k===wRange}">${esc(label)}</button>`).join('');
+
+  // Kurve
+  const spanne=weightSpanne(alle,wRange,heute);
+  const von=weightVon(wRange,heute);
+  const {html,c}=wChartHtml(spanne,von||'',von?heute:'');
+  F('wChartBox').innerHTML=html;
+  if(c&&wSel&&!c.pts.some(p=>p.d===wSel)) wSel='';   // Auswahl außerhalb des Zeitraums fällt weg
+  const gew=wSel?alle.find(e=>e.d===wSel):null;
+  F('wPick').innerHTML=gew
+    ? `<b>${esc(kgT(gew.kg))} kg</b> am ${esc(wTag(gew.d))}${gew.t?', '+esc(gew.t)+' Uhr':''}
+       <div class="acts"><button class="sm" data-wedit="${esc(gew.d)}">Bearbeiten</button><button class="sm ghost danger" data-wdel="${esc(gew.d)}">Löschen</button></div>`
+    : (c?`Tippe auf die Kurve oder auf einen Tag in der Liste, dann siehst du ihn einzeln.`:'');
+
+  // Kalenderwochen, neueste zuerst
+  const kw=weightWeeks(alle).slice().reverse();
+  F('wWeeks').innerHTML=kw.length
+    ? kw.slice(0,12).map((g,i)=>{
+        const vor=kw[i+1]||null;
+        const d=vor?Math.round((g.kg-vor.kg)*10)/10+0:null;
+        return `<div class="item"><div class="tx"><b>KW ${g.woche}${g.key===isoWeekKey(heute)?' <span class="pill">läuft</span>':''}</b>
+          <span>${esc(wTag(g.von))} – ${esc(wTag(g.bis))} · ${g.n} ${g.n===1?'Wägung':'Wägungen'}</span></div>
+          <div class="pr"><b>${esc(kgT(g.kg))} kg</b>${d==null?'':esc(wDiffText(d))}</div></div>`;
+      }).join('')
+    : `<p class="mute" style="margin:0">Sobald in zwei Wochen etwas steht, vergleicht die App die Durchschnitte.</p>`;
+
+  // Alle Wägungen, neueste zuerst. Die Zeile selbst wählt den Tag aus –
+  // zwei Knöpfe neben jedem Eintrag wären bei vierzig Wägungen eine Wand aus
+  // Text. Bearbeiten und Löschen stehen dann unter der Kurve.
+  const liste=alle.slice().reverse();
+  const zeigen=wAlle?liste:liste.slice(0,W_LISTE);
+  F('wList').innerHTML=liste.length
+    ? `<div class="card">`+zeigen.map(e=>
+        `<div class="item wrow${e.d===wSel?' sel':''}" data-wsel="${esc(e.d)}" role="button" tabindex="0">
+          <div class="tx"><b>${esc(kgT(e.kg))} kg</b><span>${esc(wTag(e.d))}${e.t?' · '+esc(e.t)+' Uhr':''}</span></div>
+          <span class="pfeil" aria-hidden="true"></span></div>`).join('')+`</div>`+
+      (liste.length>W_LISTE
+        ? `<div class="row" style="justify-content:center;margin-bottom:12px"><button class="sm" id="wMore">${wAlle?'Weniger zeigen':'Alle '+liste.length+' Wägungen zeigen'}</button></div>`
+        : '')
+    : `<div class="empty"><b>Noch nichts eingetragen</b>Die erste Wägung ist der Anfang der Kurve.</div>`;
+  if(F('wMore')) F('wMore').onclick=()=>{wAlle=!wAlle;renderGewicht()};
+}
+
 function renderZiele(){
   const G=S.goals;
   F('gProt').value=G.prot;F('gKcal').value=G.kcal;F('gCarb').value=G.carb;F('gFat').value=G.fat;F('gSugar').value=G.sugar;F('gWeight').value=G.weight||'';
+
+  // Welcher Stand läuft gerade? Ohne diese Zeile lässt sich am Handy nicht
+  // erkennen, ob ein Update schon angekommen ist.
+  const dat=parseYmd(APP_DATE);
+  F('appVer').textContent='Base Camp '+APP_VERSION+(dat?' · Stand '+dat.toLocaleDateString('de-AT'):'');
+
+  // Erinnerung an die Sicherung. Nicht mahnen, wenn es nichts zu verlieren
+  // gibt – eine leere App braucht keine Sicherungskopie.
+  const el=F('backupState');
+  const wasDa=S.items.length||S.weights.length||S.list.length;
+  const tage=S.lastBackup?diffDays(S.lastBackup,today()):null;
+  el.classList.remove('warnline');
+  if(!wasDa){ el.textContent=''; }
+  else if(tage==null){ el.textContent='Noch nie gesichert.'; el.classList.add('warnline'); }
+  else if(tage<=0){ el.textContent='Zuletzt gesichert: heute.'; }
+  else if(tage===1){ el.textContent='Zuletzt gesichert: gestern.'; }
+  else { el.textContent='Zuletzt gesichert: vor '+tage+' Tagen.';
+         if(tage>30) el.classList.add('warnline'); }
 }
 function render(){
   if(view==='heute') renderHeute();
   else if(view==='vorrat') renderVorrat();
   else if(view==='einkauf') renderEinkauf();
+  else if(view==='gewicht') renderGewicht();
   else if(view==='ziele') renderZiele();
   if(view!=='heute'){const {t}=dayTotals(today());F('sub').textContent='Heute '+fmt0(t.prot)+'/'+fmt0(S.goals.prot)+' g'}
 }
@@ -2255,6 +2603,14 @@ function nextQueued(){
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)setView(b.dataset.v)});
 document.body.addEventListener('click',e=>{
   const go=e.target.closest('[data-go]');if(go){setView(go.dataset.go);return}
+  // Zuletzt benutzt: dieselbe Packung noch einmal, aber als eigenes Stück –
+  // frische Nummer, Startdatum heute, nichts vom alten Eintrag mitgeschleppt.
+  const rc=e.target.closest('[data-recent]');
+  if(rc){
+    const r=(S.recent||[])[+rc.dataset.recent];
+    if(r) openEditor({...r,id:null,start:today()},'Zuletzt benutzt');
+    return;
+  }
   const d=e.target.closest('[data-day]');if(d){setDay(d.dataset.day);return}
   const it=e.target.closest('.item[data-id]');
   if(it){const x=S.items.find(i=>i.id===it.dataset.id);if(x)openEditor(JSON.parse(JSON.stringify(x)));return}
@@ -2627,13 +2983,121 @@ function downloadDatei(text,name){
   document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
+/* ---------- Gewicht: Bedienung ---------- */
+const zwei = n=>String(n).padStart(2,'0');
+/** Tag und Uhrzeit auf jetzt stellen. Erst beim Öffnen der Seite, nicht beim
+    Laden der App: wer sie seit gestern offen hat, bekäme sonst die Uhrzeit
+    von gestern vorgeschlagen. */
+function wFormJetzt(){
+  const n=new Date();
+  F('wDate').value=today();
+  F('wTime').value=zwei(n.getHours())+':'+zwei(n.getMinutes());
+  wDatumEcho();
+}
+/** Den gewählten Tag ausgeschrieben unter das Feld setzen. */
+function wDatumEcho(){
+  const d=parseYmd(F('wDate').value);
+  F('wDateEcho').textContent=d
+    ? WD[d.getDay()]+', '+d.toLocaleDateString('de-AT')+(F('wDate').value===today()?' (heute)':'')
+    : 'Kein gültiger Tag';
+}
+F('wDate').onchange=wDatumEcho;
+F('wDate').oninput=wDatumEcho;
+F('wSave').onclick=()=>{
+  const kg=num(F('wKg').value);
+  if(!(kg>=KG_MIN&&kg<=KG_MAX)){toast('Gewicht zwischen '+KG_MIN+' und '+KG_MAX+' kg eintragen');F('wKg').focus();return}
+  const d=parseYmd(F('wDate').value)?F('wDate').value:today();
+  const t=istUhrzeit(F('wTime').value)?F('wTime').value:'';
+  const alt=weightClean(S.weights).find(e=>e.d===d)||null;
+  S.weights=weightClean([...S.weights.filter(e=>e.d!==d),{d,t,kg}]);
+  // Das Körpergewicht in den Zielen zieht mit, damit „g Eiweiß pro kg“ auf
+  // Heute stimmt. Das Eiweißziel selbst rührt die App nicht an – das ist eine
+  // Entscheidung und kein Messwert.
+  const neu=S.weights[S.weights.length-1];
+  if(neu&&neu.d===d) S.goals.weight=neu.kg;
+  save();
+  F('wKg').value='';
+  wSel=d;
+  toast(alt?'Ersetzt: '+fmt1(alt.kg)+' kg'+(alt.t?' von '+alt.t+' Uhr':''):'Eingetragen');
+  render();
+};
+F('wKg').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();F('wSave').click()}};
+F('wRange').onclick=e=>{
+  const b=e.target.closest('button[data-range]');
+  if(!b) return;
+  wRange=b.dataset.range; wSel=''; renderGewicht();
+};
+/** Einen Tipp auf die Kurve in ein Datum übersetzen. Gerechnet wird im
+    viewBox-Koordinatensystem, nicht in Bildschirmpixeln – sonst träfe der
+    Finger auf einem breiten Handy den falschen Tag. */
+F('wChartBox').onclick=e=>{
+  const svg=e.target.closest('svg.wchart');
+  if(!svg) return;
+  const r=svg.getBoundingClientRect();
+  if(!r.width) return;
+  const x=(e.clientX-r.left)/r.width*W_BREITE;
+  const alle=weightClean(S.weights), heute=today(), von=weightVon(wRange,heute);
+  const c=weightChart(weightSpanne(alle,wRange,heute),von||'',von?heute:'',W_BREITE,W_HOEHE);
+  const p=c&&weightNaechster(c.pts,x);
+  wSel=p?p.d:'';
+  renderGewicht();
+};
+// Bearbeiten und Löschen gibt es sowohl unter der Kurve als auch in der Liste.
+// Ein Tippfehler – 72,4 statt 82,4 – ist plausibel genug, um durchzurutschen,
+// und würde die Kurve für immer verbiegen.
+/** Einen Tag auf der Kurve zeigen. Liegt er vor dem gewählten Zeitraum, wird
+    der kleinste genommen, der ihn noch enthält – sonst tippt man in der Liste
+    auf einen Tag vom Oktober und die Auswahl verschwindet wortlos wieder. */
+function wZeigeTag(d){
+  const heute=today();
+  for(const [k] of W_RANGES){
+    const von=weightVon(k,heute);
+    if(!von||d>=von){wRange=k;break}
+  }
+  wSel=d;
+}
+document.addEventListener('click',e=>{
+  const sel=e.target.closest('[data-wsel]');
+  if(sel){
+    wZeigeTag(sel.dataset.wsel); renderGewicht();
+    F('wChartBox').scrollIntoView({block:'center',behavior:'smooth'});
+    return;
+  }
+  const ed=e.target.closest('[data-wedit]'), del=e.target.closest('[data-wdel]');
+  if(ed){
+    const g=weightClean(S.weights).find(x=>x.d===ed.dataset.wedit);
+    if(!g) return;
+    F('wKg').value=String(g.kg).replace('.',',');
+    F('wDate').value=g.d; F('wTime').value=g.t||''; wDatumEcho();
+    wZeigeTag(g.d); renderGewicht();
+    F('wKg').scrollIntoView({block:'center',behavior:'smooth'}); F('wKg').focus();
+    return;
+  }
+  if(del){
+    const d=del.dataset.wdel, g=weightClean(S.weights).find(x=>x.d===d);
+    if(!g||!confirm(fmt1(g.kg)+' kg vom '+wTag(d)+' löschen?')) return;
+    S.weights=S.weights.filter(x=>String(x&&x.d)!==d);
+    if(wSel===d) wSel='';
+    const letzt=weightClean(S.weights).slice(-1)[0];
+    S.goals.weight=letzt?letzt.kg:0;
+    save(); toast('Gelöscht'); render();
+  }
+});
+
+/** Den Tag der Sicherung merken – nur wenn sie wirklich stattgefunden hat.
+    Ein abgebrochenes Teilen-Blatt ist keine Sicherung, und die Erinnerung
+    wäre wertlos, wenn sie sich davon beruhigen ließe. */
+function backupNotiert(){
+  S.lastBackup=today(); save();
+  if(view==='ziele') renderZiele();
+}
 async function sichern(){
   const text=JSON.stringify(S,null,1), name='base-camp-'+today()+'.json';
   if(istApple&&navigator.canShare){
     let f=null;
     try{f=new File([text],name,{type:'application/json'})}catch(e){}
     if(f&&navigator.canShare({files:[f]})){
-      try{await navigator.share({files:[f],title:name});return}
+      try{await navigator.share({files:[f],title:name});backupNotiert();return}
       catch(err){
         if(err&&err.name==='AbortError') return;   // selbst abgebrochen, kein Fehler
         /* sonst: unten der gewöhnliche Weg */
@@ -2641,6 +3105,7 @@ async function sichern(){
     }
   }
   downloadDatei(text,name);
+  backupNotiert();
 }
 F('exp').onclick=sichern;
 F('impBtn').onclick=()=>F('imp').click();
@@ -2689,7 +3154,9 @@ F('updBtn').onclick=async()=>{
 if(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches) F('swState').textContent='Die App läuft als installierte App. Sie funktioniert auch ohne Internet, nur Barcode-Suche und Spracherkennung brauchen eine Verbindung.';
 
 /* ---------- Start ---------- */
-const VIEWS=['heute','vorrat','add','einkauf','ziele'];
+// Dieselbe Reihenfolge wie die Knöpfe unten. Wer hier einen Bereich vergisst,
+// landet nach dem Neuladen wortlos wieder auf „Heute“.
+const VIEWS=['heute','vorrat','add','einkauf','gewicht','ziele'];
 let startView='heute';
 try{startView=localStorage.getItem(KEY+'.view')||'heute'}catch(e){}
 // Verknüpfungen aus dem App-Menü („#add“, „#einkauf“) haben Vorrang

@@ -96,7 +96,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
 
   await t.test('lädt ohne Skriptfehler und zeigt den leeren Zustand', async () => {
     const { ctx, page } = await open();
-    assert.equal(await page.title(), 'Base Camp – Vorrat und Protein');
+    assert.equal(await page.title(), 'Base Camp');
     await assert.doesNotReject(page.waitForSelector('#dayItems .empty'));
     assert.match(await page.textContent('#dLabel'), /Heute/);
     await ctx.close();
@@ -354,7 +354,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.__app, null, { timeout: 20000 });
-    assert.equal(await page.title(), 'Base Camp – Vorrat und Protein', 'App startet ohne Netz');
+    assert.equal(await page.title(), 'Base Camp', 'App startet ohne Netz');
     assert.match(await page.textContent('#dayItems'), /Offline-Reis/, 'Daten sind noch da');
     await ctx.setOffline(false);
     await ctx.close();
@@ -1071,6 +1071,286 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     assert.equal(await page.evaluate(() =>
       getComputedStyle(document.querySelector('.top')).backgroundColor),
     'rgb(29, 78, 216)', 'nach „Fertig“ ist die Kopfleiste wirklich blau');
+    await ctx.close();
+  });
+
+  /** Den Speicher füllen und neu laden. */
+  async function seed(page, daten) {
+    await page.evaluate((d) => {
+      const s = JSON.parse(localStorage.getItem('einkaufProtein.v1') || '{}');
+      localStorage.setItem('einkaufProtein.v1', JSON.stringify({ ...s, ...d }));
+    }, daten);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.__app);
+  }
+  /** Der Zustand, den die App gerade im Kopf hat – also nach sanitize().
+      Nicht dasselbe wie der Speicher: der wird erst beim Ändern geschrieben. */
+  const zustand = (page) => page.evaluate(() => window.__app.S());
+  /** Der Zustand, wie er wirklich im Speicher des Browsers liegt. */
+  const gespeichert = (page) => page.evaluate(
+    () => JSON.parse(localStorage.getItem('einkaufProtein.v1') || '{}'));
+  /** Warten, bis der Produkt-Dialog wieder zu ist. Ein geschlossenes <dialog>
+      ist unsichtbar, darum greift waitForSelector hier nicht. */
+  const edZu = (page) => page.waitForFunction(() => !document.getElementById('ed').open);
+  /** Ein Datum relativ zu heute, als YYYY-MM-DD. */
+  const tag = (n) => {
+    const d = new Date(); d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  await t.test('Gewicht: mit Komma eintragen, und das Ziel zieht mit', async () => {
+    const { ctx, page } = await open();
+    await page.click('.tabs button[data-v="gewicht"]');
+    // Auf dem Handy tippt man 82,4 und nicht 82.4 – ein type="number"-Feld
+    // wirft das je nach Tastatur weg. Darum ein Textfeld mit num().
+    await page.fill('#wKg', '82,4');
+    await page.click('#wSave');
+    await page.waitForFunction(() => document.querySelector('#wHero').textContent.includes('82,4'));
+    const s = await gespeichert(page);
+    assert.equal(s.weights.length, 1);
+    assert.equal(s.weights[0].kg, 82.4, 'das Komma wird gelesen');
+    assert.match(s.weights[0].t, /^\d\d:\d\d$/, 'die Uhrzeit wird mitgeschrieben');
+    assert.equal(s.goals.weight, 82.4, 'das Körpergewicht in den Zielen zieht mit');
+
+    // Zweite Wägung am selben Tag ersetzt die erste, statt eine zweite anzulegen
+    await page.fill('#wKg', '81,9');
+    await page.click('#wSave');
+    await page.waitForFunction(() => document.querySelector('#wHero').textContent.includes('81,9'));
+    const s2 = await gespeichert(page);
+    assert.equal(s2.weights.length, 1, 'pro Tag ein Eintrag');
+    assert.equal(s2.weights[0].kg, 81.9);
+    await ctx.close();
+  });
+
+  await t.test('Gewicht: unmögliche Eingaben kommen nicht durch', async () => {
+    const { ctx, page } = await open();
+    await page.click('.tabs button[data-v="gewicht"]');
+    for (const unsinn of ['', 'achtzig', '4', '900', '-82']) {
+      await page.fill('#wKg', unsinn);
+      await page.click('#wSave');
+    }
+    assert.equal((await zustand(page)).weights.length, 0, 'nichts davon ist ein Gewicht');
+    assert.match(await page.textContent('#wHero'), /Noch kein Gewicht/);
+    await ctx.close();
+  });
+
+  await t.test('Gewicht: Kalenderwochen werden verglichen', async () => {
+    const { ctx, page } = await open();
+    // Zwei volle Wochen zurück, damit mindestens zwei Kalenderwochen entstehen.
+    const weights = [];
+    for (let i = 20; i >= 0; i--) weights.push({ d: tag(-i), t: '07:30', kg: 84 - (20 - i) * 0.1 });
+    await seed(page, { weights });
+    await page.click('.tabs button[data-v="gewicht"]');
+    await page.waitForSelector('#wWeeks .item');
+
+    const hero = await page.textContent('#wHero');
+    assert.match(hero, /im Schnitt/);
+    assert.match(hero, /abgenommen|zugenommen|gleich geblieben/);
+    assert.match(hero, /KW \d+/, 'die Vorwoche wird beim Namen genannt');
+    assert.ok(!/-0,0|−0,0/.test(hero), 'niemals „-0,0 kg“');
+
+    const wochen = await page.locator('#wWeeks .item').count();
+    assert.ok(wochen >= 3, `drei Wochen erwartet, ${wochen} gefunden`);
+    assert.match(await page.textContent('#wWeeks'), /läuft/, 'die laufende Woche ist markiert');
+    await ctx.close();
+  });
+
+  await t.test('Gewicht: Zeitraum-Knöpfe sind der Zoom', async () => {
+    const { ctx, page } = await open();
+    const weights = [];
+    for (let i = 300; i >= 0; i--) weights.push({ d: tag(-i), t: '07:30', kg: 90 - (300 - i) * 0.02 });
+    await seed(page, { weights });
+    await page.click('.tabs button[data-v="gewicht"]');
+    await page.waitForSelector('#wSvg');
+
+    await page.click('#wRange button[data-range="woche"]');
+    const nahe = await page.locator('#wSvg circle.dot').count();
+    assert.equal(nahe, 7, 'sieben Tage, sieben Punkte');
+
+    await page.click('#wRange button[data-range="jahr"]');
+    const fern = await page.locator('#wSvg circle.dot').count();
+    assert.equal(fern, 0, 'bei einem Jahr bleibt nur die Linie – sonst wäre es ein Band');
+    assert.ok(await page.locator('#wSvg polyline.lin').count() === 1, 'die Linie ist aber da');
+    assert.equal(await page.getAttribute('#wRange button[data-range="jahr"]', 'aria-pressed'), 'true');
+    await ctx.close();
+  });
+
+  await t.test('Gewicht: einen einzelnen Tag antippen, ändern und löschen', async () => {
+    const { ctx, page } = await open();
+    await seed(page, { weights: [
+      { d: tag(-4), t: '07:10', kg: 83.2 },
+      { d: tag(-2), t: '07:20', kg: 82.8 },
+      { d: tag(0), t: '07:30', kg: 82.4 },
+    ] });
+    await page.click('.tabs button[data-v="gewicht"]');
+    await page.click('#wRange button[data-range="woche"]');
+    await page.waitForSelector('#wSvg circle.dot');
+
+    // Links auf die Kurve tippen trifft die älteste Wägung. Vorher in den
+    // sichtbaren Bereich holen: boundingBox misst ab dem Fensterrand, und auf
+    // 740 px Höhe liegt die Kurve sonst darunter – der Klick ginge daneben.
+    await page.locator('#wSvg').scrollIntoViewIfNeeded();
+    const box = await page.locator('#wSvg').boundingBox();
+    await page.mouse.click(box.x + 2, box.y + box.height / 2);
+    await page.waitForSelector('#wPick [data-wedit]');
+    assert.match(await page.textContent('#wPick'), /83,2 kg/);
+
+    // Bearbeiten füllt das Formular
+    await page.click('#wPick [data-wedit]');
+    assert.equal(await page.inputValue('#wKg'), '83,2');
+    assert.equal(await page.inputValue('#wTime'), '07:10');
+    assert.match(await page.textContent('#wDateEcho'), /\d\d\.\d\d\.\d{4}/,
+      'der Tag steht ausgeschrieben da, egal welche Schreibweise das Feld benutzt');
+
+    // Geändert speichern – es bleiben drei Wägungen, nicht vier
+    await page.fill('#wKg', '83,9');
+    await page.click('#wSave');
+    await page.waitForFunction(() => window.__app.S().weights.some((w) => w.kg === 83.9));
+    let s = await gespeichert(page);
+    assert.equal(s.weights.length, 3, 'bearbeiten legt keinen vierten Eintrag an');
+
+    // Löschen
+    page.once('dialog', (d) => d.accept());
+    await page.click('#wPick [data-wdel]');
+    await page.waitForFunction(() => window.__app.S().weights.length === 2);
+    s = await gespeichert(page);
+    assert.equal(s.goals.weight, 82.4, 'nach dem Löschen gilt wieder die neueste verbliebene Wägung');
+    await ctx.close();
+  });
+
+  await t.test('Gewicht: ein Tag aus der Liste holt den Zeitraum nach', async () => {
+    const { ctx, page } = await open();
+    await seed(page, { weights: [{ d: tag(-60), t: '07:00', kg: 86 }, { d: tag(0), t: '07:00', kg: 82 }] });
+    await page.click('.tabs button[data-v="gewicht"]');
+    await page.click('#wRange button[data-range="woche"]');
+    // Der 60 Tage alte Tag liegt ausserhalb der Woche. Tippt man ihn in der
+    // Liste an, muss der Zeitraum mitwachsen – sonst verschwindet die Auswahl.
+    await page.click(`#wList [data-wsel="${tag(-60)}"]`);
+    await page.waitForSelector('#wPick [data-wedit]');
+    assert.match(await page.textContent('#wPick'), /86,0 kg/);
+    assert.equal(await page.getAttribute('#wRange button[data-range="qu"]', 'aria-pressed'), 'true',
+      '3 Monate ist der kleinste Zeitraum, der 60 Tage umfasst');
+    await ctx.close();
+  });
+
+  await t.test('Version und Sicherungs-Erinnerung stehen auf der Ziele-Seite', async () => {
+    const { ctx, page } = await open();
+    await page.click('.tabs button[data-v="ziele"]');
+    // Ohne Daten gibt es nichts zu verlieren, also auch nichts zu mahnen.
+    assert.equal((await page.textContent('#backupState')).trim(), '');
+    const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+    const version = /const VERSION\s*=\s*'([^']+)'/.exec(sw)[1];
+    assert.match(await page.textContent('#appVer'), new RegExp(`Base Camp ${version}\\b`),
+      'die angezeigte Version ist die des Service Workers');
+
+    await seed(page, { weights: [{ d: tag(0), t: '07:00', kg: 82 }], lastBackup: tag(-40) });
+    await page.click('.tabs button[data-v="ziele"]');
+    assert.match(await page.textContent('#backupState'), /vor 40 Tagen/);
+    assert.ok((await page.getAttribute('#backupState', 'class')).includes('warnline'),
+      'nach einem Monat wird der Hinweis farbig');
+
+    await seed(page, { weights: [{ d: tag(0), t: '07:00', kg: 82 }], lastBackup: tag(-3) });
+    await page.click('.tabs button[data-v="ziele"]');
+    assert.match(await page.textContent('#backupState'), /vor 3 Tagen/);
+    assert.ok(!(await page.getAttribute('#backupState', 'class')).includes('warnline'),
+      'frisch gesichert wird nicht gemahnt');
+    await ctx.close();
+  });
+
+  await t.test('Sichern merkt sich den Tag', async () => {
+    const { ctx, page } = await open();
+    await seed(page, { weights: [{ d: tag(0), t: '07:00', kg: 82 }], lastBackup: tag(-99) });
+    await page.click('.tabs button[data-v="ziele"]');
+    assert.match(await page.textContent('#backupState'), /vor 99 Tagen/);
+    const dl = page.waitForEvent('download');
+    await page.click('#exp');
+    await dl;
+    await page.waitForFunction(() => document.querySelector('#backupState').textContent.includes('heute'));
+    const s = await gespeichert(page);
+    assert.equal(s.lastBackup, await page.evaluate(() => window.__app.today()));
+    await ctx.close();
+  });
+
+  await t.test('Zuletzt benutzt: ein Tipp legt dieselbe Packung noch einmal an', async () => {
+    const { ctx, page } = await open();
+    await page.click('.tabs button[data-v="add"]');
+    assert.ok(await page.locator('#recentCard').isHidden(), 'ohne Vorgeschichte steht da nichts');
+
+    // Ein Produkt anlegen
+    await page.fill('#voiceIn', 'Skyr 450 g 1,99 Hofer');
+    await page.click('#voiceGo');
+    await page.waitForSelector('#ed[open]');
+    await page.click('#edSave');
+    await edZu(page);
+
+    await page.click('.tabs button[data-v="add"]');
+    await page.waitForSelector('#recent button');
+    assert.match(await page.textContent('#recent'), /Skyr/);
+
+    // Tippen: Editor öffnet sich mit denselben Werten, aber als neues Stück
+    await page.click('#recent button >> nth=0');
+    await page.waitForSelector('#ed[open]');
+    assert.equal(await page.inputValue('#fName'), 'Skyr');
+    assert.equal(await page.inputValue('#fQty'), '450');
+    assert.equal(await page.inputValue('#fPrice'), '1.99');
+    await page.click('#edSave');
+    await edZu(page);
+
+    const s = await gespeichert(page);
+    assert.equal(s.items.length, 2, 'zwei Packungen, nicht eine überschriebene');
+    assert.notEqual(s.items[0].id, s.items[1].id, 'und zwei verschiedene Nummern');
+    assert.equal(s.recent.length, 1, 'dieselbe Packung steht nur einmal im Schnellzugriff');
+    assert.ok(!('id' in s.recent[0]) || !s.recent[0].id,
+      'der Schnellzugriff schleppt keine alte Nummer mit');
+    await ctx.close();
+  });
+
+  await t.test('eine alte Sicherung ohne Gewichte lädt trotzdem', async () => {
+    const { ctx, page } = await open();
+    // So sah der Speicher vor diesem Umbau aus: keine weights, kein recent.
+    await seed(page, { items: [], list: [], prices: [], products: {},
+      goals: { prot: 160, kcal: 2600, carb: 300, fat: 80, sugar: 50, weight: 0 } });
+    await page.click('.tabs button[data-v="gewicht"]');
+    await page.waitForSelector('#wHero');
+    assert.match(await page.textContent('#wHero'), /Noch kein Gewicht/);
+    assert.match(await page.textContent('#wList'), /Noch nichts eingetragen/);
+    const s = await zustand(page);
+    assert.deepEqual(s.weights, [], 'sanitize ergaenzt die fehlenden Felder beim Laden');
+    assert.deepEqual(s.recent, []);
+    await ctx.close();
+  });
+
+  await t.test('kaputte Gewichte aus einer fremden Datei fliegen raus', async () => {
+    const { ctx, page } = await open();
+    await seed(page, { weights: [
+      { d: tag(0), kg: 82.4, t: '07:00' },
+      { d: '2026-02-30', kg: 80 }, { d: 'irgendwann', kg: 80 },
+      { d: tag(-1), kg: 2 }, { d: tag(-2), kg: 5000 },
+      null, 'bloedsinn', { d: tag(-3), kg: 81, t: '99:99' },
+    ] });
+    await page.click('.tabs button[data-v="gewicht"]');
+    const s = await zustand(page);
+    assert.deepEqual(s.weights.map((w) => w.kg), [81, 82.4], 'nur die zwei möglichen bleiben');
+    assert.equal(s.weights[0].t, '', 'die unmögliche Uhrzeit fällt weg, der Eintrag bleibt');
+    await ctx.close();
+  });
+
+  await t.test('sechs Knöpfe unten, und jeder führt irgendwohin', async () => {
+    const { ctx, page } = await open();
+    const tabs = await page.locator('.tabs button').evaluateAll(
+      (bs) => bs.map((b) => ({ v: b.dataset.v, text: b.textContent.trim() })));
+    assert.deepEqual(tabs.map((x) => x.v), ['heute', 'vorrat', 'add', 'einkauf', 'gewicht', 'ziele']);
+    for (const { v } of tabs) {
+      await page.click(`.tabs button[data-v="${v}"]`);
+      assert.ok(await page.locator(`#v-${v}`).isVisible(), `${v} wird sichtbar`);
+      assert.equal(await page.getAttribute(`.tabs button[data-v="${v}"]`, 'aria-current'), 'page');
+      // Und nach dem Neuladen muss derselbe Bereich wieder dastehen. Steht er
+      // nicht in der Startliste, faellt die App wortlos auf „Heute“ zurueck.
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => !!window.__app);
+      assert.ok(await page.locator(`#v-${v}`).isVisible(),
+        `nach dem Neuladen steht ${v} nicht mehr da – fehlt der Bereich in VIEWS?`);
+    }
     await ctx.close();
   });
 

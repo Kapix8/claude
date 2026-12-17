@@ -18,8 +18,14 @@ Alle Daten bleiben auf dem Gerät.
 - **Mahlzeiten** – die Tagesportionen nach Frühstück, Mittag, Abend und Snack.
 - **Einkaufsliste** mit geschätzter Summe pro Geschäft (Vorarlberg und Kaufland
   Lindau). Eigene eingetragene Preise ersetzen die Schätzung.
+- **Gewicht** – ein Eintrag pro Tag mit Uhrzeit, Kurve über Woche bis Gesamt,
+  und je Kalenderwoche (ISO 8601) der Durchschnitt im Vergleich zur letzten
+  Woche, in der etwas steht.
+- **Zuletzt benutzt** – die sechs zuletzt gespeicherten Produkte als
+  Schnellzugriff beim Hinzufügen.
 - **Speichern** nur im Browser (`localStorage`), Sichern und Wiederherstellen
-  als JSON-Datei.
+  als JSON-Datei. Unter „Ziele“ stehen die laufende Version und wie lange die
+  letzte Sicherung her ist.
 
 ## Dateien
 
@@ -102,7 +108,7 @@ Danach startet die App ohne Browserleiste und funktioniert auch ohne Internet.
 
 | | ohne Internet |
 | --- | --- |
-| App öffnen, Vorrat, Tagesansicht, Einkaufsliste, Ziele | ✅ |
+| App öffnen, Vorrat, Tagesansicht, Einkaufsliste, Gewicht, Ziele | ✅ |
 | Barcode **scannen** (die Nummer lesen) | ✅ nach dem ersten Mal |
 | Nährwerte zu einem **neuen** Barcode holen | ❌ braucht Open Food Facts |
 | Barcode, der schon einmal gescannt wurde | ✅ wird im Gerät gemerkt |
