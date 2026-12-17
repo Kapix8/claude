@@ -63,6 +63,9 @@ test('Live-Scan mit eingebauter Barcode-Erkennung (Android)', { skip: !chromium,
   const browser = await chromium.launch({
     args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
   });
+  // Platzt etwas ausserhalb eines Untertests, muss der Browser trotzdem
+  // zugehen – sonst haengt node --test am offenen Browser statt zu scheitern.
+  t.after(async () => { await browser.close().catch(() => {}); srv.close() });
   const errors = [];
 
   /**
@@ -215,6 +218,4 @@ test('Live-Scan mit eingebauter Barcode-Erkennung (Android)', { skip: !chromium,
     assert.deepEqual(errors, [], 'Skriptfehler:\n' + errors.join('\n'));
   });
 
-  await browser.close();
-  srv.close();
 });

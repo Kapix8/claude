@@ -50,6 +50,9 @@ const LANG = 'Bio-Vollkorn-Haferflocken zart gewalzt aus österreichischem Anbau
 test('Oberfläche unter Last', { skip: !chromium, concurrency: false }, async (t) => {
   const { srv, url } = await startServer();
   const browser = await chromium.launch();
+  // Platzt etwas ausserhalb eines Untertests, muss der Browser trotzdem
+  // zugehen – sonst haengt node --test am offenen Browser statt zu scheitern.
+  t.after(async () => { await browser.close().catch(() => {}); srv.close() });
   const errors = [];
 
   async function open(opts = {}) {
@@ -307,6 +310,4 @@ test('Oberfläche unter Last', { skip: !chromium, concurrency: false }, async (t
     assert.deepEqual(errors, [], 'Skriptfehler:\n' + errors.join('\n'));
   });
 
-  await browser.close();
-  srv.close();
 });

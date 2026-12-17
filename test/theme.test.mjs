@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { core } from './core.mjs';
 
 const { hexNorm, hexToHsl, hslToHex, kontrast, luminanz, lesbarAuf,
-  themePalette, pruefePalette, themeSanitize, THEME_STD, PALETTE, FREIE_FARBEN } = core;
+  themePalette, pruefePalette, themeSanitize, THEME_STD, PALETTE } = core;
 
 test('Farbcodes lesen und schreiben', () => {
   assert.equal(hexNorm('#004225'), '#004225');
@@ -139,76 +139,29 @@ test('die gewählte Farbe bleibt als Farbe erkennbar', () => {
   }
 });
 
-test('alle Farben einzeln: die Vorgaben werden genau übernommen', () => {
-  const eigen = { bg: '#101010', card: '#1c1c1c', ink: '#f0f0f0', mute: '#a0a0a0',
-    line: '#333333', acc: '#2266cc', gold: '#ddaa33', brand: '#112244', hero: '#112244',
-    warn: '#ffaa00' };
-  const p = themePalette({ ...THEME_STD, full: true, colors: eigen }, 'light');
-  for (const [k, v] of Object.entries(eigen)) {
-    assert.equal(p[k], v, `--${k} wurde verändert`);
-  }
-  assert.deepEqual(pruefePalette(p), [], 'diese Zusammenstellung ist lesbar');
-  // Die abgeleiteten Farben müssen trotzdem passen
-  assert.ok(kontrast(p['on-acc'], p.acc) >= 4.4);
-  assert.ok(kontrast(p['hero-ink'], p.hero) >= 4.4);
-});
-
-test('alle Farben einzeln: eine schlechte Wahl wird gemeldet, nicht verschwiegen', () => {
-  const p = themePalette({ ...THEME_STD, full: true,
-    colors: { bg: '#000000', ink: '#111111', card: '#050505', mute: '#0a0a0a' } }, 'light');
-  const f = pruefePalette(p);
-  assert.ok(f.length >= 2, 'schwarze Schrift auf schwarzem Grund muss auffallen');
-  assert.ok(f.some((x) => x.vorn === 'ink'), 'die Schrift selbst wird genannt');
-});
-
-// Unter „alle einzeln“ gelten die Farben woertlich – auch der Akzent. Die App
-// darf ihn nicht im Stillen verschieben, nur damit die Pruefung schweigt:
-// gemeldet, nicht verschwiegen, und die Korrektur auf Knopfdruck.
-test('alle Farben einzeln: ein unlesbarer Akzent wird gemeldet, nicht korrigiert', () => {
-  const frei = {};
-  for (const [k] of FREIE_FARBEN) frei[k] = PALETTE.light[k];
-  frei.hero = '#ffaa00';
-  frei.gold = '#ffcc00';
-  const p = themePalette({ ...THEME_STD, full: true, colors: frei }, 'light');
-  assert.equal(p['hero-gold'], '#ffcc00',
-    'der gewaehlte Akzent steht woertlich da, ungeschoben');
-  const f = pruefePalette(p);
-  assert.ok(f.some((x) => x.vorn === 'hero-gold' && x.hinten === 'hero'),
-    `Gelb auf Gelb muss auffallen – gemeldet wurde: ${JSON.stringify(f)}`);
-});
-
 test('themeSanitize lässt nur durch, was eine Farbe ist', () => {
   assert.deepEqual(themeSanitize(null), THEME_STD);
   assert.deepEqual(themeSanitize('kaputt'), THEME_STD);
   assert.deepEqual(themeSanitize({ main: 'url(evil)', acc: 'x' }), THEME_STD,
     'unlesbare Werte fallen auf den Standard zurück');
 
+  // Aus einem alten Speicherstand bleiben Hintergrund, Balken und Hell/Dunkel
+  // erhalten; die zehn Einzelfarben fallen weg, weil es sie nicht mehr gibt.
   const t = themeSanitize({ main: '#ABC', acc: 'def', mode: 'dark', full: true,
     colors: { bg: '#123456', böse: '#ffffff', ink: 'expression(x)' } });
   assert.equal(t.main, '#aabbcc');
   assert.equal(t.acc, '#ddeeff');
   assert.equal(t.mode, 'dark');
-  assert.deepEqual(t.colors, { bg: '#123456' }, 'nur bekannte Namen, nur echte Farben');
+  assert.deepEqual(Object.keys(t).sort(), ['acc', 'main', 'mode'],
+    'mehr als diese drei Felder gibt es nicht mehr');
 
   assert.equal(themeSanitize({ mode: 'bunt' }).mode, 'auto', 'unbekannter Modus wird auto');
-  assert.equal(themeSanitize({ full: 'ja' }).full, false, 'full ist nur echt true');
-  assert.equal(themeSanitize({ full: true, colors: null }).full, false,
-    'ohne eigene Farben gibt es die ausführliche Ansicht nicht');
   // Ein Angriff über eine Sicherungsdatei darf nichts in das Blatt schreiben
   for (const böse of ['#fff;}</style><script>alert(1)</script>', 'red;background:url(//x)',
     '#004225 !important']) {
     assert.equal(themeSanitize({ main: böse }).main, THEME_STD.main, `${böse} muss abprallen`);
   }
-  assert.equal(themeSanitize({ colors: { bg: '__proto__' } }).colors, null);
   assert.equal(({}).polluted, undefined, 'kein Prototyp beschädigt');
-});
-
-test('FREIE_FARBEN deckt sich mit dem, was die Palette kennt', () => {
-  const p = PALETTE.light;
-  for (const [k, name] of FREIE_FARBEN) {
-    assert.ok(k in p, `--${k} gibt es in der Palette nicht`);
-    assert.ok(name && name.length > 2, `${k} braucht einen lesbaren Namen`);
-  }
 });
 
 test('luminanz liefert bekannte Werte', () => {

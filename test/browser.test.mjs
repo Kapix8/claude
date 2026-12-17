@@ -40,6 +40,9 @@ function startServer() {
 test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t) => {
   const { srv, url } = await startServer();
   const browser = await chromium.launch();
+  // Platzt etwas ausserhalb eines Untertests, muss der Browser trotzdem
+  // zugehen – sonst haengt node --test am offenen Browser statt zu scheitern.
+  t.after(async () => { await browser.close().catch(() => {}); srv.close() });
   const errors = [];
 
   /**
@@ -766,10 +769,10 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     const wert = new RegExp(/var wert=\/(\^.*?)\/i;/.exec(kopf)[1], 'i');
 
     const faelle = [
-      ['Standard', { main: '#004225', acc: '#e8c14a', mode: 'auto', full: false, colors: null }],
-      ['eigene Farben', { main: '#4a2b5c', acc: '#ff9e6d', mode: 'auto', full: false, colors: null }],
-      ['fest hell', { main: '#2c0042', acc: '#e8c14a', mode: 'light', full: false, colors: null }],
-      ['fest dunkel', { main: '#ff4f00', acc: '#14b8b8', mode: 'dark', full: false, colors: null }],
+      ['Standard', { main: '#004225', acc: '#e8c14a', mode: 'auto' }],
+      ['eigene Farben', { main: '#4a2b5c', acc: '#ff9e6d', mode: 'auto' }],
+      ['fest hell', { main: '#2c0042', acc: '#e8c14a', mode: 'light' }],
+      ['fest dunkel', { main: '#ff4f00', acc: '#14b8b8', mode: 'dark' }],
     ];
     for (const dunkel of [false, true]) {
       for (const [name, theme] of faelle) {
@@ -804,7 +807,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
 
     await page.evaluate(() => {
       const a = window.__app, s = a.S();
-      s.theme = { main: '#2c0042', acc: '#e8c14a', mode: 'auto', full: false, colors: null };
+      s.theme = { main: '#2c0042', acc: '#e8c14a', mode: 'auto' };
       a.setS(s);
     });
     const violett = await kopfFarbe();
@@ -813,7 +816,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     // Eine echte Sicherungsdatei über den echten Knopf einlesen – nicht über
     // window.__app, sonst prüft der Test den Pfad gar nicht, um den es geht.
     const sicherung = JSON.parse(await page.evaluate(() => JSON.stringify(window.__app.S())));
-    sicherung.theme = { main: '#004225', acc: '#e8c14a', mode: 'auto', full: false, colors: null };
+    sicherung.theme = { main: '#004225', acc: '#e8c14a', mode: 'auto' };
     const datei = path.join(os.tmpdir(), `basislager-test-${process.pid}.json`);
     fs.writeFileSync(datei, JSON.stringify(sicherung));
     await page.setInputFiles('#imp', datei);
@@ -827,7 +830,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     // Und „Alles löschen“ (zweimal tippen) muss ebenfalls sofort zurückfärben
     await page.evaluate(() => {
       const a = window.__app, s = a.S();
-      s.theme = { main: '#2c0042', acc: '#e8c14a', mode: 'auto', full: false, colors: null };
+      s.theme = { main: '#2c0042', acc: '#e8c14a', mode: 'auto' };
       a.setS(s);
     });
     assert.notEqual(await kopfFarbe(), 'rgb(0, 66, 37)', 'wieder eine eigene Farbe');
@@ -839,40 +842,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.close();
   });
 
-  // Die Lesbarkeitswarnung muss auch an der Akzentfarbe greifen, und
-  // „Anpassen“ muss sie wirklich aufloesen – an der Stellschraube, die es
-  // gibt. Der beanstandete Name (hero-gold) ist keine der zehn einzelnen
-  // Farben; gedreht werden muss am Akzent.
-  await t.test('Anpassen loest auch eine Warnung an der Akzentfarbe', async () => {
-    const { ctx, page } = await open();
-    await page.click('#cogBtn');
-    await page.click('[data-cmode="full"]');
-    const namen = await page.locator('#picks .pick .nm').allTextContents();
-    const setze = async (feld, wert) => {
-      const i = namen.findIndex((t) => t.trim() === feld);
-      assert.ok(i >= 0, `das Feld „${feld}“ gibt es`);
-      const f = page.locator('#picks .pick').nth(i).locator('input[type=text]');
-      await f.fill(wert); await f.dispatchEvent('input');
-      return f;
-    };
-    await setze('Datenkarte', '#ffaa00');
-    const gold = await setze('Akzent', '#ffcc00');
-    const w = page.locator('#setupWarn');
-    await w.waitFor({ state: 'visible', timeout: 3000 });
-    const text = (await w.textContent()).replace(/\s+/g, ' ');
-    assert.match(text, /Zahl und Wochenbalken/,
-      `die Akzentfarbe wird benannt – stand da: ${text.slice(0, 160)}`);
-
-    await page.click('#warnFix');
-    await page.waitForTimeout(400);
-    assert.ok(await w.isHidden(),
-      `nach „Anpassen“ ist die Warnung weg – stand noch: ${(await w.textContent()).slice(0, 160)}`);
-    assert.notEqual(await gold.inputValue(), '#ffcc00',
-      'und zwar, weil der Akzent verschoben wurde, nicht die Datenkarte');
-    await ctx.close();
-  });
-
-  // Im einfachen Modus rechnet die App die Palette selbst aus und weicht dabei
+  // Die App rechnet die ganze Oberflaeche aus zwei Farben und weicht dabei
   // manchmal von der Wahl ab. Dann zeigt das Vorschaufeld etwas anderes als
   // die App – das muss sie sagen, nicht stumm tun.
   await t.test('die App sagt es, wenn sie eine Farbe anders malt', async () => {
@@ -885,7 +855,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     const text = (await w.textContent()).replace(/\s+/g, ' ');
     assert.match(text, /So sieht es in der App aus/,
       `ruhiger Hinweis statt Alarm – stand da: ${text.slice(0, 160)}`);
-    assert.match(text, /Alle einzeln/, 'und der Ausweg wird genannt');
+    assert.match(text, /lesbar/, 'und es steht dabei, warum');
     await ctx.close();
   });
 
@@ -943,10 +913,141 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.close();
   });
 
+  // Das durchgaengige Format: Gleiches steht ueberall als eine Zeile mit „xN“
+  // da – im Vorrat, auf Heute und in jeder Mahlzeitenkarte. Und jede Stelle
+  // klappt fuer sich auf: Unter Fruehstueck aufzumachen darf die Tagesliste
+  // nicht mit aufreissen.
+  await t.test('Heute und die Mahlzeiten fassen Gleiches genauso zusammen', async () => {
+    const { ctx, page } = await open();
+    await page.evaluate(() => {
+      const a = window.__app, s = a.S();
+      const becher = (id) => ({ id, name: 'Skyr', qty: 500, unit: 'g', piece: 0, price: 1.19,
+        store: 'Hofer', per: 1, portion: 150, start: a.today(), meal: ['f'],
+        n: { kcal: 63, prot: 11, carb: 4, sugar: 4, fat: 0.2, fiber: 0 } });
+      s.items = [becher('b1'), becher('b2'), becher('b3'), becher('b4'), becher('b5'),
+        { id: 'h', name: 'Haferflocken', qty: 1000, unit: 'g', piece: 0, price: 1.29, store: 'Spar',
+          per: 1, portion: 80, start: a.today(), meal: ['f'],
+          n: { kcal: 370, prot: 13, carb: 60, sugar: 1, fat: 7, fiber: 10 } }];
+      a.setS(s);
+    });
+    await page.click('.tabs button[data-v="heute"]');
+
+    // Tagesliste: eine Zeile statt fuenf
+    assert.equal(await page.locator('#dayItems .item').count(), 2,
+      'fuenf gleiche Becher und die Haferflocken sind zwei Zeilen');
+    const tag = page.locator('#dayItems .item[data-grp]');
+    assert.equal(await tag.count(), 1);
+    assert.match(await tag.locator('.pill.zahl').textContent(), /×5/);
+    assert.match((await tag.locator('.tx > span').textContent()).replace(/\s+/g, ' '),
+      /5× 150 g = 750 g/, 'und sie rechnet vor, woher die Menge kommt');
+
+    // Fruehstueckskarte: dasselbe Format
+    const fr = page.locator('#meals .card').first();
+    assert.match(await fr.locator('h3').textContent(), /Frühstück/);
+    assert.equal(await fr.locator('.item').count(), 2);
+    assert.match(await fr.locator('.item[data-grp] .pill.zahl').textContent(), /×5/);
+
+    // Unter Fruehstueck aufklappen – die Tagesliste bleibt zu
+    await fr.locator('.item[data-grp]').click();
+    assert.equal(await fr.locator('.item.sub').count(), 5, 'fuenf Packungen darunter');
+    assert.equal(await page.locator('#dayItems .item.sub').count(), 0,
+      'die Tagesliste klappt nicht mit auf');
+    assert.match(await fr.locator('.item.sub').first().textContent(), /1\. Packung/);
+
+    // und von dort aus laesst sich eine einzelne Packung bearbeiten
+    await fr.locator('.item.sub').nth(2).click();
+    await page.waitForSelector('#ed[open]');
+    assert.equal(await page.inputValue('#fName'), 'Skyr');
+    await page.click('#edClose');
+    await ctx.close();
+  });
+
+  // DER Fehler, der es bis aufs Handy geschafft hat: Eigene Farben waren nach
+  // jedem Neustart wieder weg – aber nur im Dunkelmodus. Das Farbblatt wurde
+  // vom Kopf-Skript VOR dem eingebauten angelegt, und dessen @media-Regel für
+  // den Dunkelmodus gewann dann bei gleicher Stärke. Sichtbar war nur noch die
+  // Statusleiste des Handys, die aus einem Meta-Tag kommt.
+  // Jede Prüfung davor lief mit leerem Speicher und hat das nie gesehen.
+  await t.test('eigene Farben überleben den Neustart, hell wie dunkel', async () => {
+    for (const schema of ['light', 'dark']) {
+      const { ctx, page } = await open({ colorScheme: schema });
+      await page.evaluate(() => {
+        const a = window.__app, s = a.S();
+        s.theme = { main: '#c62828', acc: '#1565c0', mode: 'auto' };
+        a.setS(s);
+      });
+      const kopf = () => page.evaluate(() =>
+        getComputedStyle(document.querySelector('.top')).backgroundColor);
+      const vorher = await kopf();
+      assert.notEqual(vorher, 'rgb(0, 66, 37)', `${schema}: die eigene Farbe steht erst mal`);
+
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForFunction(() => !!window.__app);
+      assert.equal(await kopf(), vorher,
+        `${schema}: nach dem Neustart steht sie immer noch da`);
+
+      // und auch wirklich das eigene Blatt, nicht zufällig dieselbe Farbe
+      const v = await page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue('--brand').trim());
+      assert.equal(v.toLowerCase(), '#c72828', `${schema}: --brand kommt aus der eigenen Wahl`);
+      await ctx.close();
+    }
+  });
+
+  // Auf dem Handy liegt schon ein Speicherstand aus der Fassung mit zehn
+  // Einzelfarben. Der muss ohne Datenverlust auf zwei Regler zurückfallen:
+  // Hintergrund und Balken hat die App immer mitgeführt, die zehn Einzelwerte
+  // gibt es nicht mehr. Dazu steht dort noch ein Farbblatt im alten Format
+  // (einfaches :root), das im Dunkelmodus verlieren würde – auch das muss die
+  // App im Vorbeigehen auf die stärkere Form heben.
+  await t.test('ein alter Speicherstand faellt sauber auf zwei Regler zurueck', async () => {
+    const { ctx, page } = await open({ colorScheme: 'dark' });
+    await page.evaluate(() => {
+      localStorage.setItem('einkaufProtein.v1', JSON.stringify({
+        items: [], list: [], prices: [], goals: { prot: 150, kcal: 2400, carb: 250, fat: 80, sugar: 50, weight: 0 },
+        theme: {
+          main: '#c62828', acc: '#1565c0', mode: 'auto', full: true,
+          colors: { bg: '#000000', card: '#050505', ink: '#111111', hero: '#112244' },
+        },
+      }));
+      localStorage.setItem('basislager.themeCss.v1',
+        ':root{color-scheme:light dark;--bg:#000000;--brand:#112244}');
+    });
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => !!window.__app);
+
+    const hole = (n) => page.evaluate((k) =>
+      getComputedStyle(document.documentElement).getPropertyValue(k).trim(), n);
+    assert.equal((await hole('--brand')).toLowerCase(), '#c72828',
+      'der gewaehlte Hintergrund gilt weiter');
+    assert.notEqual((await hole('--bg')).toLowerCase(), '#000000',
+      'die alten Einzelfarben sind weg, die Seite wird neu gerechnet');
+    assert.deepEqual(await page.evaluate(() => Object.keys(window.__app.S().theme).sort()),
+      ['acc', 'main', 'mode'], 'im Speicher stehen nur noch die drei Felder');
+
+    await page.click('#cogBtn');
+    await page.waitForSelector('#setup[open]');
+    assert.deepEqual(
+      (await page.locator('#picks .pick .nm').allTextContents()).map((x) => x.trim()),
+      ['Hintergrund', 'Balken und Zahlen'], 'und genau zwei Regler');
+
+    // Und jetzt genau die Geste, die am Handy nichts bewirkt hat: Farbe
+    // waehlen, unten auf „Fertig“ – das muss SOFORT zu sehen sein. Genau hier
+    // lag der Fehler: Das Farbblatt stand beim Laden vor dem eingebauten, und
+    // dessen Dunkelmodus-Regel gewann. Sichtbar wurde nur die Statusleiste.
+    const feld = page.locator('#picks .pick').first().locator('input[type=text]');
+    await feld.fill('#1d4ed8');
+    await feld.dispatchEvent('input');
+    await page.click('#setupDone');
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() =>
+      getComputedStyle(document.querySelector('.top')).backgroundColor),
+    'rgb(29, 78, 216)', 'nach „Fertig“ ist die Kopfleiste wirklich blau');
+    await ctx.close();
+  });
+
   await t.test('insgesamt keine Skriptfehler', () => {
     assert.deepEqual(errors, [], 'Skriptfehler:\n' + errors.join('\n'));
   });
 
-  await browser.close();
-  srv.close();
 });

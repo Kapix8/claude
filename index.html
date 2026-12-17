@@ -31,7 +31,13 @@
   try{
     var roh=localStorage.getItem('basislager.themeCss.v1');
     if(!roh) return;
-    var m=/^:root\{color-scheme:(light dark|light|dark);(.*)\}$/.exec(roh);
+    // :root:root ist derselbe Treffer wie :root, zaehlt aber doppelt. Das ist
+    // noetig, weil das eingebaute Blatt eine @media-Regel fuer den Dunkelmodus
+    // hat: stuende hier nur :root, gewaenne im Dunkeln das eingebaute Gruen,
+    // und die eigene Farbe waere nach jedem Neustart wieder weg.
+    // Alte Speicherstaende stehen noch mit einfachem :root da – die werden
+    // gelesen, aber immer in der staerkeren Form zurueckgeschrieben.
+    var m=/^:root(?::root)?\{color-scheme:(light dark|light|dark);(.*)\}$/.exec(roh);
     if(!m) return;
     var erlaubt=/^--(bg|card|ink|mute|line|acc|acc-t|acc2|gold|gold-t|brand|hero|hero-ink|hero-mute|on-acc|on-brand|hero-gold|hero-track|hero-ring|over|warn|bad)$/;
     var wert=/^(#[0-9a-f]{6}|rgba\(\d{1,3},\d{1,3},\d{1,3},\.\d{1,3}\))$/i;
@@ -48,7 +54,7 @@
     if(!raus.length) return;
     var el=document.createElement('style');
     el.id='themeCss';
-    el.textContent=':root{color-scheme:'+m[1]+';'+raus.join(';')+'}';
+    el.textContent=':root:root{color-scheme:'+m[1]+';'+raus.join(';')+'}';
     document.head.appendChild(el);
     var mt=document.querySelector('meta[name=theme-color]');
     for(var j=0;j<raus.length;j++) if(raus[j].indexOf('--brand:')===0&&mt) mt.setAttribute('content',raus[j].slice(8));
@@ -205,7 +211,10 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .item .tx span{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
 .item .pr{text-align:right;font-size:14px;flex:none}
 .item .pr b{display:block;color:var(--gold-t);font-size:16px}
-.pill.zahl,.item .tx .pill.zahl{background:var(--acc);color:var(--on-acc);font-weight:700}
+/* Die Anzahl darf nicht aussehen wie das Status-Abzeichen daneben, sonst
+   liest man „×5“ als Zustand. Blasse Akzentfläche mit Akzentschrift – ein
+   Paar, dessen Lesbarkeit die Palette ohnehin zusichert. */
+.pill.zahl,.item .tx .pill.zahl{background:var(--acc2);color:var(--gold-t);font-weight:700}
 .pfeil{width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);
   transform:rotate(45deg) translate(-3px,-3px);flex:none;align-self:center}
 .item.grp.auf .pfeil{transform:rotate(225deg) translate(-2px,-2px)}
@@ -504,10 +513,6 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
     <div class="row" style="margin-bottom:14px"><button type="button" class="sm" id="setupReset">Zurück auf Grün und Gold</button></div>
 
     <fieldset class="fs"><legend>Farben</legend>
-      <div class="seg" role="group" aria-label="Wie viele Farben">
-        <button type="button" class="sm" data-cmode="simple" aria-pressed="true">Hauptfarbe + Akzent</button>
-        <button type="button" class="sm" data-cmode="full" aria-pressed="false">Alle einzeln</button>
-      </div>
       <div id="picks"></div>
       <p class="mute" id="picksHint" style="margin:4px 0 0"></p>
     </fieldset>
@@ -867,7 +872,7 @@ function flaecheMitSchrift(farbe,grund,minGrund,minSchrift){
   return erst;
 }
 
-const THEME_STD={main:'#004225',acc:'#e8c14a',mode:'auto',full:false,colors:null};
+const THEME_STD={main:'#004225',acc:'#e8c14a',mode:'auto'};
 
 /** Die eingebauten Paletten – Wort für Wort die Werte aus dem Blatt oben,
     damit „Zurück auf Grün und Gold“ wirklich dorthin zurückführt. */
@@ -886,27 +891,7 @@ const PALETTE={
     'hero-ring':'rgba(255,255,255,.22)',over:'#ffb4a2',warn:'#fbbf24',bad:'#fca5a5'},
 };
 
-/** Die Farben, die der Benutzer in der ausführlichen Ansicht selbst setzt.
-    Alles andere wird daraus abgeleitet. */
-const FREIE_FARBEN=[
-  ['bg','Seite'],['card','Karten'],['ink','Schrift'],['mute','Graue Schrift'],
-  ['line','Linien'],['acc','Knöpfe'],['gold','Akzent'],['brand','Kopfleiste'],
-  ['hero','Datenkarte'],['warn','Warnung'],
-];
-
 /** Die Paare, die lesbar sein müssen: [vorn, hinten, mindestens, wofür]. */
-/** Welche einzeln setzbare Farbe hinter einer abgeleiteten steckt. Wird die
-    abgeleitete beanstandet, muss „Anpassen“ an der Stellschraube drehen, die
-    es wirklich gibt – nicht an der Karte, nur weil die zufällig im Paar steht. */
-const ABGELEITET={'hero-gold':'gold','gold-t':'gold','acc2':'gold','acc-t':'acc',
-  'on-acc':'acc','on-brand':'brand','hero-ink':'hero','hero-mute':'hero',
-  'hero-track':'hero','hero-ring':'hero'};
-function freierSchluessel(k){
-  if(FREIE_FARBEN.some(([f])=>f===k)) return k;
-  const z=ABGELEITET[k];
-  return z&&FREIE_FARBEN.some(([f])=>f===z) ? z : null;
-}
-
 const PAARE=[
   ['ink','bg',4.5,'Text auf der Seite'],
   ['ink','card',4.5,'Text auf einer Karte'],
@@ -1002,40 +987,12 @@ function paletteAus(main,acc,schema){
   };
 }
 
-/** Aus den vom Benutzer einzeln gesetzten Farben eine vollständige Palette. */
-function paletteAusFreien(c){
-  const g=(k,f)=>hexNorm(c&&c[k])||f;
-  const bg=g('bg','#ffffff'), card=g('card','#f3f6f4'), ink=g('ink','#0d1512');
-  const line=g('line','#d4ded8'), acc=g('acc','#004225'), gold=g('gold','#e8c14a');
-  const brand=g('brand','#004225'), hero=g('hero','#004225'), warn=g('warn','#8a4b00');
-  const mute=g('mute','#5a6661');
-  const aufHell=luminanz(hero)>0.35;
-  const sp=spurFuer(hero,gold);
-  const acc2frei=sicherAuf(hslToHex(hexToHsl(gold).h,Math.min(hexToHsl(gold).s,70),luminanz(bg)>0.35?90:16),ink,4.5);
-  return {
-    bg,card,ink,mute,line,acc,gold,brand,hero,warn,
-    'acc-t':sicherAuf(acc,card,4.5),
-    'gold-t':sicherAufBeiden(gold,card,acc2frei,4.5),
-    acc2:acc2frei,
-    'hero-ink':lesbarAuf(hero),
-    'hero-mute':sicherAuf(hslToHex(hexToHsl(hero).h,20,aufHell?30:80),hero,4.5),
-    'on-acc':lesbarAuf(acc),'on-brand':lesbarAuf(brand),
-    // Hier NICHT korrigieren: Unter „alle einzeln“ gilt die Wahl wörtlich,
-    // und was nicht lesbar ist, soll gemeldet werden statt heimlich zu
-    // verrutschen. Die Korrektur bietet der Dialog an, auf Knopfdruck.
-    'hero-gold':gold,
-    'hero-track':sp.track,'hero-ring':sp.ring,
-    over:sicherAuf(hslToHex(14,85,aufHell?45:72),hero,3),
-    bad:sicherAuf(hslToHex(0,72,luminanz(card)>0.35?42:75),card,4.5),
-  };
-}
 
 /** Die Palette für ein Thema und ein Farbschema. Steht alles auf Standard,
     kommen die eingebauten Werte unverändert zurück. */
 function themePalette(theme,schema){
   const t={...THEME_STD,...(theme||{})};
   const s=schema==='dark'?'dark':'light';
-  if(t.full&&t.colors) return paletteAusFreien(t.colors);
   const m=hexNorm(t.main)||THEME_STD.main, a=hexNorm(t.acc)||THEME_STD.acc;
   if(m===THEME_STD.main&&a===THEME_STD.acc) return {...PALETTE[s]};
   return paletteAus(m,a,s);
@@ -1048,13 +1005,10 @@ function themeSanitize(o){
   t.main=hexNorm(o.main)||THEME_STD.main;
   t.acc=hexNorm(o.acc)||THEME_STD.acc;
   t.mode=['auto','light','dark'].includes(o.mode)?o.mode:'auto';
-  t.full=o.full===true;
-  if(o.colors&&typeof o.colors==='object'&&!Array.isArray(o.colors)){
-    const c={};
-    for(const [k] of FREIE_FARBEN){ const v=hexNorm(o.colors[k]); if(v) c[k]=v }
-    t.colors=Object.keys(c).length?c:null;
-  } else t.colors=null;
-  if(t.full&&!t.colors) t.full=false;
+  // Frühere Fassungen konnten zehn Farben einzeln setzen. Das war zu viel des
+  // Guten; es gibt jetzt nur noch Hintergrund und Balken. Gespeicherte
+  // Einzelfarben werden darum stillschweigend fallen gelassen – Hintergrund
+  // und Balken hat die App ohnehin immer mitgeführt.
   return t;
 }
 
@@ -1393,13 +1347,17 @@ function vorratSchluessel(it){
 }
 /** Die Eintraege zu Gruppen bündeln, in der Reihenfolge, in der sie kommen.
     Jede Gruppe: {key, items}. Eine Gruppe mit einem einzigen Eintrag bleibt
-    eine Gruppe – die Anzeige stellt sie dann einfach wie bisher dar. */
-function vorratGruppen(items){
+    eine Gruppe – die Anzeige stellt sie dann einfach wie bisher dar.
+    `hol` zieht aus einem Eintrag das Produkt heraus; ohne Angabe ist der
+    Eintrag selbst das Produkt. So läuft dieselbe Regel über den Vorrat
+    (Produkte) wie über Heute und die Mahlzeiten (Portionen mit Produkt
+    daran) – ein Format, nicht drei. */
+function vorratGruppen(liste,hol){
   const nach=new Map();
-  for(const it of (items||[])){
-    const k=vorratSchluessel(it);
-    if(nach.has(k)) nach.get(k).items.push(it);
-    else nach.set(k,{key:k,items:[it]});
+  for(const e of (liste||[])){
+    const k=vorratSchluessel(hol?hol(e):e);
+    if(nach.has(k)) nach.get(k).items.push(e);
+    else nach.set(k,{key:k,items:[e]});
   }
   return [...nach.values()];
 }
@@ -1476,12 +1434,17 @@ function themeCss(t){
   // color-scheme steuert, wie der Browser Eingabefelder, Regler und die
   // Bildlaufleiste zeichnet. Bei fester Wahl muss er mitziehen.
   const cs=th.mode==='auto' ? 'light dark' : (schema==='dark'?'dark':'light');
-  return `:root{color-scheme:${cs};${zeilen}}`;
+  // Doppeltes :root – siehe die Begruendung oben im Kopf-Skript.
+  return `:root:root{color-scheme:${cs};${zeilen}}`;
 }
 function applyTheme(){
   const css=themeCss(S.theme);
   let el=document.getElementById('themeCss');
-  if(!el){ el=document.createElement('style'); el.id='themeCss'; document.head.appendChild(el) }
+  if(!el){ el=document.createElement('style'); el.id='themeCss' }
+  // Immer ans Ende: das Kopf-Skript legt es vor dem eingebauten Blatt an,
+  // und bei gleicher Staerke gewaenne sonst das spaetere. Zusammen mit dem
+  // doppelten :root sind das zwei voneinander unabhaengige Sicherungen.
+  if(document.head.lastElementChild!==el) document.head.appendChild(el);
   el.textContent=css;
   try{ localStorage.setItem(THEME_CSS_KEY,css) }catch(e){}
   const schema=aktuellesSchema(S.theme);
@@ -2011,11 +1974,19 @@ function bar(label,val,goal,unit,isMax){
   const p=goal>0?Math.min(100,val/goal*100):0, over=isMax?val>goal:val>goal*1.1;
   return `<div class="bar${over?' over':''}"><div class="l"><span>${esc(label)}</span><span>${fmt0(val)} / ${fmt0(goal)} ${unit}</span></div><div class="t"><i style="width:${p}%"></i></div></div>`;
 }
-function itemRow(it,g,f,extra){
-  return `<div class="item" data-id="${esc(it.id)}" role="button" tabindex="0">
-    <div class="ic">${icon(it.name)}</div>
-    <div class="tx"><b>${esc(it.name)}</b><span>${f<1?'Rest ':''}${fmt0(g)} g${extra||''} · ${fmt0(g*num(it.n.kcal)/100)} kcal</span></div>
-    <div class="pr"><b>${fmt1(g*num(it.n.prot)/100)} g</b>Eiweiß</div></div>`;
+/** Eine Zeile auf Heute oder in einer Mahlzeit. Steht sie unter einer Gruppe
+    (nr>0), trägt sie statt des Namens ihre Nummer – genau wie im Vorrat. */
+function itemRow(it,g,f,extra,nr){
+  const inGruppe=nr>0;
+  return `<div class="item${inGruppe?' sub':''}" data-id="${esc(it.id)}" role="button" tabindex="0">
+    <div class="ic">${inGruppe?nr:icon(it.name)}</div>
+    <div class="tx"><b>${inGruppe?nr+'. Packung':esc(it.name)}</b><span>${f<1?'Rest ':''}${fmt0(g)} g${extra||''} · ${fmt0(g*num(it.n.kcal)/100)} kcal</span></div>
+    <div class="pr"><b>${fmt1(g*num(it.n.prot)/100)} g</b>${inGruppe?'':'Eiweiß'}</div></div>`;
+}
+/** Gruppen nach dem Eiweiß sortieren, das aus ihnen zusammen zusammenkommt. */
+function eiweissZuerst(gruppen){
+  const p=gr=>gr.items.reduce((a,e)=>a+e.g*num(e.it.n.prot)/100,0);
+  return [...gruppen].sort((a,b)=>p(b)-p(a));
 }
 function renderHeute(){
   const G=S.goals,{t,rows}=dayTotals(day);
@@ -2043,9 +2014,12 @@ function renderHeute(){
     `<div class="kpi"><b>${t.cost?eur(t.cost):'–'}</b><span>Essen kostet an dem Tag</span></div>`+
     `<div class="kpi"><b>${firstOut?firstOut+' T':'–'}</b><span>bis das Erste leer ist</span></div>`;
   // Liste
+  // Gleiche Packungen stehen als eine Zeile mit „×N“ da, sortiert nach dem,
+  // was zusammen an Eiweiß zusammenkommt.
   F('dayItems').innerHTML=rows.length
-    ? [...rows].sort((a,b)=>b.g*num(b.it.n.prot)-a.g*num(a.it.n.prot))
-        .map(({it,g,f})=>itemRow(it,g,f,` · ${esc(fmt1(it.per))}× ${fmt1(it.portion)} g`)).join('')
+    ? gruppenListe('tag',eiweissZuerst(vorratGruppen(rows,r=>r.it)),
+        gr=>tagKopf('tag',gr),
+        ({it,g,f},nr)=>itemRow(it,g,f,` · ${esc(fmt1(it.per))}× ${fmt1(it.portion)} g`,nr))
     : `<div class="empty"><b>Noch nichts geplant</b>Scanne ein Produkt oder sag „Reis 2 kg 2,49 Hofer“ und verteile es auf Portionen.<br><br><button class="pri" data-go="add">Produkt hinzufügen</button></div>`;
   // Mahlzeiten
   const plan=mealPlan(day);
@@ -2055,14 +2029,53 @@ function renderHeute(){
         if(!plan[k].length) return '';
         const mt=mealTotals(plan[k]);
         return `<div class="card meal"><h3>${esc(label)}<span>${fmt0(mt.prot)} g Eiweiß · ${fmt0(mt.kcal)} kcal</span></h3>`+
-          plan[k].map(({it,g,f})=>itemRow(it,g,f,'')).join('')+`</div>`;
+          gruppenListe(k,eiweissZuerst(vorratGruppen(plan[k],r=>r.it)),
+            gr=>tagKopf(k,gr),
+            ({it,g,f},nr)=>itemRow(it,g,f,'',nr))+`</div>`;
       }).join('')
     : `<div class="card"><p class="mute" style="margin:0">Sobald Produkte auf Tagesportionen verteilt sind, stehen sie hier nach Frühstück, Mittag, Abend und Snack sortiert. Die Mahlzeit kannst du bei jedem Produkt selbst wählen.</p></div>`;
   F('sub').textContent='Woche Ø '+fmt0(sum/7)+' g';
 }
-// Welche Gruppen im Vorrat gerade aufgeklappt sind. Bewusst nur im Arbeits-
-// speicher: Beim nächsten Start soll die Liste wieder aufgeräumt dastehen.
-let vorratOffen=new Set();
+/* ---------- Das durchgängige Format für Gleiches ----------
+   Fünf gleiche Becher sind eine Zeile mit „×5“, nicht fünf Zeilen. Antippen
+   klappt sie auf, dann steht jede Packung einzeln da und lässt sich wie immer
+   bearbeiten. Das gilt im Vorrat, auf Heute und in jeder Mahlzeitenkarte –
+   dieselbe Kopfzeile, derselbe Pfeil, dieselbe Geste. Einmal lernen genügt.
+
+   Welche Gruppen offen sind, steht bewusst nur im Arbeitsspeicher: Beim
+   nächsten Start soll die Liste wieder aufgeräumt dastehen. Der Schlüssel
+   trägt den Bereich vorweg, sonst würde dieselbe Gruppe unter Frühstück
+   aufklappen, nur weil man sie im Vorrat geöffnet hat. */
+let offeneGruppen=new Set();
+const grpAuf=(bereich,key)=>offeneGruppen.has(bereich+'|'+key);
+
+/** Die Kopfzeile einer Gruppe – überall dieselbe. */
+function gruppenKopf(bereich,key,{marke,titel,anzahl,zeile2,rechts}){
+  const offen=grpAuf(bereich,key);
+  return `<div class="item grp${offen?' auf':''}" data-grp="${esc(bereich+'|'+key)}" role="button" tabindex="0" aria-expanded="${offen}">
+    <div class="ic">${marke}</div>
+    <div class="tx"><b>${titel} <span class="pill zahl">×${anzahl}</span></b><span>${zeile2||'&nbsp;'}</span></div>
+    <div class="pr">${rechts||''}</div>
+    <span class="pfeil" aria-hidden="true"></span></div>`;
+}
+
+/** Gruppen ausgeben: einzelne Einträge als gewöhnliche Zeile, mehrere als
+    Kopfzeile und – aufgeklappt – die einzelnen darunter. */
+function gruppenListe(bereich,gruppen,kopf,zeile){
+  // Offene Gruppen, die es nicht mehr gibt, nicht ewig mitschleppen.
+  const da=new Set(gruppen.filter(g=>g.items.length>1).map(g=>bereich+'|'+g.key));
+  for(const k of [...offeneGruppen]) if(k.startsWith(bereich+'|')&&!da.has(k)) offeneGruppen.delete(k);
+  return gruppen.map(gr=>{
+    if(gr.items.length===1) return zeile(gr.items[0],0,gr);
+    const k=kopf(gr);
+    if(!grpAuf(bereich,gr.key)) return k;
+    return k+gr.items.map((e,i)=>zeile(e,i+1,gr)).join('');
+  }).join('');
+}
+
+/** Was für alle in der Gruppe gleich ist, darf in die Kopfzeile. Sonst führt
+    sie in die Irre, und dann schweigt sie lieber. */
+const einheitlich=(list,f)=>{ const a=list.map(f); return a.every(x=>x===a[0])?a[0]:null };
 /** Die Plakette rechts neben dem Namen: wie lange reicht das noch? */
 function vorratStatus(it){
   const c=coverDays(it), start=safeYmd(it.start), empty=emptyOn(it);
@@ -2076,8 +2089,12 @@ function vorratStatus(it){
     Steht sie unter einer Gruppe, trägt sie statt des Namens ihre Nummer:
     den Namen hat die Kopfzeile schon, fünfmal „Magerquark“ untereinander
     wäre genau die Zumüllerei, die das Zusammenfassen beseitigen soll. */
-function vorratZeile(it,nr){
+function vorratZeile(it,nr,gr){
   const c=coverDays(it), g=grams(it), inGruppe=nr>0;
+  // Steht in der Kopfzeile schon „noch 5 T“, weil es für alle gilt, muss es
+  // nicht fünfmal darunter stehen. Unterscheiden sie sich, sagt die Kopfzeile
+  // „verschieden“ – dann gehört das Abzeichen sehr wohl an jede Zeile.
+  const eigenerStatus=!inGruppe||!gr||einheitlich(gr.items,vorratStatus)===null;
   const titel=inGruppe?nr+'. Packung':esc(it.name);
   const marke=inGruppe?String(nr):icon(it.name);
   const menge=inGruppe?'':fmt0(g)+' g';
@@ -2088,26 +2105,43 @@ function vorratZeile(it,nr){
   // Name und die Plakette brauchen, um in eine Zeile zu passen.
   const rechts=c?`<b>${fmt1(perDayG(it)*num(it.n.prot)/100)} g</b>${inGruppe?'':'Eiweiß/Tag'}`:'<b>–</b>';
   return `<div class="item${inGruppe?' sub':''}" data-id="${esc(it.id)}" role="button" tabindex="0"><div class="ic">${marke}</div>
-    <div class="tx"><b>${titel} ${vorratStatus(it)}</b><span>${rest||'&nbsp;'}</span></div>
+    <div class="tx"><b>${titel}${eigenerStatus?' '+vorratStatus(it):''}</b><span>${rest||'&nbsp;'}</span></div>
     <div class="pr">${rechts}</div></div>`;
 }
-/** Die Kopfzeile einer Gruppe: einmal der Name, daneben wie viele es sind. */
+/** Die Kopfzeile einer Vorratsgruppe. */
 function vorratKopf(gr){
   const n=gr.items.length, erst=gr.items[0];
   const g=gr.items.reduce((a,it)=>a+grams(it),0);
   const preis=gr.items.reduce((a,it)=>a+num(it.price),0);
   const prot=gr.items.reduce((a,it)=>a+(coverDays(it)?perDayG(it)*num(it.n.prot)/100:0),0);
-  // Nur was für alle gilt, darf in der Kopfzeile stehen – sonst führt sie
-  // in die Irre. Bei verschiedenen Ständen sagt sie das lieber.
-  const stat=gr.items.map(vorratStatus);
-  const status=stat.every(x=>x===stat[0])?stat[0]:'<span class="pill">verschieden</span>';
-  const laden=gr.items.every(it=>it.store===erst.store)&&erst.store?' · '+esc(erst.store):'';
-  const offen=vorratOffen.has(gr.key);
-  return `<div class="item grp${offen?' auf':''}" data-grp="${esc(gr.key)}" role="button" tabindex="0" aria-expanded="${offen}">
-    <div class="ic">${icon(erst.name)}</div>
-    <div class="tx"><b>${esc(erst.name)} <span class="pill zahl">×${n}</span></b><span>${status} ${n}× ${fmt0(grams(erst))} g = ${fmt0(g)} g${preis?' · '+eur(preis):''}${laden}</span></div>
-    <div class="pr">${prot>0?`<b>${fmt1(prot)} g</b>Eiweiß/Tag`:''}</div>
-    <span class="pfeil" aria-hidden="true"></span></div>`;
+  const status=einheitlich(gr.items,vorratStatus)||'<span class="pill">verschieden</span>';
+  const laden=einheitlich(gr.items,it=>it.store);
+  return gruppenKopf('vorrat',gr.key,{
+    marke:icon(erst.name), titel:esc(erst.name), anzahl:n,
+    zeile2:`${status} ${n}×&nbsp;${fmt0(grams(erst))}&nbsp;g&nbsp;=&nbsp;${fmt0(g)}&nbsp;g${preis?' · '+eur(preis):''}${laden?' · '+esc(laden):''}`,
+    rechts:prot>0?`<b>${fmt1(prot)} g</b>Eiweiß/Tag`:'',
+  });
+}
+
+/** Die Kopfzeile einer Gruppe auf Heute oder in einer Mahlzeit: zusammen-
+    gezählt, was an dem Tag aus allen Packungen zusammen auf den Teller kommt.
+    Dieselbe Sprache wie im Vorrat – „N× das eine = das Ganze“. */
+function tagKopf(bereich,gr){
+  const n=gr.items.length, erst=gr.items[0];
+  const g=gr.items.reduce((a,e)=>a+e.g,0);
+  const kcal=gr.items.reduce((a,e)=>a+e.g*num(e.it.n.kcal)/100,0);
+  const prot=gr.items.reduce((a,e)=>a+e.g*num(e.it.n.prot)/100,0);
+  const rest=gr.items.every(e=>e.f<1)?'Rest ':'';
+  // Steuert jede Packung dasselbe bei, lässt sich die Rechnung hinschreiben.
+  // Sonst steht da nur die Summe – falsch rechnen ist schlimmer als knapp.
+  const gleich=einheitlich(gr.items,e=>Math.round(e.g*10));
+  const menge=gleich!==null
+    ? `${n}×&nbsp;${fmt0(erst.g)}&nbsp;g&nbsp;=&nbsp;${fmt0(g)}&nbsp;g` : `${fmt0(g)}&nbsp;g`;
+  return gruppenKopf(bereich,gr.key,{
+    marke:icon(erst.it.name), titel:esc(erst.it.name), anzahl:n,
+    zeile2:`${rest}${menge} · ${fmt0(kcal)} kcal`,
+    rechts:`<b>${fmt1(prot)} g</b>Eiweiß`,
+  });
 }
 function renderVorrat(){
   const its=[...S.items].sort((a,b)=>(perDayG(b)>0)-(perDayG(a)>0)||String(a.name).localeCompare(String(b.name),'de'));
@@ -2115,16 +2149,7 @@ function renderVorrat(){
     F('stockList').innerHTML=`<div class="empty"><b>Vorrat ist leer</b>Füge dein erstes Produkt hinzu.<br><br><button class="pri" data-go="add">Produkt hinzufügen</button></div>`;
     return;
   }
-  const gruppen=vorratGruppen(its);
-  // Zugeklappte Gruppen, die es nicht mehr gibt, nicht ewig mitschleppen
-  const da=new Set(gruppen.map(g=>g.key));
-  for(const k of [...vorratOffen]) if(!da.has(k)) vorratOffen.delete(k);
-  F('stockList').innerHTML=gruppen.map(gr=>{
-    if(gr.items.length===1) return vorratZeile(gr.items[0],0);
-    const kopf=vorratKopf(gr);
-    if(!vorratOffen.has(gr.key)) return kopf;
-    return kopf+gr.items.map((it,i)=>vorratZeile(it,i+1)).join('');
-  }).join('');
+  F('stockList').innerHTML=gruppenListe('vorrat',vorratGruppen(its),vorratKopf,vorratZeile);
 }
 function renderEinkauf(){
   const L=S.list;
@@ -2229,8 +2254,10 @@ document.body.addEventListener('click',e=>{
   if(it){const x=S.items.find(i=>i.id===it.dataset.id);if(x)openEditor(JSON.parse(JSON.stringify(x)));return}
   const gr=e.target.closest('.item[data-grp]');
   if(gr){const k=gr.dataset.grp;
-    if(vorratOffen.has(k)) vorratOffen.delete(k); else vorratOffen.add(k);
-    renderVorrat(); return}
+    if(offeneGruppen.has(k)) offeneGruppen.delete(k); else offeneGruppen.add(k);
+    // render(), nicht renderVorrat(): Gruppen gibt es auch auf Heute und in
+    // den Mahlzeiten, und die Ansicht weiß selbst, was sie zu zeichnen hat.
+    render(); return}
   const fo=e.target.closest('[data-food]');
   if(fo){
     const f=FOODS.find(x=>x.name===fo.dataset.food);if(!f)return;
@@ -2324,25 +2351,18 @@ function pickHtml(key,name,hex,aufgeklappt){
     </div>
   </div>`;
 }
-/** Die aktuell einzustellenden Farben als [schlüssel, name, hex]. */
+/** Die zwei Farben, die man einstellen kann: [schlüssel, name, hex]. */
 function setupFarben(){
-  const t=setupTheme;
-  if(t.full){
-    const c=t.colors||{};
-    return FREIE_FARBEN.map(([k,n])=>[k,n,c[k]||themePalette({...t,full:false},aktuellesSchema(t))[k]||'#808080']);
-  }
-  return [['main','Hauptfarbe',t.main],['acc','Akzentfarbe',t.acc]];
+  return [['main','Hintergrund',setupTheme.main],['acc','Balken und Zahlen',setupTheme.acc]];
 }
 function renderSetup(behalteOffen){
   const offen=behalteOffen||new Set(
     [...F('picks').querySelectorAll('.pick')].filter(p=>!p.querySelector('.body').hidden).map(p=>p.dataset.key));
-  const farben=setupFarben();
-  F('picks').innerHTML=farben.map(([k,n,hex],i)=>
-    pickHtml(k,n,hex, offen.size?offen.has(k):(!setupTheme.full))).join('');
-  F('picksHint').textContent=setupTheme.full
-    ? 'Tipp auf eine Farbe, um sie einzustellen. Alles Übrige – Schriftfarbe auf Knöpfen, Zwischentöne – rechnet die App weiter selbst aus.'
-    : 'Die Hauptfarbe trägt Kopfleiste, Knöpfe und die große Karte. Der Akzent ist die Farbe der Balken und Zahlen.';
-  for(const b of F('picks').querySelectorAll('[data-cmode]')) b.remove();
+  F('picks').innerHTML=setupFarben().map(([k,n,hex])=>
+    pickHtml(k,n,hex, offen.size?offen.has(k):true)).join('');
+  F('picksHint').textContent='Mehr braucht es nicht: Kopfleiste, Karten und Flächen '+
+    'nimmt die App aus dem Hintergrund – manches heller, manches dunkler. Balken, '+
+    'Zahlen und die Schrift darauf rechnet sie so, dass alles lesbar bleibt.';
   pruefeUndWarne();
 }
 /** Das Thema anwenden, ohne zu speichern – man soll es ja sehen. */
@@ -2365,18 +2385,17 @@ function pruefeUndWarne(){
       '<p class="mute" style="margin:6px 0 0">Du kannst es auch so lassen.</p>';
     return;
   }
-  // Keine Warnung – aber die App hat vielleicht trotzdem nachgeholfen. Im
-  // einfachen Modus rechnet sie aus zwei Farben die ganze Palette und muss
-  // dabei manchmal ausweichen, damit alles lesbar bleibt. Dann zeigt das
-  // Vorschaufeld etwas anderes als die App, und das soll nicht stumm
-  // geschehen: lieber ruhig sagen, was wirklich gemalt wird.
-  const anders=setupTheme.full?[]:abweichungen(p);
+  // Keine Warnung – aber die App hat vielleicht trotzdem nachgeholfen. Sie
+  // rechnet aus zwei Farben die ganze Oberfläche und muss dabei manchmal
+  // ausweichen, damit alles lesbar bleibt. Dann zeigt das Vorschaufeld etwas
+  // anderes als die App, und das soll nicht stumm geschehen.
+  const anders=abweichungen(p);
   if(!anders.length){ w.hidden=true; w.innerHTML=''; return }
   w.hidden=false; w.className='hint ruhig';
   w.innerHTML='<b>So sieht es in der App aus</b><br>'+anders.map(x=>
     `<span class="tupf" style="background:${esc(x.ist)}"></span>${esc(x.was)}`).join('<br>')+
-    '<p class="mute" style="margin:6px 0 0">Damit es lesbar bleibt. '+
-    'Willst du genau deine Farbe, nimm „Alle einzeln“.</p>';
+    '<p class="mute" style="margin:6px 0 0">Damit Schrift und Balken darauf '+
+    'lesbar bleiben, malt die App diese Farbe etwas heller oder dunkler.</p>';
 }
 /** Wo weicht das, was gemalt wird, sichtbar von der Wahl ab? */
 function abweichungen(p){
@@ -2394,42 +2413,25 @@ function abweichungen(p){
     Farbton und Sättigung bleiben – es bleibt also dieselbe Farbe. */
 function warnungAnpassen(){
   const schema=aktuellesSchema(setupTheme);
-  if(!setupTheme.full){
-    // Im einfachen Modus rechnet die App ohnehin alles ab; bleibt dann noch
-    // etwas übrig, hilft nur, die gewählte Farbe selbst zu verschieben.
-    for(const feld of ['main','acc']){
-      const p=themePalette(setupTheme,schema);
-      if(!pruefePalette(p).length) break;
-      const {h,s,l}=hexToHsl(setupTheme[feld]);
-      let best=null;
-      for(let d=1;d<=100;d++) for(const nl of [l-d,l+d]){
-        if(nl<0||nl>100||best) continue;
-        const probe={...setupTheme,[feld]:hslToHex(h,s,nl)};
-        if(!pruefePalette(themePalette(probe,schema)).length) best=hslToHex(h,s,nl);
-      }
-      if(best) setupTheme={...setupTheme,[feld]:best};
+  // Die App rechnet aus den zwei Farben ohnehin alles ab; bleibt dann noch
+  // etwas übrig, hilft nur, die gewählte Farbe selbst zu verschieben.
+  // Farbton und Sättigung bleiben – es bleibt also dieselbe Farbe.
+  for(const feld of ['main','acc']){
+    if(!pruefePalette(themePalette(setupTheme,schema)).length) break;
+    const {h,s,l}=hexToHsl(setupTheme[feld]);
+    let best=null;
+    for(let d=1;d<=100&&!best;d++) for(const nl of [l-d,l+d]){
+      if(nl<0||nl>100||best) continue;
+      const probe={...setupTheme,[feld]:hslToHex(h,s,nl)};
+      if(!pruefePalette(themePalette(probe,schema)).length) best=hslToHex(h,s,nl);
     }
-  }else{
-    const c={...(setupTheme.colors||{})};
-    for(const {vorn,hinten,soll} of pruefePalette(themePalette(setupTheme,schema))){
-      const p=themePalette(setupTheme,schema);
-      // Zuerst die Farbe im Vordergrund verschieben – der Grund ist meist
-      // die grosse Flaeche, an der man weniger gern ruettelt.
-      const ziel=freierSchluessel(vorn)||freierSchluessel(hinten);
-      if(!ziel) continue;
-      const gegen=freierSchluessel(vorn)===ziel?p[hinten]:p[vorn];
-      const neu=aufHelligkeit(p[ziel],gegen,soll);
-      if(neu) c[ziel]=neu;
-      setupTheme={...setupTheme,colors:c};
-    }
+    if(best) setupTheme={...setupTheme,[feld]:best};
   }
   renderSetup();
   setupVorschau();
 }
 function setupOeffnen(){
   setupTheme=themeSanitize(S.theme);
-  for(const b of document.querySelectorAll('[data-cmode]'))
-    b.setAttribute('aria-pressed', String((b.dataset.cmode==='full')===!!setupTheme.full));
   F('schemeAuto').checked = setupTheme.mode==='auto';
   F('schemePick').hidden  = setupTheme.mode==='auto';
   for(const b of document.querySelectorAll('[data-scheme]'))
@@ -2440,12 +2442,9 @@ function setupOeffnen(){
   if(!d.open){ if(d.showModal) d.showModal(); else d.setAttribute('open','') }
 }
 function schemeHinweis(){
-  F('schemeHint').textContent = setupTheme.full
-    ? 'Stellst du alle Farben einzeln ein, gelten sie genau so, wie du sie wählst – auch wenn das Handy auf Dunkel steht.'
-    : (setupTheme.mode==='auto'
-      ? 'Die App folgt dem Handy. Im Dunkelmodus rechnet sie aus deinen Farben die dunkle Fassung.'
-      : 'Die App bleibt fest auf dieser Darstellung, egal was das Handy macht.');
-  F('fsScheme').hidden = !!setupTheme.full;
+  F('schemeHint').textContent = setupTheme.mode==='auto'
+    ? 'Die App folgt dem Handy. Im Dunkelmodus rechnet sie aus deinen Farben die dunkle Fassung.'
+    : 'Die App bleibt fest auf dieser Darstellung, egal was das Handy macht.';
 }
 function setupSchliessen(speichern){
   if(speichern){ S.theme=themeSanitize(setupTheme); save() }
@@ -2461,25 +2460,10 @@ F('setupDone').onclick=()=>setupSchliessen(true);
 $('#setup').addEventListener('close',()=>{ if(setupTheme){ S.theme=themeSanitize(setupTheme); save(); applyTheme(); setupTheme=null; render() } });
 F('setupReset').onclick=()=>{
   setupTheme={...THEME_STD};
-  for(const b of document.querySelectorAll('[data-cmode]')) b.setAttribute('aria-pressed',String(b.dataset.cmode==='simple'));
   F('schemeAuto').checked=true; F('schemePick').hidden=true;
   for(const b of document.querySelectorAll('[data-scheme]')) b.setAttribute('aria-pressed','false');
   schemeHinweis(); renderSetup(new Set()); setupVorschau();
   toast('Wieder Grün und Gold');
-};
-// Umschalten einfach / ausführlich
-for(const b of document.querySelectorAll('[data-cmode]')) b.onclick=()=>{
-  const voll=b.dataset.cmode==='full';
-  if(voll&&!setupTheme.colors){
-    // Beim ersten Wechsel die bisher gerechneten Farben übernehmen, damit
-    // man dort weitermacht, wo man steht, statt bei irgendwelchen Vorgaben.
-    const p=themePalette({...setupTheme,full:false},aktuellesSchema(setupTheme));
-    const c={}; for(const [k] of FREIE_FARBEN) c[k]=p[k];
-    setupTheme={...setupTheme,colors:c};
-  }
-  setupTheme={...setupTheme,full:voll};
-  for(const x of document.querySelectorAll('[data-cmode]')) x.setAttribute('aria-pressed',String(x.dataset.cmode===b.dataset.cmode));
-  schemeHinweis(); renderSetup(new Set()); setupVorschau();
 };
 // Hell/Dunkel
 F('schemeAuto').onchange=()=>{
@@ -2500,13 +2484,7 @@ for(const b of document.querySelectorAll('[data-scheme]')) b.onclick=()=>{
   schemeHinweis(); renderSetup(); setupVorschau();
 };
 // Eine Farbe im Arbeitsthema setzen
-function setzeFarbe(key,hex){
-  if(setupTheme.full){
-    setupTheme={...setupTheme,colors:{...(setupTheme.colors||{}),[key]:hex}};
-  }else{
-    setupTheme={...setupTheme,[key]:hex};
-  }
-}
+function setzeFarbe(key,hex){ setupTheme={...setupTheme,[key]:hex} }
 F('picks').addEventListener('click',e=>{
   const t=e.target.closest('[data-toggle]');
   if(!t) return;
@@ -2735,7 +2713,7 @@ window.__app={parseEntry,splitEntries,parseLabel,wordsToDigits,num,
   findFood,priceAt,priceAuto,logPrice,addDays,diffDays,parseYmd,today,fmtDay,produktName,
   FOODS,STORES,MEALS,
   hexNorm,hexToHsl,hslToHex,kontrast,luminanz,themePalette,pruefePalette,themeSanitize,
-  aktuellesSchema:t=>aktuellesSchema(t),applyTheme,THEME_STD,PALETTE,FREIE_FARBEN,
+  aktuellesSchema:t=>aktuellesSchema(t),applyTheme,THEME_STD,PALETTE,
   S:()=>S,setS:o=>{setState(sanitize(o));save();applyTheme();render();renderSearch()}};
 }
 </script>

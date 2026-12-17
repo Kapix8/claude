@@ -29,8 +29,8 @@ const EXPORTS = [
   'wordsToDigits', 'parseEntry', 'splitEntries', 'parseLabel', 'plausible', 'pickNumber',
   // Farben
   'hexNorm', 'hexToHsl', 'hslToHex', 'luminanz', 'kontrast', 'lesbarAuf', 'sicherAuf',
-  'themePalette', 'paletteAus', 'paletteAusFreien', 'mischen','pruefePalette', 'themeSanitize',
-  'THEME_STD', 'PALETTE', 'PAARE', 'FREIE_FARBEN',
+  'themePalette', 'paletteAus', 'mischen','pruefePalette', 'themeSanitize',
+  'THEME_STD', 'PALETTE', 'PAARE',
 ];
 
 export const core = new Function(`${source}\nreturn {${EXPORTS.join(',')}};`)();

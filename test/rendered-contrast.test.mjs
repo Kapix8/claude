@@ -192,6 +192,11 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
   const { srv, url } = await startServer();
   const browser = await chromium.launch();
 
+  // Platzt ein Schritt weiter unten, muss der Browser trotzdem zugehen. Sonst
+  // bleibt node --test am offenen Browser hängen, und der Lauf in der
+  // Werkstatt läuft stumm in seine Zeitgrenze statt mit einem Fehler zu enden.
+  t.after(async () => { await browser.close().catch(() => {}); srv.close() });
+
   const befunde = [];
   let geprueft = 0, flaechenGeprueft = 0;
 
@@ -210,9 +215,6 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
     ['Fastschwarz #111', { main: '#111111', acc: '#9fd356', mode: 'auto' }, 'dark'],
     ['fest hell am dunklen Handy', { main: '#1d4ed8', acc: '#f59e0b', mode: 'light' }, 'dark'],
     ['fest dunkel am hellen Handy', { main: '#1d4ed8', acc: '#f59e0b', mode: 'dark' }, 'light'],
-    ['alle einzeln', { main: '#004225', acc: '#e8c14a', mode: 'auto', full: true,
-      colors: { bg: '#101010', card: '#1c1c1c', ink: '#f0f0f0', mute: '#a0a0a0', line: '#333333',
-        acc: '#2266cc', gold: '#ddaa33', brand: '#112244', hero: '#112244', warn: '#ffaa00' } }, 'light'],
   ];
 
   for (const [name, theme, modus] of DURCHGAENGE) {
@@ -237,6 +239,17 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
       ['neu', async () => { await page.click('.tabs button[data-v="add"]') }],
       ['einkauf', async () => { await page.click('.tabs button[data-v="einkauf"]') }],
       ['ziele', async () => { await page.click('.tabs button[data-v="ziele"]') }],
+      ['Heute, Gruppen aufgeklappt', async () => {
+        await page.click('.tabs button[data-v="heute"]');
+        for (let i = 0; i < 8; i += 1) {
+          // Nur die sichtbaren: #stockList steht zu dem Zeitpunkt schon im
+          // Dokument, ist aber ausgeblendet – darauf klicken geht nicht.
+          const zu = await page.$('#dayItems .item[data-grp]:not(.auf), #meals .item[data-grp]:not(.auf)');
+          if (!zu) break;
+          await zu.click();
+          await page.waitForTimeout(80);
+        }
+      }],
       ['Vorrat aufgeklappt', async () => {
         await page.click('.tabs button[data-v="vorrat"]');
         await page.click('#stockList .item[data-grp]');
@@ -254,9 +267,6 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
         await page.click('#edClose').catch(() => {});
         await page.click('#cogBtn');
         await page.waitForSelector('#setup[open]');
-      }],
-      ['Einstellungen, alle einzeln', async () => {
-        await page.click('[data-cmode="full"]');
       }],
     ];
 
@@ -285,9 +295,6 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
     }
     await ctx.close();
   }
-
-  await browser.close();
-  srv.close();
 
   await t.test('jeder sichtbare Text trägt genug Kontrast', () => {
     assert.deepEqual(befunde, [], '\n' + befunde.join('\n') + '\n');

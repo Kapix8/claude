@@ -321,6 +321,21 @@ test('Vorrat: verschiedene Einheiten bleiben getrennt', () => {
   assert.equal(g.length, 2, '6 Stück und 6 Gramm sind nicht dasselbe');
 });
 
+// Dieselbe Regel muss auch über Heute und die Mahlzeiten laufen. Dort sind die
+// Eintraege keine Produkte, sondern Portionen mit dem Produkt daran – deshalb
+// nimmt vorratGruppen einen Zugriff entgegen. Ein Format, nicht zwei.
+test('dieselbe Gruppierung laeuft auch ueber Portionen', () => {
+  const skyr = (id) => ({ it: { id, name: 'Skyr', qty: 500, unit: 'g' }, g: 150, f: 1 });
+  const g = core.vorratGruppen(
+    [skyr('1'), skyr('2'), { it: { id: '3', name: 'Reis', qty: 1000, unit: 'g' }, g: 80, f: 1 }],
+    (e) => e.it,
+  );
+  assert.deepEqual(g.map((x) => x.items.length), [2, 1]);
+  assert.deepEqual(g[0].items.map((e) => e.it.id), ['1', '2'],
+    'die Portionen bleiben als Portionen in der Gruppe stehen');
+  assert.equal(g[0].items.reduce((a, e) => a + e.g, 0), 300, 'und lassen sich zusammenzaehlen');
+});
+
 test('Vorrat: ohne Eintraege keine Gruppen, und nichts stürzt ab', () => {
   assert.deepEqual(core.vorratGruppen([]), []);
   assert.deepEqual(core.vorratGruppen(null), []);

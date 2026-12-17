@@ -67,52 +67,58 @@ iPhone / iPad:     Teilen-Symbol  ->  "Zum Home-Bildschirm"
 Danach laeuft sie auch ohne Internet. Nur die Barcode-Suche braucht Netz.
 
 
-Mehrere vom Gleichen im Vorrat
-------------------------------
+Mehrere vom Gleichen - ueberall dasselbe Format
+-----------------------------------------------
 Hast du dieselbe Sache mehrfach da - fuenf Becher Magerquark zum
-Beispiel -, steht sie nur einmal in der Liste, mit einem gruenen
+Beispiel -, steht sie nur einmal in der Liste, mit einer kleinen Zahl
 
     Magerquark  x5
 
-daneben. Darunter die Gesamtmenge und was alles zusammen gekostet hat.
+daneben. Darunter steht die Rechnung dazu: 5x 500 g = 2 500 g.
 
 Tippst du darauf, klappt die Gruppe auf, und du siehst jede Packung
 einzeln ("1. Packung", "2. Packung", ...). Dort tippst du eine an und
 aenderst sie wie gewohnt. Nochmal auf die Kopfzeile tippen klappt
 wieder zu.
 
+Das ist ueberall gleich: im Vorrat, in der Tagesliste unter "Heute"
+und in jeder Mahlzeitenkarte (Fruehstueck, Mittag, Abend, Snack). Jede
+Stelle klappt fuer sich auf - machst du die Gruppe unter Fruehstueck
+auf, bleibt die Tagesliste darueber zu.
+
 Zusammengefasst wird nur, was wirklich gleich ist: derselbe Name UND
 dieselbe Packungsgroesse. Ein Kilo Magerquark bleibt also eine eigene
 Zeile neben den 500-g-Bechern. Gross- und Kleinschreibung spielt keine
 Rolle.
 
-Steht in der Kopfzeile "verschieden" statt einer Reichweite, dann sind
-die Packungen unterschiedlich weit aufgebraucht - klapp sie auf, dann
-siehst du es je Packung.
+In die Kopfzeile kommt nur, was fuer alle Packungen stimmt. Steht dort
+"verschieden" statt einer Reichweite, sind sie unterschiedlich weit
+aufgebraucht - klapp sie auf, dann siehst du es je Packung.
 
 
-Farben selbst einstellen
-------------------------
-Oben rechts in der Kopfleiste sitzt ein Zahnrad. Dahinter stellst du die
-Farben der App ein.
+Farben selbst einstellen - zwei Regler, mehr nicht
+--------------------------------------------------
+Oben rechts in der Kopfleiste sitzt ein Zahnrad. Dahinter stehen genau
+zwei Farben:
 
-Normal reichen zwei Farben:
+  Hintergrund        Kopfleiste, Karten und alle Flaechen
+  Balken und Zahlen  die Balken, die Ringzahl und was darauf steht
 
-  Hauptfarbe   Kopfleiste, Knoepfe und die grosse Karte oben
-  Akzentfarbe  die Balken und die Zahlen darin
+Alles andere rechnet die App daraus aus. Stellst du den Hintergrund auf
+Rot, wird die Kopfleiste rot, die Seite bekommt einen Hauch davon, die
+Karten werden heller oder dunkler dazu, und die Schrift wird so gewaehlt,
+dass sie darauf lesbar bleibt. Hell und dunkel gehen mit - du musst
+nichts nachstellen.
 
-Jede Farbe hat drei Regler — Farbe (der Regenbogen), Kraeftig und Hell —
-und daneben ein grosses Viereck, das dir sofort zeigt, was du gerade
+Jede der zwei Farben hat drei Regler - Farbe (der Regenbogen), Kraeftig
+und Hell - und daneben ein grosses Viereck, das sofort zeigt, was du
 eingestellt hast. Wer den genauen Code hat, tippt ihn rechts ins Feld
 (z.B. #004225). Beides geht, beides zeigt dasselbe an.
 
-Willst du mehr: "Alle einzeln" schaltet auf zehn Farben um, von der
-Seite ueber die Schrift bis zur Warnfarbe.
-
-Waehlst du etwas, das schlecht zu lesen waere, sagt die App es dir und
-bietet einen Knopf "Anpassen" an. Der schiebt nur die Helligkeit zurecht,
-dein Farbton bleibt. Du kannst die Warnung aber auch stehen lassen —
-entscheiden darfst du.
+Manche Farben kann die App nicht ganz woertlich nehmen, sonst waere die
+Schrift darauf nicht mehr zu lesen. Dann steht unter den Reglern ruhig
+"So sieht es in der App aus" und daneben ein Tupfer mit dem Ton, der
+wirklich gemalt wird. Nichts geht kaputt, es ist nur ein Hinweis.
 
 "Wie am Handy" ist angehakt: Die App folgt dem Hell-Dunkel-Modus deines
 Handys und rechnet aus deinen Farben die passende Fassung. Nimm das
@@ -120,12 +126,9 @@ Haekchen weg, dann waehlst du selbst hell oder dunkel, fest.
 
 "Zurueck auf Gruen und Gold" ganz oben stellt alles wieder her.
 
-Zwei Dinge dazu:
-- Das Symbol auf dem Home-Bildschirm und das Startbild bleiben gruen und
-  gold. Die legt das Handy beim Installieren fest, da kommt die App
-  spaeter nicht mehr heran.
-- Unter "Alle einzeln" gelten deine Farben woertlich, hell wie dunkel.
-  Der Hell-Dunkel-Schalter ist dort darum ausgeblendet.
+Eines noch: Das Symbol auf dem Home-Bildschirm und das Startbild bleiben
+gruen und gold. Die legt das Handy beim Installieren fest, da kommt die
+App spaeter nicht mehr heran.
 
 
 Beim ersten Mal
