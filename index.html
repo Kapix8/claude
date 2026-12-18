@@ -3621,7 +3621,7 @@ function kamera(p) {
   const n = Math.round((frei * 6 + r * 0.012 + Math.PI / 2) / (Math.PI * 2));
   const rinne = (-Math.PI / 2 + 2 * Math.PI * n - r * 0.012) / 6
               + Math.sin(p * Math.PI * 7.5) * 0.16;
-  const bindung = stufe(0.42, 0.70, p);
+  const bindung = stufe(0.30, 0.58, p);
   const a = frei + (rinne - frei) * bindung;
   const x = Math.cos(a) * r;
   const z = Math.sin(a) * r;
@@ -3876,7 +3876,9 @@ function Renderer(klein) {
             cb += (204 - cb) * w * 0.05;
           }
           // Gletscherspalte
-          const sp = fein > 0 && zo > 0.46 ? spalte(wx, wz, hf) : 0;
+          // Erst, wenn das Auge sie wirklich auflöst: aus der Ferne
+          // bleiben von einer Spalte nur ein paar Sprenkel übrig.
+          const sp = fein > 0.55 && zo > 0.46 ? spalte(wx, wz, hf) : 0;
           if (sp > 0) {
             const f2 = sp * 0.80 * fein;
             cr += (RISS[0] - cr) * f2; cg += (RISS[1] - cg) * f2; cb += (RISS[2] - cb) * f2;
