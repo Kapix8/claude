@@ -150,9 +150,17 @@ dem Hell-Dunkel-Modus deines Handys.
 
 Der Aufstieg beim Start
 -----------------------
-Oeffnest du die App frisch, klettert sie erst einmal den Berg hinauf:
-vom Fuss aus, im Zickzack durch die Eisspalten, bis oben das Gipfelkreuz
-steht. Dazu laeuft eine kurze Fanfare. Danach steht die App da.
+Oeffnest du die App frisch, klettert sie erst einmal den Berg hinauf.
+Du stehst unten am Hang und schaust hinauf. Zuerst geht es durch gruene
+Matten und ueber huegeliges Gestein, dann wird es firnig, dann eisig,
+und zum Schluss fuehrt der Weg durch eine Rinne: links und rechts stehen
+Waende, und dazwischen schlaengelst du dich schnell nach oben, bis das
+Gipfelkreuz vor dem Daemmerhimmel steht. Dazu laeuft eine kurze Fanfare.
+Danach steht die App da.
+
+Der Berg ist nicht gezeichnet und kein Video, sondern wird bei jedem Lauf
+ausgerechnet. Darum kostet er keinen Speicherplatz und sieht auf jedem
+Bildschirm richtig aus.
 
 Die Animation ist nur eine Decke - darunter ist die App in dem Moment
 schon fertig geladen. Ein Tipp irgendwohin, oder der Knopf
