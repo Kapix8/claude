@@ -855,6 +855,7 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
   await t.test('die App sagt es, wenn sie eine Farbe anders malt', async () => {
     const { ctx, page } = await open();
     await page.click('#cogBtn');
+    await page.click('#farbenAuf');
     const haupt = page.locator('#picks .pick').first().locator('input[type=text]');
     await haupt.fill('#ff4f00'); await haupt.dispatchEvent('input');
     const w = page.locator('#setupWarn');
@@ -1062,6 +1063,9 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
 
     await page.click('#cogBtn');
     await page.waitForSelector('#setup[open]');
+    assert.equal(await page.locator('#picks').isVisible(), false,
+      'die Farbregler sind zu, bis man „Farben bearbeiten“ antippt');
+    await page.click('#farbenAuf');
     assert.deepEqual(
       (await page.locator('#picks .pick .nm').allTextContents()).map((x) => x.trim()),
       ['Hintergrund', 'Balken und Zahlen'], 'und genau zwei Regler');

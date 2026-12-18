@@ -654,12 +654,15 @@ html.mitIntro #splash{display:block;animation:splashNotbremse 7s forwards}
 <dialog id="setup" aria-labelledby="setupTitle">
   <div class="dh"><h3 id="setupTitle">Einstellungen</h3><button type="button" class="ghost sm" id="setupClose">Schließen</button></div>
   <div class="db">
-    <!-- ganz oben, damit er auch bei einer missratenen Farbwahl erreichbar ist -->
-    <div class="row" style="margin-bottom:14px"><button type="button" class="sm" id="setupReset">Zurück auf Grün und Gold</button></div>
-
-    <fieldset class="fs"><legend>Farben</legend>
-      <div id="picks"></div>
-      <p class="mute" id="picksHint" style="margin:4px 0 0"></p>
+    <!-- Die Farbregler stehen hinter einem Knopf: beim Herunterwischen durch
+         die Einstellungen soll man sie nicht aus Versehen verstellen. -->
+    <fieldset class="fs" id="fsFarben"><legend>Farben</legend>
+      <button type="button" class="sm" id="farbenAuf" aria-expanded="false" aria-controls="farbenBox">Farben bearbeiten …</button>
+      <div id="farbenBox" hidden>
+        <div id="picks" style="margin-top:12px"></div>
+        <p class="mute" id="picksHint" style="margin:4px 0 0"></p>
+        <div class="row" style="margin-top:12px"><button type="button" class="sm" id="setupReset">Zurück auf Grün und Gold</button></div>
+      </div>
     </fieldset>
 
     <p class="hint" id="setupWarn" role="status" hidden></p>
@@ -2382,13 +2385,13 @@ function setView(v){
   try{localStorage.setItem(KEY+'.view',v)}catch(e){}
   render();window.scrollTo(0,0);
 }
-function ring(val,goal){
+function ring(val,goal,einheit,was){
   const p=goal>0?Math.min(1,val/goal):0,R=52,C=2*Math.PI*R;
   return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}" style="stroke:var(--hero-ring)" stroke-width="12"/><circle class="v" cx="60" cy="60" r="${R}" style="stroke:var(--gold)" stroke-width="12" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/></svg>
-  <div class="c"><b>${fmt0(val)}</b><small>von ${fmt0(goal)} g Eiweiß</small></div>`;
+  <div class="c"><b>${fmt0(val)}</b><small>von ${fmt0(goal)} ${einheit}${was?' '+was:''}</small></div>`;
 }
-function bar(label,val,goal,unit,isMax){
-  const p=goal>0?Math.min(100,val/goal*100):0, over=isMax?val>goal:val>goal*1.1;
+function bar(label,val,goal,unit,isMax,nieRot){
+  const p=goal>0?Math.min(100,val/goal*100):0, over=!nieRot&&(isMax?val>goal:val>goal*1.1);
   return `<div class="bar${over?' over':''}"><div class="l"><span>${esc(label)}</span><span>${fmt0(val)} / ${fmt0(goal)} ${unit}</span></div><div class="t"><i style="width:${p}%"></i></div></div>`;
 }
 /** Eine Zeile auf Heute oder in einer Mahlzeit. Steht sie unter einer Gruppe
@@ -2408,8 +2411,11 @@ function eiweissZuerst(gruppen){
 function renderHeute(){
   const G=S.goals,{t,rows}=dayTotals(day);
   F('dLabel').textContent=fmtDay(day);
-  F('ring').innerHTML=ring(t.prot,G.prot);
-  F('macroBars').innerHTML=bar('Kalorien',t.kcal,G.kcal,'kcal')+bar('Kohlenhydrate',t.carb,G.carb,'g')+bar('Fett',t.fat,G.fat,'g')+bar('Zucker',t.sugar,G.sugar,'g',true);
+  // Im Kreis stehen die Kalorien, der Überblick über den Tag. Das Eiweiß
+  // steht als erster Balken daneben und wird nie rot: zu viel davon ist
+  // kein Fehler.
+  F('ring').innerHTML=ring(t.kcal,G.kcal,'kcal');
+  F('macroBars').innerHTML=bar('Eiweiß',t.prot,G.prot,'g',false,true)+bar('Kohlenhydrate',t.carb,G.carb,'g')+bar('Fett',t.fat,G.fat,'g')+bar('Zucker',t.sugar,G.sugar,'g',true);
   // Woche Mo–So der Woche des gewählten Tags
   const dSel=parseYmd(day)||new Date();
   const mon=addDays(day,-((dSel.getDay()+6)%7));
@@ -3057,9 +3063,24 @@ function setupOeffnen(){
     b.setAttribute('aria-pressed', String(b.dataset.scheme===setupTheme.mode));
   schemeHinweis();
   renderSetup(new Set());
+  farbenZu();
   const d=$('#setup');
   if(!d.open){ if(d.showModal) d.showModal(); else d.setAttribute('open','') }
 }
+/** Die Farbregler wieder hinter den Knopf legen. Beim Öffnen der
+    Einstellungen immer zu: wer nur etwas anderes ändern will, soll sie nicht
+    im Weg und nicht unter dem Daumen haben. */
+function farbenZu(){
+  F('farbenBox').hidden=true;
+  F('farbenAuf').setAttribute('aria-expanded','false');
+  F('farbenAuf').textContent='Farben bearbeiten …';
+}
+F('farbenAuf').addEventListener('click',()=>{
+  const auf=F('farbenBox').hidden;
+  F('farbenBox').hidden=!auf;
+  F('farbenAuf').setAttribute('aria-expanded',String(auf));
+  F('farbenAuf').textContent=auf?'Farben verbergen':'Farben bearbeiten …';
+});
 function schemeHinweis(){
   F('schemeHint').textContent = setupTheme.mode==='auto'
     ? 'Die App folgt dem Handy. Im Dunkelmodus rechnet sie aus deinen Farben die dunkle Fassung.'
