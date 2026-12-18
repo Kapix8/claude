@@ -280,6 +280,57 @@ test('Startanimation', { skip: !chromium, concurrency: false }, async (t) => {
     await ctx.close();
   });
 
+  await t.test('der Weg über die Grafikeinheit lässt sich übersetzen', async () => {
+    // Im Testbrowser gibt es nur Software-WebGL; die App lehnt das ab,
+    // weil es langsamer wäre als der Spaltenweg. Zum Prüfen wird es
+    // erzwungen: der Shader muss sich übersetzen lassen und ein Bild
+    // zeichnen. Sonst merkt niemand, wenn er kaputtgeht.
+    const { ctx, page } = await open();
+    await page.addInitScript(() => { window.__introGLerzwingen = true });
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(300);
+    const got = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 128;
+      if (!c.getContext('webgl2')) return { übersprungen: 'kein WebGL 2' };
+      const g = window.GLBerg(c);
+      if (!g) return { fehler: 'GLBerg gab null zurück' };
+      g.setz(64, 128);
+      const ok = g.zeichne(window.__app.introKamera(0.9), 0);
+      // Etwas muss auf der Fläche stehen – nicht nur Schwarz.
+      const gl = c.getContext('webgl2');
+      const px = new Uint8Array(64 * 128 * 4);
+      gl.readPixels(0, 0, 64, 128, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let summe = 0;
+      for (let i = 0; i < px.length; i += 4) summe += px[i] + px[i + 1] + px[i + 2];
+      g.frei();
+      return { ok, mittel: Math.round(summe / (64 * 128 * 3)) };
+    });
+    if (!got.übersprungen) {
+      assert.ok(!got.fehler, String(got.fehler));
+      assert.ok(got.ok, 'zeichne() gab false zurück');
+      assert.ok(got.mittel > 12, `das Bild ist fast schwarz, Mittel ${got.mittel}`);
+    }
+    await ctx.close();
+  });
+
+  await t.test('ohne Grafikeinheit läuft es trotzdem', async () => {
+    // Software-WebGL muss abgelehnt werden – sonst rechnet der
+    // Hauptprozessor den Shader nach und es stockt.
+    const { ctx, page } = await open();
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(300);
+    const breite = await page.evaluate(() => {
+      const c = document.querySelector('#splash canvas');
+      return c ? c.width : 0;
+    });
+    // Der Spaltenweg rechnet mit Gerätepixeln (Breite mal bis zu 1,5),
+    // der WebGL-Weg mit 0,95 der CSS-Breite. Hier muss Ersteres stehen.
+    assert.ok(breite >= 360, `Leinwand ${breite} – sieht nach WebGL aus, erwartet war der Spaltenweg`);
+    await warteBisWeg(page, 9000);
+    await ctx.close();
+  });
+
   await t.test('insgesamt keine Skriptfehler', () => {
     assert.deepEqual(errors, []);
   });

@@ -162,6 +162,13 @@ Der Berg ist nicht gezeichnet und kein Video, sondern wird bei jedem Lauf
 ausgerechnet. Darum kostet er keinen Speicherplatz und sieht auf jedem
 Bildschirm richtig aus.
 
+Gerechnet wird er, wenn dein Geraet das kann, auf der Grafikeinheit: dann
+gibt es geworfene Schatten, Felskorn, ein Wolkenmeer in den Taelern und
+ein Gipfelkreuz, das wirklich im Gelaende steht. Kann es das nicht, oder
+ist die Grafik zu langsam, rechnet die App den Berg selbst - schlichter,
+aber ohne Stocken. Du musst dafuer nichts einstellen, das merkt sie
+selbst.
+
 Die Animation ist nur eine Decke - darunter ist die App in dem Moment
 schon fertig geladen. Ein Tipp irgendwohin, oder der Knopf
 "Ueberspringen" oben rechts, und du bist sofort drin.

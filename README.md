@@ -27,6 +27,10 @@ Alle Daten bleiben auf dem Gerät.
 - **Startanimation** – ein Aufstieg am Berg beim Öffnen, mit im Code erzeugter
   Fanfare. 3,5 s, 1,5 s oder aus; läuft einmal je App-Start und lässt sich
   mit einem Tipp überspringen. Bei „Bewegung reduzieren“ bleibt sie weg.
+  Gerechnet auf der Grafikeinheit (WebGL 2, ein Strahl je Bildpunkt, mit
+  geworfenen Schatten, Felskorn und Wolkenmeer); fehlt sie, ist sie nur in
+  Software da oder zu langsam, übernimmt ein Spalten-Raymarcher auf dem
+  Hauptprozessor.
 - **Zuletzt benutzt** – die sechs zuletzt gespeicherten Produkte als
   Schnellzugriff beim Hinzufügen.
 - **Speichern** nur im Browser (`localStorage`), Sichern und Wiederherstellen

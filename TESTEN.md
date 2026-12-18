@@ -175,6 +175,40 @@ nicht – die gehören dem Betriebssystem.
 
 ---
 
+## 9. Der Aufstieg beim Start
+
+Das Wichtigste hier ist **wie es sich anfühlt**. Dass er läuft, prüfen die
+Tests; ob er flüssig und schön ist, kann nur ein Mensch auf einem echten
+Gerät beurteilen. Die App dafür wirklich schließen (aus der Übersicht
+wischen) und neu öffnen – ein Antippen reicht nicht, der Aufstieg läuft
+nur einmal je Start.
+
+- [ ] **Läuft er durchgehend flüssig?** Keine Stelle, an der es hakt,
+      springt oder stehenbleibt. Besonders in der ersten halben Sekunde:
+      dort wird der Shader übersetzt.
+- [ ] **Kippt die Helligkeit?** Es wird unterwegs dunkler und wieder
+      heller – das ist Absicht (Schattenseite, Sonnenseite). Aber es
+      soll fließen, nicht blinken.
+- [ ] **Passt der Ton zum Bild?** Der große Schlag muss genau dann
+      kommen, wenn das Bild aufhellt und „BASE CAMP“ erscheint. Der
+      Schlussakkord klingt in die App hinein, er darf nicht abreißen.
+- [ ] **Ohne Ton** (Häkchen „Mit Musik“ weg) noch einmal: stört die
+      Stille?
+- [ ] **Kurz** einstellen → 1,5 Sekunden, beginnt im Eis. Danach wieder
+      auf **Aufstieg** stellen.
+- [ ] Mitten im Aufstieg **irgendwohin tippen** → sofort in der App, die
+      Musik verlöscht in einem Augenblick statt abzubrechen.
+- [ ] Bei **„Jetzt ansehen“** (unter dem Zahnrad) dasselbe – da kann man
+      es beliebig oft wiederholen, ohne die App neu zu starten.
+- [ ] Am Ende steht das **Gipfelkreuz** auf dem Grat, nicht daneben und
+      nicht halb im Boden.
+
+Wenn es ruckelt: schreib dazu, **an welcher Stelle** (Anfang, Mitte,
+kurz vor dem Gipfel) und ob der Akku gerade schwach war – Android
+drosselt dann die Grafik.
+
+---
+
 ## Wenn etwas nicht geht
 
 | Beobachtung | wahrscheinliche Ursache |
