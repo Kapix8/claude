@@ -3528,14 +3528,19 @@ const GIPFEL_Y = höhe(0, 0, 0);
 /** Gletscherspalten: dunkle, geschwungene Linien im Eis. Nur dort, wo auch
     wirklich Eis liegt – unten im Fels gibt es keine, ganz oben auch nicht. */
 function spalte(x, z, hf) {
-  if (hf < 0.26 || hf > 0.82) return 0;
+  if (hf < 0.28 || hf > 0.80) return 0;
   const v = Math.sin(x * 0.115 + Math.cos(z * 0.07) * 3.1)
           * Math.cos(z * 0.062 + Math.sin(x * 0.043) * 2.2);
   const s = v < 0 ? -v : v;
-  if (s < 0.80) return 0;
+  // Eine Spalte ist eine Linie, kein Fleck. Darum nicht die Spitzenwerte
+  // nehmen, sondern die Nulllinie: die zieht geschwungene Kurven über das
+  // Eisfeld. Mit den Spitzenwerten entstehen Flecken, und die werden auf
+  // einem groben Raster zu schwarzen Klötzen.
+  if (s > 0.16) return 0;
+  const kern = 1 - s / 0.16;
   // Am Rand des Eisfelds laufen sie aus, sonst enden sie wie abgeschnitten.
-  const rand = Math.min(1, (hf - 0.26) / 0.1, (0.82 - hf) / 0.1);
-  return ((s - 0.80) / 0.20) * rand;
+  const rand = Math.min(1, (hf - 0.28) / 0.1, (0.80 - hf) / 0.1);
+  return kern * kern * rand;
 }
 
 /* ---------- Farben ---------- */
@@ -3545,7 +3550,7 @@ const HIMMEL_UNTEN = [46, 104, 164];
 const FELS = [31, 42, 62];
 const EIS = [88, 164, 224];
 const SCHNEE = [234, 245, 253];
-const RISS = [8, 28, 58];
+const RISS = [19, 52, 98];
 // Schnee im Schatten ist nicht grau, sondern blau. Ohne das wird die obere
 // Hälfte des Berges eine flache weisse Fläche ohne jede Form.
 const SCHATTEN = [34, 62, 108];
@@ -3873,7 +3878,7 @@ function Renderer(klein) {
           // Gletscherspalte
           const sp = fein > 0 && zo > 0.46 ? spalte(wx, wz, hf) : 0;
           if (sp > 0) {
-            const f2 = sp * 0.9 * fein;
+            const f2 = sp * 0.80 * fein;
             cr += (RISS[0] - cr) * f2; cg += (RISS[1] - cg) * f2; cb += (RISS[2] - cb) * f2;
           }
           // Dunst in die Ferne
@@ -3890,16 +3895,28 @@ function Renderer(klein) {
           const von = sy < 0 ? 0 : Math.round(sy);
           if (von < höchste) {
             const n = höchste - von;
-            if (n > 1 && hatVor) {
-              const dr = (vorR - cr) / n, dg = (vorG - cg) / n, db = (vorB - cb) / n;
-              let rr = cr, gg = cg, bb = cb;
-              for (let y = von; y < höchste; y++) {
-                buf[y * kw + i] = (255 << 24) | (klemm(bb) << 16) | (klemm(gg) << 8) | klemm(rr);
-                rr += dr; gg += dg; bb += db;
-              }
-            } else {
-              const pix = (255 << 24) | (klemm(cb) << 16) | (klemm(cg) << 8) | klemm(cr);
-              for (let y = von; y < höchste; y++) buf[y * kw + i] = pix;
+            const pix = (255 << 24) | (klemm(cb) << 16) | (klemm(cg) << 8) | klemm(cr);
+            // Nur der Saum wird verblendet, höchstens ein Dutzend Zeilen.
+            // Über die ganze Höhe zu blenden zöge an einer Geländekante die
+            // Farbe des weit entfernten Hangs dahinter nach oben, und weil
+            // die Nachbarspalte dort etwas anderes trifft, stünde am Grat
+            // ein Lattenzaun.
+            // Über die ganze Höhe blenden. Den Saum zu kürzen wäre
+            // verlockend – an einer Geländekante zieht der Verlauf sonst
+            // die Farbe des fernen Hangs dahinter nach oben. Aber genau
+            // dieselben großen Sprünge stecken im nahen Hang, und dort
+            // kommt mit dem kurzen Saum die Treppe zurück. Von beidem ist
+            // die Treppe das deutlich Schlimmere.
+            const m = hatVor ? n : 0;
+            for (let y = von; y < höchste - m; y++) buf[y * kw + i] = pix;
+            for (let j = 0; j < m; j++) {
+              // j zählt von unten: dort schliesst die Farbe an das an,
+              // was die vorige Probe gemalt hat, oben steht die neue.
+              const f3 = (m - j) / (m + 1);
+              buf[(höchste - 1 - j) * kw + i] = (255 << 24)
+                | (klemm(cb + (vorB - cb) * f3) << 16)
+                | (klemm(cg + (vorG - cg) * f3) << 8)
+                | klemm(cr + (vorR - cr) * f3);
             }
             höchste = von;
             vorR = cr; vorG = cg; vorB = cb; hatVor = true;
