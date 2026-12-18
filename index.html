@@ -313,6 +313,16 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .wmode button[aria-pressed=true]{background:var(--acc);color:var(--on-acc);border-color:transparent;font-weight:700}
 .wmode p{margin:4px 2px 0;font-size:13px;color:var(--mute)}
 .wdiff{font-weight:800}
+/* Cut oder Bulk */
+.modus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.modus button{flex-direction:column;gap:1px;min-height:52px}
+.modus button small{font-size:12px;font-weight:400;color:var(--mute)}
+.modus button[aria-pressed=true]{background:var(--acc);color:var(--on-acc);border-color:transparent}
+.modus button[aria-pressed=true] small{color:var(--on-acc)}
+.phasen{list-style:none;margin:10px 0 0;padding:0}
+.phasen li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.phasen li:first-child{border-top:0}
+.phasen .tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--acc2);color:var(--gold-t)}
 .empty{text-align:center;padding:28px 12px;color:var(--mute)}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
 .daynav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
@@ -569,6 +579,25 @@ html.mitIntro #splash{display:block;animation:splashNotbremse 7s forwards}
       <div><label for="gWeight">Körpergewicht (kg)</label><input id="gWeight" type="number" inputmode="decimal" placeholder="optional"></div>
     </div>
     <div class="row" style="margin-top:10px"><button class="sm" id="gAuto">Eiweiß aus Gewicht (2 g/kg)</button><span class="grow"></span><button class="pri" id="gSave">Speichern</button></div>
+  </div>
+  <h2>Cut oder Bulk</h2>
+  <div class="card" id="modusCard">
+    <p class="mute" style="margin-top:0">Danach färbt der Monatskalender jeden Tag. Im Cut zählen Kalorien (±5 % sehr genau, ±10 % ungefähr), Eiweiß mindestens, Kohlenhydrate und Zucker höchstens. Im Bulk Kalorien, Eiweiß, Kohlenhydrate und Fett mindestens, Zucker höchstens.</p>
+    <div class="modus" id="modusPick" role="group" aria-label="Standard">
+      <button type="button" data-modus="cut" aria-pressed="false">Cut<small>abnehmen</small></button>
+      <button type="button" data-modus="bulk" aria-pressed="false">Bulk<small>aufbauen</small></button>
+    </div>
+    <h3 style="margin:16px 0 4px">Zeiträume</h3>
+    <p class="mute" style="margin:0">Gilt nur von bis und schlägt den Standard. Liegen zwei übereinander, gewinnt der kürzere.</p>
+    <ul class="phasen" id="phasenListe"></ul>
+    <div class="grid2" style="margin-top:10px">
+      <div><label for="phVon">Von</label><input id="phVon" type="date"></div>
+      <div><label for="phBis">Bis</label><input id="phBis" type="date"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <select id="phModus" aria-label="Modus im Zeitraum" style="width:auto;flex:1"><option value="cut">Cut</option><option value="bulk">Bulk</option></select>
+      <button class="sm" id="phAdd">Zeitraum anlegen</button>
+    </div>
   </div>
   <h2>Daten</h2>
   <div class="card">
@@ -1191,7 +1220,7 @@ const introSanitize = o=>({
 const introDauer = art=>art==='lang'?3500:art==='kurz'?1500:0;
 
 /* ---------- Zustand ---------- */
-const DEF = ()=>({items:[],list:[],prices:[],products:{},weights:[],recent:[],lastBackup:'',wmode:'schnitt',intro:{...INTRO_STD},goals:{prot:160,kcal:2600,carb:300,fat:80,sugar:50,weight:0},theme:{...THEME_STD}});
+const DEF = ()=>({items:[],list:[],prices:[],products:{},weights:[],recent:[],lastBackup:'',wmode:'schnitt',intro:{...INTRO_STD},goals:{prot:160,kcal:2600,carb:300,fat:80,sugar:50,weight:0},theme:{...THEME_STD},modus:'bulk',phasen:[],verlauf:[],tage:{}});
 let S = DEF();
 const setState = o=>{S=o};
 const getState = ()=>S;
@@ -1248,6 +1277,177 @@ function dayTotals(day){
   }
   return {t,rows};
 }
+
+/* ---------- Ziele, Cut/Bulk und die Bewertung eines Tages ----------
+   Jeder Tag wird mit den Zielen und dem Modus bewertet, die AN DIESEM TAG
+   galten. Wer heute seine Ziele ändert, färbt die alten Tage nicht um.
+   Darum gibt es zwei Gedächtnisse:
+   - S.verlauf: ab welchem Tag welche Ziele und welcher Standard-Modus galten,
+   - S.tage: die Werte vergangener Tage, eingefroren, sobald der Tag vorbei
+     ist. Löscht man später aufgegessene Packungen aus dem Vorrat, bleibt der
+     Tag trotzdem so, wie er war. Heute und die Zukunft rechnen live. */
+const MODI = ['cut','bulk'];
+const MODUS_STD = 'bulk';
+const MODUS_NAME = {cut:'Cut',bulk:'Bulk'};
+const modusNorm = m=>MODI.includes(m)?m:MODUS_STD;
+const ZIEL_KEYS = ['kcal','prot','carb','fat','sugar'];
+// Welche Werte zählen und in welche Richtung. 'band': ±5 % sehr genau,
+// ±10 % ungefähr. 'min': mindestens das Ziel. 'max': höchstens das Ziel.
+// Im Cut zählt Fett nicht, alle gezählten Werte wiegen gleich.
+const REGELN = {
+  cut:[['kcal','band'],['prot','min'],['carb','max'],['sugar','max']],
+  bulk:[['kcal','min'],['prot','min'],['carb','min'],['fat','min'],['sugar','max']],
+};
+const STUFEN = ['genau','ungefaehr','verfehlt'];   // gut nach schlecht
+const STUFE_NAME = {genau:'sehr genau',ungefaehr:'ungefähr',verfehlt:'nicht erreicht',leer:'nichts eingetragen',plan:'geplant'};
+
+function zielClean(g){
+  const o={};
+  for(const k of ZIEL_KEYS){ const v=num(g&&g[k]); o[k]=v>0&&isFinite(v)?v:0 }
+  return o;
+}
+/** Verlauf aufräumen: gültige Tage, aufsteigend, je Tag nur der letzte Eintrag.
+    ab:'' heißt „schon immer“. */
+function verlaufClean(arr){
+  const m=new Map();
+  for(const e of (Array.isArray(arr)?arr:[])){
+    if(!e||typeof e!=='object') continue;
+    const ab=e.ab===''?'':(parseYmd(e.ab)?String(e.ab).trim():null);
+    if(ab===null) continue;
+    m.set(ab,{ab,ziel:zielClean(e.ziel),modus:modusNorm(e.modus)});
+  }
+  return [...m.values()].sort((a,b)=>a.ab<b.ab?-1:a.ab>b.ab?1:0);
+}
+/** Ziele und Standard-Modus heute festhalten (ersetzt einen Eintrag von heute). */
+function verlaufMerken(verlauf,tag,ziel,modus){
+  const v=verlaufClean(verlauf).filter(e=>e.ab!==tag);
+  v.push({ab:tag,ziel:zielClean(ziel),modus:modusNorm(modus)});
+  return verlaufClean(v);
+}
+/** Was galt an diesem Tag? Der letzte Eintrag, der nicht später beginnt. */
+function verlaufAm(verlauf,tag,ersatzZiel,ersatzModus){
+  let hit=null;
+  for(const e of (verlauf||[])) if(e.ab<=tag) hit=e;
+  if(!hit&&verlauf&&verlauf.length) hit=verlauf[0];
+  return hit?{ziel:hit.ziel,modus:hit.modus}:{ziel:zielClean(ersatzZiel),modus:modusNorm(ersatzModus)};
+}
+/** Zeiträume (z. B. Cut von Jänner bis April) aufräumen. */
+function phasenClean(arr){
+  const out=[];
+  (Array.isArray(arr)?arr:[]).forEach((p,i)=>{
+    if(!p||typeof p!=='object'||!parseYmd(p.von)||!parseYmd(p.bis)||!MODI.includes(p.modus)) return;
+    let von=String(p.von).trim(), bis=String(p.bis).trim();
+    if(bis<von) [von,bis]=[bis,von];
+    out.push({id:String(p.id||'').trim()||('p'+von+bis+i),von,bis,modus:p.modus});
+  });
+  return out;
+}
+/** Welcher Modus gilt? Der kürzeste Zeitraum, der den Tag enthält, gewinnt
+    (zwei Wochen im April schlagen Jänner bis April). Gleich lang: der später
+    beginnende, dann der später angelegte. Ohne Zeitraum: der Standard. */
+function phaseAm(phasen,tag){
+  let best=null, bl=Infinity;
+  for(const p of (phasen||[])){
+    if(tag<p.von||tag>p.bis) continue;
+    const l=diffDays(p.von,p.bis);
+    if(l<bl||(l===bl&&p.von>=best.von)){ best=p; bl=l }
+  }
+  return best;
+}
+/** Ein einzelner Wert. Gerechnet in ganzen Zahlen (ist*100 gegen ziel*95),
+    damit genau 95 % nicht durch Rundung knapp darunter landet. */
+function wertStufe(ist,ziel,art){
+  ziel=num(ziel); ist=num(ist);
+  if(!(ziel>0)) return null;
+  const p=ist*100, z=ziel;
+  if(art==='min') return p>=z*95?'genau':p>=z*90?'ungefaehr':'verfehlt';
+  if(art==='max') return p<=z*105?'genau':p<=z*110?'ungefaehr':'verfehlt';
+  // band: zu wenig und zu viel zählen gleich
+  if(p<=z*100) return p>=z*95?'genau':p>=z*90?'ungefaehr':'verfehlt';
+  return p<=z*105?'genau':p<=z*110?'ungefaehr':'verfehlt';
+}
+/** Der ganze Tag. n: Summen des Tages oder null, wenn nichts eingetragen ist.
+    Die Farbe des Tages ist der schlechteste gezählte Wert. */
+function tagWertung(n,ziel,modus){
+  const m=modusNorm(modus);
+  if(!n||!(num(n.kcal)>0)) return {stufe:'leer',modus:m,werte:[]};
+  const werte=[];
+  for(const [k,art] of REGELN[m]){
+    const st=wertStufe(n[k],ziel&&ziel[k],art);
+    if(st) werte.push({k,art,stufe:st,ist:num(n[k]),ziel:num(ziel[k])});
+  }
+  if(!werte.length) return {stufe:'leer',modus:m,werte};
+  const stufe=STUFEN[Math.max(...werte.map(w=>STUFEN.indexOf(w.stufe)))];
+  return {stufe,modus:m,werte};
+}
+const TAG_KEYS = ['kcal','prot','carb','fat','sugar','cost'];
+function tagSumme(t){ const o={}; for(const k of TAG_KEYS) o[k]=Math.round(num(t&&t[k])*100)/100; return o }
+/** Eingefrorene Tage aufräumen: nur gültige Daten, nur Zahlen. */
+function tageClean(o){
+  const out={};
+  if(!o||typeof o!=='object'||Array.isArray(o)) return out;
+  for(const k of Object.keys(o)) if(parseYmd(k)&&o[k]&&typeof o[k]==='object') out[k]=tagSumme(o[k]);
+  return out;
+}
+/** Vergangene Tage einfrieren, die noch fehlen. Nur Tage mit Einträgen: ein
+    leerer Tag bleibt offen, damit man ihn nachtragen kann. Gibt zurück, ob
+    sich etwas geändert hat. */
+function tageEinfrieren(bisTag,maxTage=400){
+  const heute=bisTag||today();
+  if(!S.tage||typeof S.tage!=='object') S.tage={};
+  let start=heute;
+  for(const it of (S.items||[])){ const st=safeYmd(it&&it.start); if(st<start) start=st }
+  if(diffDays(start,heute)>maxTage) start=addDays(heute,-maxTage);
+  let neu=false;
+  for(let d=start; d<heute; d=addDays(d,1)){
+    if(S.tage[d]) continue;
+    const {t,rows}=dayTotals(d);
+    if(rows.length&&t.kcal>0){ S.tage[d]=tagSumme(t); neu=true }
+  }
+  return neu;
+}
+/** Alles, was der Kalender über einen Tag wissen muss. */
+function tagInfo(tag,heute){
+  heute=heute||today();
+  const v=verlaufAm(S.verlauf,tag,S.goals,S.modus);
+  const ph=phaseAm(S.phasen,tag);
+  const modus=ph?ph.modus:v.modus;
+  let n=null, quelle='leer';
+  if(tag<heute&&S.tage&&S.tage[tag]){ n=S.tage[tag]; quelle='gespeichert' }
+  else{
+    const {t,rows}=dayTotals(tag);
+    if(rows.length&&t.kcal>0){ n=tagSumme(t); quelle=tag>heute?'plan':'live' }
+  }
+  const w=quelle==='plan'?{stufe:'plan',modus,werte:[]}:tagWertung(n,v.ziel,modus);
+  return {tag,n,quelle,ziel:v.ziel,modus,phase:ph,stufe:w.stufe,werte:w.werte};
+}
+/** Serie: wie viele Tage am Stück das Ziel mindestens ungefähr erreicht war,
+    rückwärts ab heute. Ist heute noch nicht geschafft, zählt ab gestern. */
+function serie(heute){
+  heute=heute||today();
+  let d=heute, n=0;
+  const ok=i=>i.stufe==='genau'||i.stufe==='ungefaehr';
+  if(!ok(tagInfo(d,heute))) d=addDays(d,-1);
+  for(let i=0;i<1000;i++){
+    if(!ok(tagInfo(d,heute))) break;
+    n++; d=addDays(d,-1);
+  }
+  return n;
+}
+/** Essenskosten von..bis (beide eingeschlossen, höchstens bis heute):
+    Summe, Tage mit Einträgen und Schnitt pro Tag. */
+function kostenSpanne(von,bis,heute){
+  heute=heute||today();
+  if(bis>heute) bis=heute;
+  let summe=0,tage=0;
+  for(let d=von; d<=bis; d=addDays(d,1)){
+    const i=tagInfo(d,heute);
+    if(i.n&&i.n.cost>0){ summe+=i.n.cost; tage++ }
+  }
+  return {summe,tage,schnitt:tage?summe/tage:0};
+}
+// Ein Tag hochgerechnet auf Woche, Monat (365/12 Tage) und Jahr
+const KOSTEN_FAKTOR = {tag:1,woche:7,monat:365/12,jahr:365};
 
 /* ---------- Mahlzeiten ---------- */
 // Ohne eigene Wahl wird anhand des Namens geraten. 'x' heißt: über Frühstück,
@@ -1796,6 +1996,13 @@ function sanitize(o){
   out.wmode=weightModus(out.wmode);     // nur die drei bekannten Regeln
   out.intro=introSanitize(out.intro);
   out.theme=themeSanitize(out.theme);   // nimmt nur Hex-Werte und bekannte Namen an
+  out.modus=modusNorm(out.modus);
+  out.phasen=phasenClean(out.phasen);
+  out.tage=tageClean(out.tage);
+  // Ohne Verlauf (ältere Daten, alte Sicherung): die jetzigen Ziele gelten
+  // „schon immer“. So färbt sich beim ersten Start nichts um.
+  out.verlauf=verlaufClean(out.verlauf);
+  if(!out.verlauf.length) out.verlauf=[{ab:'',ziel:zielClean(out.goals),modus:out.modus}];
   return out;
 }
 // Hatten die gespeicherten Wägungen noch keine Nummer, wird die neu vergebene
@@ -2759,7 +2966,33 @@ function wGewichtNachziehen(){
   if(letzt) S.goals.weight=letzt.kg;
 }
 
+function renderModus(){
+  F('modusPick').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.modus===S.modus)));
+  const ph=[...S.phasen].sort((a,b)=>a.von<b.von?-1:a.von>b.von?1:0);
+  F('phasenListe').innerHTML=ph.length?ph.map(p=>`<li><span class="tag">${MODUS_NAME[p.modus]}</span><span class="grow">${esc(fmtDatum(p.von))} – ${esc(fmtDatum(p.bis))}</span><button class="sm ghost" data-ph="${esc(p.id)}" aria-label="Zeitraum ${esc(fmtDatum(p.von))} bis ${esc(fmtDatum(p.bis))} löschen">Löschen</button></li>`).join('')
+    :'<li class="mute">Noch keiner. Ohne Zeitraum gilt immer der Standard.</li>';
+}
+function fmtDatum(s){ const d=parseYmd(s); return d?d.toLocaleDateString('de-AT',{day:'numeric',month:'short',year:'numeric'}):s }
+F('modusPick').onclick=e=>{
+  const b=e.target.closest('button[data-modus]'); if(!b||b.dataset.modus===S.modus) return;
+  S.modus=modusNorm(b.dataset.modus);
+  S.verlauf=verlaufMerken(S.verlauf,today(),S.goals,S.modus);
+  save();renderModus();toast('Ab heute gilt '+MODUS_NAME[S.modus]);
+};
+F('phAdd').onclick=()=>{
+  const von=F('phVon').value, bis=F('phBis').value;
+  if(!parseYmd(von)||!parseYmd(bis)){ toast('Bitte Von und Bis wählen'); return }
+  S.phasen=phasenClean([...S.phasen,{id:uid(),von,bis,modus:F('phModus').value}]);
+  F('phVon').value='';F('phBis').value='';
+  save();renderModus();toast('Zeitraum angelegt');
+};
+F('phasenListe').onclick=e=>{
+  const b=e.target.closest('button[data-ph]'); if(!b) return;
+  S.phasen=S.phasen.filter(p=>p.id!==b.dataset.ph);
+  save();renderModus();toast('Zeitraum gelöscht');
+};
 function renderZiele(){
+  renderModus();
   const G=S.goals;
   F('gProt').value=G.prot;F('gKcal').value=G.kcal;F('gCarb').value=G.carb;F('gFat').value=G.fat;F('gSugar').value=G.sugar;F('gWeight').value=G.weight||'';
 
@@ -2782,6 +3015,8 @@ function renderZiele(){
          if(tage>30) el.classList.add('warnline'); }
 }
 function render(){
+  // Ist seit dem letzten Mal ein Tag zu Ende gegangen, wird er eingefroren.
+  if(tageEinfrieren()) save();
   if(view==='heute') renderHeute();
   else if(view==='vorrat') renderVorrat();
   else if(view==='einkauf') renderEinkauf();
@@ -3291,6 +3526,8 @@ F('gAuto').onclick=()=>{const w=numF('gWeight');if(w>0)F('gProt').value=Math.rou
 F('gSave').onclick=()=>{
   S.goals={prot:numF('gProt')||160,kcal:numF('gKcal')||2600,carb:numF('gCarb')||300,
     fat:numF('gFat')||80,sugar:numF('gSugar')||50,weight:numF('gWeight')};
+  // Ab heute gelten die neuen Ziele, die Tage davor behalten ihre alten.
+  S.verlauf=verlaufMerken(S.verlauf,today(),S.goals,S.modus);
   save();toast('Ziele gespeichert');
 };
 // Auf dem iPhone ist der gewöhnliche Datei-Download aus einer installierten
@@ -5099,6 +5336,7 @@ setInterval(()=>{if(!document.hidden)checkRollover()},60000);
 
 // Für die Tests und zum Nachschauen in der Konsole
 window.__app={parseEntry,splitEntries,parseLabel,wordsToDigits,num,
+  wertStufe,tagWertung,phaseAm,phasenClean,verlaufAm,verlaufMerken,tageEinfrieren,tagInfo,serie,kostenSpanne,KOSTEN_FAKTOR,
   grams,perDayG,coverDays,activeOn,dayFactor,emptyOn,dayTotals,
   guessMeal,mealKeys,normMeals,mealPlan,mealTotals,
   findFood,priceAt,priceAuto,logPrice,addDays,diffDays,parseYmd,today,fmtDay,produktName,

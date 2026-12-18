@@ -38,6 +38,10 @@ const EXPORTS = [
   'hexNorm', 'hexToHsl', 'hslToHex', 'luminanz', 'kontrast', 'lesbarAuf', 'sicherAuf',
   'themePalette', 'paletteAus', 'mischen','pruefePalette', 'themeSanitize',
   'THEME_STD', 'PALETTE', 'PAARE',
+  // Ziele, Cut/Bulk, Bewertung, Kosten
+  'MODI', 'MODUS_STD', 'modusNorm', 'REGELN', 'zielClean', 'verlaufClean', 'verlaufMerken', 'verlaufAm',
+  'phasenClean', 'phaseAm', 'wertStufe', 'tagWertung', 'tagSumme', 'tageClean', 'tageEinfrieren', 'tagInfo',
+  'serie', 'kostenSpanne', 'KOSTEN_FAKTOR',
 ];
 
 export const core = new Function(`${source}\nreturn {${EXPORTS.join(',')}};`)();

@@ -203,6 +203,34 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.close();
   });
 
+  await t.test('Cut oder Bulk: Standard wählen, Zeitraum anlegen und löschen', async () => {
+    const { ctx, page } = await open();
+    await page.click('.tabs button[data-v="ziele"]');
+    assert.equal(await page.getAttribute('#modusPick [data-modus="bulk"]', 'aria-pressed'), 'true', 'Standard ist Bulk');
+    await page.click('#modusPick [data-modus="cut"]');
+    const s = await page.evaluate(() => window.__app.S());
+    assert.equal(s.modus, 'cut');
+    const heute = await page.evaluate(() => window.__app.today());
+    assert.equal(s.verlauf.at(-1).ab, heute, 'ab heute festgehalten');
+    assert.equal(s.verlauf.at(-1).modus, 'cut');
+    assert.equal(s.verlauf[0].modus, 'bulk', 'die Zeit davor bleibt Bulk');
+
+    await page.fill('#phVon', '2027-04-10');
+    await page.fill('#phBis', '2027-04-23');
+    await page.selectOption('#phModus', 'bulk');
+    await page.click('#phAdd');
+    assert.match(await page.textContent('#phasenListe'), /Bulk/);
+    assert.equal(await page.evaluate(() => window.__app.tagInfo('2027-04-15').modus), 'bulk');
+    assert.equal(await page.evaluate(() => window.__app.tagInfo('2027-05-15').modus), 'cut');
+    await page.click('#phasenListe button[data-ph]');
+    assert.equal(await page.evaluate(() => window.__app.S().phasen.length), 0);
+    // überlebt das Neuladen
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.__app);
+    assert.equal(await page.evaluate(() => window.__app.S().modus), 'cut');
+    await ctx.close();
+  });
+
   await t.test('Barcode-Suche mit nachgestellter Antwort', async () => {
     const { ctx, page } = await open();
     await page.route('**://world.openfoodfacts.org/api/v2/product/**', (route) => route.fulfill({
