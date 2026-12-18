@@ -203,3 +203,39 @@ einen neuen Abschnitt 9 für den Aufstieg.
 - **Nährwert-Foto** mit zweispaltiger Tabelle über die echte Kamera.
 - **Pinch-to-Zoom in der Gewichtskurve** – die Frage danach ist noch
   unbeantwortet.
+
+---
+
+## Nächste Runde (v12): Plan, Stand 18.12.2026
+
+Wunsch des Nutzers (sinngemäß): Monatskalender mit Zielerreichung, Kosten-
+Durchschnitte, Galerie/Teilen für Barcode und Nährwerttabelle, Farben nur
+nach Bestätigung, Ring mit Kalorien zuerst (wischbar), Designvorschläge.
+Die Fragen dazu blieben unbeantwortet; es gelten bis zur Korrektur diese
+**Annahmen**:
+
+- Toleranz ±5 % „sehr genau“, ±10 % „ungefähr“ (2 % wären bei 2600 kcal
+  nur ±52 kcal), später einstellbar.
+- Cut/Bulk: ein Schalter in den Einstellungen, gilt ab sofort.
+- Regeln. Cut: Kalorien ≤ Ziel, Kohlenhydrate ≤ Ziel, Eiweiß ≥ Ziel,
+  Zucker < Ziel. Bulk: Kalorien ≥ Ziel, Eiweiß ≥ Ziel, Fett im Ziel,
+  Zucker < Ziel. Tagesfarbe = schlechtester zählender Wert.
+- Tage ohne Eintrag: grau („nichts eingetragen“), nicht als verfehlt.
+- Teilen: automatisch erkennen (erst Barcode, dann Tabelle).
+
+### Schritte (je ein Commit, je Tests grün, `KEY` bleibt unverändert)
+
+1. **Ring**: Seite 1 Kalorien, Seite 2 Eiweiß, wischbar, mit Punkten.
+2. **Farben**: Knopf „Farben bearbeiten“ öffnet ein Popup statt
+   offener Regler in den Einstellungen.
+3. **Foto-Knöpfe**: `capture` entfernen, damit Android Kamera *oder*
+   Galerie anbietet (heute öffnen beide nur die Kamera). Dann Share
+   Target: `share_target` im Manifest, Service Worker nimmt das Bild an,
+   Erkennung Barcode → Tabelle. App einmal neu installieren nötig.
+4. **Modus + Regeln**: Cut/Bulk, Toleranz, Auswertung als reine
+   Funktion im `@core`-Block (mit Tests).
+5. **Monatsblatt**: Fenster über „Diese Woche“, Monate wischbar, je Tag
+   ein Feld in 4 Zuständen, darunter Essenskosten des Tages.
+6. **Kosten**: Durchschnitt je Tag/Woche/Monat/Jahr, umschaltbar.
+7. **Politur**: Designvorschläge (Typografie, Ruhe, Wortwahl), Doku,
+   v12, ZIP.
