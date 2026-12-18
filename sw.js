@@ -21,7 +21,7 @@
  * Nährwert-Foto müsste sie bei schlechtem Netz erst wieder holen.
  * Diese Nummer nur erhöhen, wenn die Adressen in LIB_HOSTS wechseln.
  */
-const VERSION = 'v11';
+const VERSION = 'v12';
 const SHELL = 'basislager-shell-' + VERSION;
 const LIBS = 'basislager-libs-v3';
 // Hier liegt ein Bild nur so lange, bis die Seite es abgeholt hat. Eigener,

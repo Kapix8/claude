@@ -7,9 +7,23 @@ Eine kleine Web-App, um Vorrat, Nährwerte und das Wochen-Eiweiß zu planen.
 Läuft im Handy-Browser, kostet nichts, braucht kein Abo und keinen Server.
 Alle Daten bleiben auf dem Gerät.
 
-- **Barcode scannen** – live über die Kamera oder aus einem Foto. Die Nährwerte
-  kommen von [Open Food Facts](https://world.openfoodfacts.org), einer offenen,
-  kostenlosen Datenbank.
+- **Barcode scannen** – live über die Kamera oder aus einem Foto (Kamera oder
+  Galerie). Die Nährwerte kommen von [Open Food Facts](https://world.openfoodfacts.org),
+  einer offenen, kostenlosen Datenbank.
+- **Teilen an die App** – ein Bild aus Google Fotos mit „Teilen → Base Camp“
+  schicken. Die App sucht zuerst einen Barcode und liest sonst die
+  Nährwerttabelle (Web Share Target, der Service Worker nimmt das Bild an).
+- **Monatskalender** – unter „Diese Woche“. Jeder Tag in einer von vier
+  Farben: sehr genau (±5 %), ungefähr (±10 %), nicht erreicht, nichts
+  eingetragen; dazu ein Punkt je gezähltem Wert und die Essenskosten des Tages.
+  Monate wischen, Tag antippen für die Werte gegen sein Ziel und einen
+  ehrlichen Satz dazu, Serie der Tage am Stück, Jahresüberblick mit einem
+  Kästchen je Tag, Essenskosten im Schnitt pro Tag, Woche, Monat oder Jahr.
+- **Cut oder Bulk** – unter „Ziele“ ein Standard und beliebige Zeiträume, die
+  ihn schlagen (der kürzere gewinnt). Im Cut zählen Kalorien als Band,
+  Eiweiß mindestens, Kohlenhydrate und Zucker höchstens; im Bulk Kalorien,
+  Eiweiß, Kohlenhydrate und Fett mindestens, Zucker höchstens. Jeder Tag
+  behält die Ziele, die an ihm galten, und vergangene Tage frieren ein.
 - **Nährwert-Foto** – die Nährwerttabelle abfotografieren, die Texterkennung
   läuft auf dem Gerät (Tesseract.js, deutsch).
 - **Sprechen oder tippen** – „Reis 2 kg 2,49 Hofer und Magerquark 500 g 1,58 Spar“.

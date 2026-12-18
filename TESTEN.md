@@ -217,6 +217,32 @@ gerade schwach war – Android drosselt dann die Grafik.
 
 ---
 
+## 10. Fotos aus der Galerie und Teilen an die App
+
+- [ ] **Galerie:** Unter „Neu“ auf „Nährwert-Foto“ tippen. Android fragt
+      nach Kamera oder Dateien/Galerie. Ein Bild einer Nährwerttabelle aus
+      der Galerie wählen – die Werte kommen im Editor an.
+- [ ] Dasselbe mit „Barcode aus Foto“ und einem Bild, auf dem ein Barcode
+      zu sehen ist.
+- [ ] **Teilen:** App einmal neu installieren und einmal öffnen (siehe
+      ANLEITUNG). Dann in Google Fotos ein Bild mit Barcode öffnen,
+      „Teilen“ → „Base Camp“. Die App geht auf, ohne Startanimation, und
+      zeigt das Produkt.
+- [ ] Dasselbe mit einem Bild nur von der Nährwerttabelle: kurz „Kein
+      Barcode …“, dann liest sie die Tabelle.
+- [ ] Taucht „Base Camp“ im Teilen-Menü nicht auf, bitte melden, ob die App
+      über „App installieren“ (nicht „Zum Startbildschirm“) installiert ist.
+
+## 11. Monatskalender
+
+- [ ] „Monat ansehen“ unter „Diese Woche“ öffnet das Blatt von unten.
+- [ ] Wischen nach links und rechts blättert die Monate, ohne dass dabei
+      ein Tag mit angetippt wird. Senkrecht scrollen geht trotzdem.
+- [ ] Am Griff nach unten ziehen schließt das Blatt, die Zurück-Geste auch.
+- [ ] Die Farben passen zu dem, was du erwartest (grün, gelb, rot, grau).
+      Wenn nicht: Tag antippen, Werte abschreiben und melden.
+- [ ] Unter „Ziele“ Cut wählen: Tage vor heute behalten ihre Farbe.
+
 ## Wenn etwas nicht geht
 
 | Beobachtung | wahrscheinliche Ursache |

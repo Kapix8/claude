@@ -227,3 +227,17 @@ test('Kosten: Summe, Tage mit Einträgen und Schnitt, nie über heute hinaus', (
   assert.equal(KOSTEN_FAKTOR.woche, 7);
   assert.equal(KOSTEN_FAKTOR.jahr, 365);
 });
+
+/* ---------- Tagesabschluss ---------- */
+
+test('Tagesabschluss: ein ehrlicher Satz, das Schlimmste zuerst', () => {
+  const { tagSatz } = core;
+  const z = { kcal: 2000, prot: 160, carb: 200, fat: 70, sugar: 50 };
+  assert.equal(tagSatz(tagWertung({ kcal: 2000, prot: 170, carb: 150, fat: 60, sugar: 20 }, z, 'cut')), 'Alle Werte im Ziel.');
+  assert.equal(tagSatz(tagWertung({ kcal: 2000, prot: 170, carb: 150, fat: 60, sugar: 56 }, z, 'cut')),
+    'Eiweiß gedeckt, aber Zucker 12 % drüber.');
+  assert.equal(tagSatz(tagWertung({ kcal: 2300, prot: 140, carb: 150, fat: 60, sugar: 20 }, z, 'cut')),
+    'Kalorien 15 % drüber, Eiweiß 13 % drunter.');
+  assert.equal(tagSatz(tagWertung(null, z, 'cut')), '', 'leerer Tag: kein Satz');
+  assert.equal(tagSatz({ stufe: 'plan', werte: [] }), '');
+});

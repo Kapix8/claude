@@ -82,6 +82,81 @@ Ohne das dauert es in der Regel einen bis ein paar Tage. Deine Daten
 bleiben dabei in jedem Fall erhalten.
 
 
+Fotos: Kamera, Galerie oder teilen
+----------------------------------
+Unter "Neu" gibt es zwei Foto-Knoepfe:
+
+  Naehrwert-Foto     liest die Naehrwerttabelle (Texterkennung am Handy)
+  Barcode aus Foto   liest nur die Nummer und holt die Werte aus dem Netz
+
+Beide fragen jetzt, ob du ein Foto machen oder eines aus der Galerie
+nehmen willst.
+
+Noch schneller: In Google Fotos ein Bild oeffnen, auf "Teilen" tippen
+und "Base Camp" waehlen. Die App sucht dann selbst zuerst einen Barcode
+und liest sonst die Tabelle - du musst nichts auswaehlen.
+
+Damit "Base Camp" im Teilen-Menue auftaucht, einmal Folgendes:
+
+  1. Die App vom Home-Bildschirm entfernen (deine Daten bleiben, sie
+     haengen an der Adresse, nicht am Symbol)
+  2. https://kapix8.github.io/claude/ in Chrome oeffnen
+  3. Menue -> "App installieren"
+  4. Die App EINMAL oeffnen. Erst danach kann sie geteilte Bilder
+     annehmen.
+
+
+Monatskalender, Cut und Bulk
+----------------------------
+Unter "Heute", in der Karte "Diese Woche", steht "Monat ansehen". Das
+oeffnet von unten ein Blatt mit dem ganzen Monat. Mit dem Finger nach
+links oder rechts wischen blaettert die Monate (oder die Pfeile oben).
+Am Griff oben nach unten ziehen, daneben tippen oder das Kreuz
+schliesst es.
+
+Jeder Tag hat eine Farbe:
+
+  gruen   sehr genau      jeder gezaehlte Wert innerhalb von 5 %
+  gelb    ungefaehr       mindestens ein Wert nur innerhalb von 10 %
+  rot     nicht erreicht  mindestens ein Wert weiter daneben
+  grau    nichts eingetragen
+
+Die Farbe ist immer die des schlechtesten Werts. Die kleinen Punkte
+darunter zeigen jeden Wert einzeln, darunter steht, was das Essen an
+dem Tag gekostet hat. Tage nach heute sind nur geplant und haben noch
+keine Farbe.
+
+Tippst du einen Tag an, stehen darunter die Werte gegen sein Ziel und
+ein Satz wie "Eiweiss gedeckt, aber Zucker 12 % drueber." Darunter die
+Essenskosten im Schnitt - pro Tag, Woche, Monat oder Jahr, aus allen
+Tagen der letzten zwoelf Monate mit Preis - und das ganze Jahr als
+kleine Kaestchen. Ein Tipp auf ein Kaestchen springt zu dem Tag.
+
+Was zaehlt, haengt vom Modus ab. Den stellst du unter "Ziele" ein:
+
+  Cut    Kalorien im Ziel (zu viel UND zu wenig zaehlen), Eiweiss
+         mindestens, Kohlenhydrate und Zucker hoechstens. Fett zaehlt
+         nicht.
+  Bulk   Kalorien, Eiweiss, Kohlenhydrate und Fett mindestens, Zucker
+         hoechstens.
+
+Bei "mindestens" ist 95 % sehr genau und 90 % ungefaehr, bei
+"hoechstens" 105 % und 110 %.
+
+Der Standard gilt fuer die ganze Zeit. Darunter legst du Zeitraeume an,
+die ihn schlagen: zum Beispiel Cut von Jaenner bis April und darin zwei
+Wochen Bulk. Liegen zwei uebereinander, gewinnt der kuerzere.
+
+Aendert sich etwas, faerbt das alte Tage nicht um: Jeder Tag behaelt
+die Ziele und den Standard, die an ihm galten, und vergangene Tage
+werden eingefroren. Loeschst du spaeter eine aufgegessene Packung aus
+dem Vorrat, bleibt der Tag, wie er war. Nur Zeitraeume wirken bewusst
+auch rueckwirkend.
+
+Unter "Diese Woche" steht ausserdem, wie viele Tage am Stueck du im Ziel
+warst (mindestens "ungefaehr"), und im Ring-Kaestchen der Satz zum Tag.
+
+
 Mehrere vom Gleichen - ueberall dasselbe Format
 -----------------------------------------------
 Hast du dieselbe Sache mehrfach da - fuenf Becher Magerquark zum
@@ -113,8 +188,9 @@ aufgebraucht - klapp sie auf, dann siehst du es je Packung.
 
 Farben selbst einstellen - zwei Regler, mehr nicht
 --------------------------------------------------
-Oben rechts in der Kopfleiste sitzt ein Zahnrad. Dahinter stehen genau
-zwei Farben:
+Oben rechts in der Kopfleiste sitzt ein Zahnrad. Dahinter, nach einem
+Tipp auf "Farben bearbeiten ...", stehen genau zwei Farben (so verstellt
+man sie nicht aus Versehen beim Scrollen):
 
   Hintergrund        Kopfleiste, Karten und alle Flaechen
   Balken und Zahlen  die Balken, die Ringzahl und was darauf steht

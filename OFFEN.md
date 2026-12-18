@@ -1,6 +1,6 @@
 # Offene Punkte
 
-Stand: 18.12.2026 — App-Version **v11**
+Stand: 18.12.2026 — App-Version **v12**
 
 Diese Datei ist der Zettel für den nächsten Arbeitsgang. Sie wird gelöscht,
 sobald alles abgehakt ist.
@@ -235,6 +235,45 @@ Ring mit Kalorien (nicht wischbar), dezente Designverbesserungen.
 - **Ring:** nicht wischbar; Kreis = Kalorien, kleiner Balken = Eiweiß.
 - **Design:** Tagesabschluss-Satz, Serien, Jahresüberblick, dazu *sehr*
   dezent mehr Charakter bei Schrift und leeren Seiten. Nicht übertreiben.
+
+### Umgesetzt in v12 (alle sieben Schritte)
+
+Erledigt, mit Tests (Rechenteil in `test/wertung.test.mjs`, Oberfläche in
+`test/browser.test.mjs`, Lesbarkeit des Blatts in
+`test/rendered-contrast.test.mjs`).
+
+**Von mir entschieden, bitte bestätigen oder ändern:**
+
+- **Standard-Modus ist Bulk**, weil die voreingestellten Ziele (2600 kcal,
+  160 g Eiweiß) eher nach Aufbau aussehen. Umstellen unter „Ziele → Cut
+  oder Bulk“; das gilt dann ab heute, frühere Tage bleiben Bulk.
+- **Zeiträume übereinander:** der kürzere gewinnt; gleich lang: der später
+  beginnende, dann der später angelegte. Zeiträume wirken auch
+  rückwirkend (das ist ja ihr Sinn), der Standard nicht.
+- **Vergangene Tage frieren ein**, sobald der Tag vorbei ist und etwas
+  eingetragen war. Löscht man danach eine aufgegessene Packung, bleibt der
+  Tag. Ein leerer vergangener Tag bleibt offen, damit man ihn nachtragen
+  kann. Heute und die Zukunft rechnen immer live.
+- **Heute wird schon bewertet**, obwohl er noch läuft: die App plant ja den
+  ganzen Tag, sie zählt nicht mit, was schon gegessen ist.
+- **Tage nach heute** sind nur „geplant“: keine Farbe, nur ein
+  gestrichelter Rand, wenn etwas geplant ist.
+- **Serie:** Tage am Stück mit mindestens „ungefähr“, rückwärts ab heute;
+  ist heute nicht geschafft, zählt sie ab gestern. Sichtbar ab 2 Tagen.
+- **Kosten im Schnitt:** aus allen Tagen der letzten 12 Monate mit Preis,
+  pro Tag; Woche ×7, Monat ×365/12, Jahr ×365. Dazu, was der gezeigte
+  Monat bisher gekostet hat.
+- **Die drei Farben sind fest** (Grün, Gelb, Rot) und folgen nicht dem
+  eigenen Thema: Rot als Hauptfarbe soll nicht „sehr genau“ heißen.
+- **Die zwei Foto-Knöpfe bleiben**, haben aber eine kleine Zeile darunter
+  („liest die Tabelle“, „liest nur die Nummer“). Wer nicht wählen will,
+  teilt das Bild an die App, die erkennt selbst.
+- **Dezent:** ein kleiner Linien-Berg über leeren Seiten, gleich breite
+  Ziffern in Balken und Kennzahlen, Überschriften eine Spur enger.
+
+**Nur am Gerät zu prüfen:** ob „Base Camp“ nach dem Neu-Installieren im
+Teilen-Menü steht; ob das Wischen im Monatsblatt sauber vom Scrollen
+getrennt ist; ob die Zurück-Geste das Blatt schließt.
 
 ### Schritte (je ein Commit, Tests grün, `KEY` bleibt unverändert)
 

@@ -154,7 +154,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",sys
 .cog:focus-visible{outline:3px solid var(--on-brand);outline-offset:-2px}
 main{max-width:760px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left,0px)) calc(96px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px))}
 .view[hidden]{display:none}
-h2{font-size:20px;margin:24px 0 10px;line-height:1.2;font-weight:800}
+h2{font-size:20px;margin:24px 0 10px;line-height:1.2;font-weight:800;letter-spacing:-.012em}
 h2:first-child{margin-top:4px}
 h3{font-size:16px;margin:0 0 4px}
 p{margin:6px 0}
@@ -210,7 +210,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
    Notfalls kürzt sich das Wort links. */
 .bar .l{display:flex;justify-content:space-between;gap:8px;font-size:14px;align-items:baseline}
 .bar .l span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bar .l span:last-child{white-space:nowrap;flex:none}
+.bar .l span:last-child{white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
 .bar .t{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:3px}
 .bar .t i{display:block;height:100%;background:var(--acc);border-radius:6px}
 .bar.over .t i{background:var(--warn)}
@@ -227,7 +227,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .week .col::after{content:"";position:absolute;left:-3px;right:-3px;bottom:var(--g);border-top:2px dashed var(--hero-mute);opacity:.6}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .kpi{background:var(--card);border-radius:14px;padding:12px}
-.kpi b{display:block;font-size:22px;line-height:1.15}
+.kpi b{display:block;font-size:22px;line-height:1.15;font-variant-numeric:tabular-nums}
 .kpi span{font-size:13px;color:var(--mute)}
 /* Die Kacheln sind bei 320 px nur gut 90 px breit, ein langes Wort stand
    sonst über den Rand hinaus. Nur für die Beschriftung – die Zahl darüber
@@ -370,6 +370,19 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .mkost .kseg button[aria-pressed=true]{background:var(--bg);border-color:var(--line);color:var(--ink)}
 .mkost .kzahl{font-size:28px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
 .mkost p{margin:2px 0 0}
+.mserie{display:inline-flex;align-items:center;gap:6px;margin:0 18px 8px;font-size:13px;font-weight:600;color:var(--ink)}
+.mserie i{width:8px;height:8px;border-radius:50%;background:var(--st-genau)}
+.msatz{margin:0 0 8px;font-size:15px}
+.mjahr{margin:14px 18px 0}
+.mjahr h4{margin:0 0 6px;font-size:14px;font-weight:700}
+.jgrid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:2px}
+.jgrid i{display:block;aspect-ratio:1;border-radius:2px;background:var(--card);cursor:pointer}
+.jgrid i.genau{background:var(--st-genau)}.jgrid i.ungefaehr{background:var(--st-ungefaehr)}.jgrid i.verfehlt{background:var(--st-verfehlt)}
+.jgrid i.x{visibility:hidden}
+.jgrid i.mon{box-shadow:inset 0 0 0 1px var(--mute)}
+.jmon{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));font-size:11px;color:var(--mute);margin-top:4px}
+.htag{margin:10px 0 0;font-size:14px;color:var(--hero-mute)}
+.monatAuf .serie{margin-left:auto;font-weight:500;color:var(--hero-mute)}
 .monatAuf{width:100%;margin-top:12px;background:transparent;border:1px solid var(--hero-ring);color:var(--hero-ink);font-size:14px}
 .monatAuf svg{width:18px;height:18px}
 /* Cut oder Bulk */
@@ -384,6 +397,10 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .phasen .tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--acc2);color:var(--gold-t)}
 .empty{text-align:center;padding:28px 12px;color:var(--mute)}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+/* Ein kleiner Berg über leeren Seiten. Nur eine Linie, kaum zu sehen. */
+.empty::before{content:"";display:block;width:46px;height:22px;margin:0 auto 12px;background:var(--mute);opacity:.45;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 22' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M1 21l12-14 6 7 8-11 18 18z'/%3E%3Cpath d='M23 9l4-5 3 4'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 22' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M1 21l12-14 6 7 8-11 18 18z'/%3E%3Cpath d='M23 9l4-5 3 4'/%3E%3C/svg%3E") center/contain no-repeat}
 .daynav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
 .daynav b{font-size:18px;text-align:center;flex:1}
 .toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;z-index:20;max-width:90vw;text-align:center}
@@ -510,14 +527,14 @@ html.mitIntro #splash{display:block;animation:splashNotbremse 7s forwards}
     <b id="dLabel">Heute</b>
     <button class="sm" id="dNext" aria-label="Nächster Tag"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
   </div>
-  <div class="card inv hero">
-    <div class="ring" id="ring"></div>
-    <div id="macroBars"></div>
+  <div class="card inv">
+    <div class="hero"><div class="ring" id="ring"></div><div id="macroBars"></div></div>
+    <p class="htag" id="hSatz" hidden></p>
   </div>
   <div class="card inv">
     <div class="row"><h3 class="grow">Diese Woche</h3><span class="mute" id="weekSum"></span></div>
     <div class="week" id="week"></div>
-    <button type="button" class="monatAuf" id="monatAuf" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Monat ansehen</button>
+    <button type="button" class="monatAuf" id="monatAuf" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Monat ansehen<span class="serie" id="hSerie"></span></button>
   </div>
   <div class="kpis" id="kpis"></div>
   <h2>Was du an diesem Tag isst</h2>
@@ -793,9 +810,11 @@ html.mitIntro #splash{display:block;animation:splashNotbremse 7s forwards}
     <button type="button" class="ghost" id="mNach" aria-label="Nächster Monat">›</button>
     <button type="button" class="ghost" id="mZu" aria-label="Schließen">×</button>
   </div>
+  <p class="mserie" id="mSerie" hidden></p>
   <div class="mwt" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
   <div class="mflaeche" id="mFlaeche"><div class="mgrid" id="mGrid"></div></div>
   <div class="mleg" aria-hidden="true"><span><i class="genau"></i>sehr genau</span><span><i class="ungefaehr"></i>ungefähr</span><span><i class="verfehlt"></i>nicht erreicht</span><span><i></i>nichts eingetragen</span></div>
+  <div class="minfo" id="mInfo"></div>
   <div class="mkost" id="mKost">
     <div class="kseg" id="kSeg" role="group" aria-label="Essenskosten im Schnitt">
       <button type="button" data-k="tag" aria-pressed="true">Tag</button><button type="button" data-k="woche" aria-pressed="false">Woche</button><button type="button" data-k="monat" aria-pressed="false">Monat</button><button type="button" data-k="jahr" aria-pressed="false">Jahr</button>
@@ -803,7 +822,8 @@ html.mitIntro #splash{display:block;animation:splashNotbremse 7s forwards}
     <div class="kzahl" id="kZahl"></div>
     <p class="mute" id="kText"></p>
   </div>
-  <div class="minfo" id="mInfo"></div>
+  <div class="mjahr" id="mJahr"></div>
+  <div style="height:18px"></div>
 </dialog>
 
 <dialog id="busy" aria-labelledby="busyMsg"><div class="db" style="text-align:center"><p id="busyMsg" style="font-weight:600">Bitte warten …</p><p class="mute" id="busySub" role="status"></p><div class="row" style="justify-content:center;margin-top:10px"><button type="button" class="sm" id="busyCancel" hidden>Abbrechen</button></div></div></dialog>
@@ -1527,6 +1547,24 @@ function kostenSpanne(von,bis,heute){
   }
   return {summe,tage,schnitt:tage?summe/tage:0};
 }
+const SATZ_NAME = {kcal:'Kalorien',prot:'Eiweiß',carb:'Kohlenhydrate',fat:'Fett',sugar:'Zucker'};
+/** Ein ehrlicher Satz zum Tag, ohne Lob und ohne Drama. Nennt, was danebenlag,
+    und wie weit, das Schlimmste zuerst. Leer für Tage ohne Bewertung. */
+function tagSatz(info){
+  if(!info||!info.werte||!info.werte.length||info.stufe==='leer'||info.stufe==='plan') return '';
+  const neben=info.werte.filter(w=>w.stufe!=='genau')
+    .sort((a,b)=>STUFEN.indexOf(b.stufe)-STUFEN.indexOf(a.stufe)||Math.abs(b.ist/b.ziel-1)-Math.abs(a.ist/a.ziel-1));
+  if(!neben.length) return 'Alle Werte im Ziel.';
+  const teil=w=>{
+    const pr=Math.round(Math.abs(w.ist/w.ziel-1)*100);
+    return SATZ_NAME[w.k]+' '+pr+' % '+(w.ist>w.ziel?'drüber':'drunter');
+  };
+  const liste=neben.slice(0,2).map(teil);
+  const gut=info.werte.find(w=>w.k==='prot'&&w.stufe==='genau');
+  const satz=liste.join(', ');
+  // Die Namen sind Hauptwörter und bleiben groß, auch nach dem „aber“.
+  return (gut?'Eiweiß gedeckt, aber ':'')+satz+'.';
+}
 // Ein Tag hochgerechnet auf Woche, Monat (365/12 Tage) und Jahr
 const KOSTEN_FAKTOR = {tag:1,woche:7,monat:365/12,jahr:365};
 
@@ -2037,7 +2075,7 @@ const KEY='einkaufProtein.v1';
 // Muss mit VERSION in sw.js übereinstimmen – ein Test in test/robust.test.mjs
 // wacht darüber. Ohne diese Anzeige lässt sich am Handy nicht erkennen, ob ein
 // Update schon angekommen ist; genau das war mehrmals die Frage.
-const APP_VERSION='v11', APP_DATE='2026-12-18';
+const APP_VERSION='v12', APP_DATE='2026-12-18';
 try{
   const raw=localStorage.getItem(KEY);
   // Nur zusammenführen; geradegebogen wird gleich darunter mit sanitize().
@@ -2715,6 +2753,11 @@ function renderHeute(){
   // steht als erster Balken daneben und wird nie rot: zu viel davon ist
   // kein Fehler.
   F('ring').innerHTML=ring(t.kcal,G.kcal,'kcal');
+  const hi=tagInfo(day);
+  const satz=tagSatz(hi);
+  F('hSatz').hidden=!satz; F('hSatz').textContent=satz;
+  const se=serie();
+  F('hSerie').textContent=se>=2?se+' Tage am Stück':'';
   F('macroBars').innerHTML=bar('Eiweiß',t.prot,G.prot,'g',false,true)+bar('Kohlenhydrate',t.carb,G.carb,'g')+bar('Fett',t.fat,G.fat,'g')+bar('Zucker',t.sugar,G.sugar,'g',true);
   // Woche Mo–So der Woche des gewählten Tags
   const dSel=parseYmd(day)||new Date();
@@ -3284,8 +3327,32 @@ function renderMonat(richtung){
   const g=F('mGrid');
   g.innerHTML=html;
   g.classList.remove('l','r'); if(richtung){ void g.offsetWidth; g.classList.add(richtung) }
+  const se=serie(heute);
+  F('mSerie').hidden=se<2; F('mSerie').innerHTML=se>=2?`<i aria-hidden="true"></i>${se} Tage am Stück im Ziel`:'';
   renderKosten();
+  renderJahr();
   renderMonatInfo();
+}
+/** Das ganze Jahr auf einen Blick: ein Kästchen je Tag, eine Spalte je Woche.
+    Ein Tipp springt zu dem Tag. */
+let jahrStand='';
+function renderJahr(){
+  const jahr=mMonat.slice(0,4), heute=today();
+  const stand=jahr+'|'+heute+'|'+mMonat;
+  if(stand===jahrStand) return;
+  jahrStand=stand;
+  const start=jahr+'-01-01', d1=parseYmd(start);
+  const vor=(d1.getDay()+6)%7;
+  let html='';
+  for(let i=0;i<vor;i++) html+='<i class="x"></i>';
+  const tage=diffDays(start,(+jahr+1)+'-01-01');
+  for(let n=0;n<tage;n++){
+    const t=addDays(start,n);
+    const st=t>heute?'':tagInfo(t,heute).stufe;
+    html+=`<i class="${st}${t.slice(0,7)===mMonat.slice(0,7)?' mon':''}" data-jtag="${t}" title="${esc(fmtDatum(t))}"></i>`;
+  }
+  const mon=[...Array(12)].map((_,m)=>new Date(+jahr,m,1).toLocaleDateString('de-AT',{month:'narrow'}));
+  F('mJahr').innerHTML=`<h4>${jahr}</h4><div class="jgrid" role="img" aria-label="Jahresüberblick ${jahr}">${html}</div><div class="jmon" aria-hidden="true">${mon.map(m=>`<span>${m}</span>`).join('')}</div>`;
 }
 let kWahl=(()=>{ try{ const k=localStorage.getItem(KEY+'.kosten'); return k in KOSTEN_FAKTOR?k:'tag' }catch(e){ return 'tag' } })();
 const K_NAME={tag:'pro Tag',woche:'pro Woche',monat:'pro Monat',jahr:'pro Jahr'};
@@ -3317,7 +3384,7 @@ function renderMonatInfo(){
   if(i.stufe==='plan'||i.stufe==='leer'){
     rows=`<p class="mute" style="margin:0 0 8px">${i.stufe==='plan'?'Noch nicht vorbei. Geplant sind '+fmt0(i.n.kcal)+' kcal und '+fmt0(i.n.prot)+' g Eiweiß.':'Für diesen Tag ist nichts eingetragen.'}</p>`;
   }else{
-    rows=`<p style="margin:0 0 6px"><span class="mstufe ${i.stufe}">${STUFE_NAME[i.stufe]}</span></p>`+
+    rows=`<p style="margin:0 0 6px"><span class="mstufe ${i.stufe}">${STUFE_NAME[i.stufe]}</span></p><p class="msatz">${esc(tagSatz(i))}</p>`+
       i.werte.map(w=>`<div class="mrow"><span><i class="dot ${w.stufe}"></i>${WERT_NAME[w.k][0]} <span class="mute">${ART_NAME[w.art]}</span></span><span>${fmt0(w.ist)} / ${fmt0(w.ziel)} ${WERT_NAME[w.k][1]}</span></div>`).join('');
   }
   const kosten=i.n&&i.n.cost>0?`<div class="mrow"><span>Essen kostet an dem Tag</span><span>${eur(i.n.cost)}</span></div>`:'';
@@ -3335,7 +3402,11 @@ F('monat').addEventListener('click',e=>{
     F('mGrid').querySelectorAll('.mz.sel').forEach(x=>{x.classList.remove('sel');x.removeAttribute('aria-current')});
     z.classList.add('sel'); z.setAttribute('aria-current','date');
     renderMonatInfo(); return }
-  if(e.target.closest('#mOeffnen')){ F('monat').close(); setView('heute'); setDay(mSel) }
+  if(e.target.closest('#mOeffnen')){ F('monat').close(); setView('heute'); setDay(mSel); return }
+  const j=e.target.closest('[data-jtag]');
+  if(j){ const t=j.dataset.jtag; const sprung=t.slice(0,7)!==mMonat.slice(0,7);
+    mMonat=t.slice(0,8)+'01'; mSel=t; renderMonat(sprung?(t>mMonat?'l':'r'):'');
+    F('monat').querySelector('.mkopf').scrollIntoView({block:'start',behavior:'smooth'}) }
 });
 // Wischen: waagrecht blättert die Monate, am Griff nach unten schließt.
 (()=>{
@@ -5531,7 +5602,7 @@ setInterval(()=>{if(!document.hidden)checkRollover()},60000);
 
 // Für die Tests und zum Nachschauen in der Konsole
 window.__app={parseEntry,splitEntries,parseLabel,wordsToDigits,num,
-  wertStufe,tagWertung,phaseAm,phasenClean,verlaufAm,verlaufMerken,tageEinfrieren,tagInfo,serie,kostenSpanne,KOSTEN_FAKTOR,
+  tagSatz,wertStufe,tagWertung,phaseAm,phasenClean,verlaufAm,verlaufMerken,tageEinfrieren,tagInfo,serie,kostenSpanne,KOSTEN_FAKTOR,
   grams,perDayG,coverDays,activeOn,dayFactor,emptyOn,dayTotals,
   guessMeal,mealKeys,normMeals,mealPlan,mealTotals,
   findFood,priceAt,priceAuto,logPrice,addDays,diffDays,parseYmd,today,fmtDay,produktName,

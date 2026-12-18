@@ -300,6 +300,35 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.close();
   });
 
+  await t.test('Tagesabschluss auf Heute, Serie und Jahresüberblick', async () => {
+    const { ctx, page } = await open();
+    await page.evaluate(() => {
+      const a = window.__app, t = a.today();
+      a.setS({
+        goals: { kcal: 200, prot: 20, carb: 20, fat: 2, sugar: 2, weight: 0 }, modus: 'bulk',
+        items: [{ id: 's1', name: 'Reis', qty: 1000, unit: 'g', portion: 100, per: 2, start: a.addDays(t, -3),
+          n: { kcal: 100, prot: 10, carb: 10, sugar: 1, fat: 1, fiber: 0 } }],
+      });
+    });
+    assert.equal(await page.textContent('#hSatz'), 'Alle Werte im Ziel.');
+    assert.equal(await page.textContent('#hSerie'), '4 Tage am Stück');
+    await page.click('#monatAuf');
+    const jahr = await page.evaluate(() => {
+      const j = +window.__app.today().slice(0, 4);
+      return { n: document.querySelectorAll('#mJahr [data-jtag]').length, soll: (j % 4 === 0 && j % 100 !== 0) || j % 400 === 0 ? 366 : 365 };
+    });
+    assert.equal(jahr.n, jahr.soll, 'ein Kästchen je Tag des Jahres');
+    assert.match(await page.textContent('#mSerie'), /4 Tage am Stück/);
+    // Ein Tipp ins Jahr springt zum Tag
+    const ziel = await page.evaluate(() => {
+      const t = window.__app.today();
+      return t.slice(5, 7) === '01' ? t.slice(0, 4) + '-02-10' : t.slice(0, 4) + '-01-10';
+    });
+    await page.click(`#mJahr [data-jtag="${ziel}"]`, { force: true });
+    assert.equal(await page.getAttribute('#mGrid .mz.sel', 'data-mtag'), ziel);
+    await ctx.close();
+  });
+
   await t.test('Barcode-Suche mit nachgestellter Antwort', async () => {
     const { ctx, page } = await open();
     await page.route('**://world.openfoodfacts.org/api/v2/product/**', (route) => route.fulfill({
