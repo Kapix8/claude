@@ -202,10 +202,18 @@ nur einmal je Start.
       es beliebig oft wiederholen, ohne die App neu zu starten.
 - [ ] Am Ende steht das **Gipfelkreuz** auf dem Grat, nicht daneben und
       nicht halb im Boden.
+- [ ] **Sieht es nach Berg aus?** Unten grüne Matten, darüber Fels,
+      dann Firn und blaues Gletschereis, oben Schnee. Der Himmel tief
+      blau mit ein paar hellen Federwolken, weit draußen in den Tälern
+      ein Wolkenmeer. Wenn irgendetwas aussieht wie Stoff, wie Sand oder
+      wie Nebel: sag an welcher Stelle.
+- [ ] **Keine schwarze Wand.** Es geht zweimal an einer Flanke vorbei;
+      die darf dunkel sein, aber man muss sie noch sehen.
 
 Wenn es ruckelt: schreib dazu, **an welcher Stelle** (Anfang, Mitte,
-kurz vor dem Gipfel) und ob der Akku gerade schwach war – Android
-drosselt dann die Grafik.
+kurz vor dem Gipfel), ob die **Schärfe dabei sichtbar umspringt** (dann
+hat die Notbremse gegriffen und schaltet auf gröber) und ob der Akku
+gerade schwach war – Android drosselt dann die Grafik.
 
 ---
 

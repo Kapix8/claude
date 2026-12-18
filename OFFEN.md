@@ -1,6 +1,6 @@
 # Offene Punkte
 
-Stand: 18.12.2026 — App-Version **v10**
+Stand: 18.12.2026 — App-Version **v11**
 
 Diese Datei ist der Zettel für den nächsten Arbeitsgang. Sie wird gelöscht,
 sobald alles abgehakt ist.
@@ -66,7 +66,62 @@ Zusätzlich starteten früher zwei Dinge mitten im Aufstieg: die App wurde
 erst während der Animation aufgebaut, und der Service Worker speicherte
 dabei die ganze App. Beides ist jetzt davor bzw. danach.
 
-### Der Berg: jetzt auf der Grafikeinheit
+### Der Berg: neu gebaut (v11)
+
+Nach dem ersten Umbau lief die Bewegung rund, **das Bild aber sah noch
+nicht gut aus**: die Hänge wirkten wie zerknittertes Tuch, der Himmel war
+ein grauer Schleier, und zweimal füllte eine schwarze Wand das halbe
+Bild. Das war in Standbildern deutlich zu sehen. Was daran lag und was
+jetzt dort steht:
+
+| war | warum es schlecht aussah | jetzt |
+| --- | --- | --- |
+| Korn aus Sinusprodukten | `1−\|sin·sin\|` legt lange, geschwungene Grate nebeneinander – das sieht aus wie Stoff | echtes Wertrauschen, sieben Lagen, jede verzieht die nächste (`korn`) |
+| glatte Umrisslinien | ein Kegel mit sechs Graten hat keine Zacken | `zacken()` im Marsch, nahe der Kamera ausgeblendet, damit der Weg frei bleibt |
+| Himmel flach und milchig | Federwolken deckten von unten gesehen den halben Himmel zu | Verlauf bis ins tiefe Blau, Sonnenscheibe, dünne helle Bänder statt Hochnebel |
+| alles in Dunst | ein fester Milchwert über alles | Luftperspektive in der Farbe des Himmels, mit warmem Schein zur Sonne hin |
+| Wolkenmeer über dem Start | es lag auf 58–77, die Kamera startet auf 28 – man sah **von unten** dagegen | liegt auf 3–21 und erst ab 165 Einheiten Abstand: ein Meer in den fernen Tälern |
+| feste Sonne | der halbe Aufstieg lag im Gegenlicht, zwei Stellen waren fast schwarz | `sonne(p)` wandert mit, immer gut dreißig Grad seitlich hinter der Kamera |
+| Zacken liefen nahe der Kamera aus | der Boden sackte im Näherkommen ab | sie stehen überall gleich; die Bodenfreiheit bleibt bei mindestens 3,6 Einheiten |
+| Verdeckungslicht falsch gerechnet | es maß Steilheit statt Enge – jede Wand wurde dunkel | misst jetzt, ob mehr davorsteht, als der Hang selbst hergibt |
+| Treppen an den Kanten | der Marsch sprang über die Umrisslinie | nach dem Treffer fünfmal halbieren |
+| Belichtung | eine einfache Kurve, Schnee riss bei Weiß ab | filmische Kurve, dazu etwas mehr Farbe und dunklere Ränder |
+
+Gemessen, beide Fassungen mit demselben Werkzeug, über die ganzen 3,5 s:
+
+| | v10 | v11 |
+| --- | --- | --- |
+| dunkelstes Bild (Mittelwert 0–255) | 50 | **60** |
+| hellstes Bild | 106 | 126 |
+| Verhältnis hell/dunkel | 2,12 | 2,09 |
+| größter Helligkeitssprung von Bild zu Bild | 13,5 % | 12,8 % |
+| Pixeländerung je Bild: größte durch mittlere | 2,23 | 2,39 |
+| größte Nachbarabweichung dieser Änderung | 57 % | 76 % |
+
+**Ehrlich gesagt:** an den Zahlen hat sich wenig geändert. Das Bild ist
+nicht gleichmäßiger geworden, es sieht anders aus. Die Helligkeit
+schwankt weiter um das Doppelte, aber jetzt als Bogen (hell – dunkel in
+der Rinne – hell am Gipfel) statt als Wechsel bei jeder Kehre. Die
+größere Pixeländerung kommt von der feineren Oberfläche: wo vorher eine
+glatte Fläche vorbeizog, zieht jetzt Struktur vorbei. Die Spitze bei
+Bild 44 ist keine Stocke, sondern die Kehre, bei der ein Grat quer durchs
+Bild wischt – die Bilder davor und danach gehen stetig ineinander über.
+
+(Die früher genannten 1,65 und 17 % waren mit halber Auflösung gemessen
+und mit diesen Zahlen nicht vergleichbar.)
+
+Der Shader rechnet rund **20 % länger** als der von v10 (in Software
+gemessen, 19,6 ms gegen 16,4 ms je Bild). Darum stehen die
+Auflösungsstufen jetzt auf 0,86 / 0,66 / 0,50 statt 0,95 / 0,72 / 0,54 –
+unter dem Strich dieselbe Rechenzeit wie v10. Gespart wurde außerdem am
+Marsch: 160 Schritte statt 200, dafür das Nachfassen an der Kante.
+
+Die mitwandernde Sonne dreht sich über den ganzen Aufstieg um **26
+Grad**, höchstens 0,66 Grad je Bild – ein Drittel dessen, was die Kamera
+selbst dreht. Sie kehrt dreimal die Richtung um, jedes Mal an einer
+Stelle, an der sie ohnehin fast stillsteht.
+
+### Der Berg: auf der Grafikeinheit
 
 `GLBerg()` ist ein zweiter Renderer: ein Strahl je **Bildpunkt** statt je
 Spalte. Damit gibt es echte Flächennormalen, geworfene Schatten, Felskorn
@@ -80,7 +135,7 @@ Wichtige Entscheidungen und warum:
   über `WEBGL_debug_renderer_info`.
 - **Reißleine:** Sind die ersten zwölf Bildabstände im Median über 38 ms,
   geht es zurück auf den Spaltenweg; über 21 ms wird nur gröber gerechnet
-  (0,95 → 0,72 → 0,54 der Bildbreite).
+  (0,86 → 0,66 → 0,50 der Bildbreite).
 - **Der Shader wird vor der Uhr übersetzt.** Ein Bild wird gezeichnet,
   bevor `t0` gesetzt wird – sonst fiele das Übersetzen (auf manchen
   Geräten hunderte Millisekunden) in die laufende Zeit.
@@ -88,8 +143,10 @@ Wichtige Entscheidungen und warum:
 - **Jede feine Welle wird einzeln ausgeblendet,** sobald ein Bildpunkt
   breiter wird als ihre halbe Wellenlänge. Ohne das entsteht ein
   Gittermuster (Moiré) in der Mitteldistanz.
-- **Das Licht steht seitlich,** rund 57 Grad zur Blickachse. Frontales
-  Licht modelliert nichts – die Hänge sahen aus wie Stoff.
+- **Das Licht wandert mit.** Eine feste Sonne hieß: entweder frontal
+  (nichts wird modelliert) oder Gegenlicht (halber Weg schwarz).
+  `sonne(p)` folgt nur der großen Schleife, nicht dem Zickzack – sonst
+  flackerte es im Takt der Kehren.
 - **Der Blick folgt dem Weg,** nicht stur dem Gipfel: in einer gewundenen
   Rinne schaut man sonst in die Wand. Weich begrenzt (`tanh`), damit das
   Kreuz im Bild bleibt – gemessen in den letzten 40 % der Zeit: 85 von 85
@@ -116,24 +173,29 @@ einen neuen Abschnitt 9 für den Aufstieg.
 
 ## Was noch schöner werden könnte
 
-- **Das Felskorn wirkt gebürstet.** Es sind ineinander verschachtelte
-  Wellen; in eine Richtung gekämmt sieht man das. Zwei Lagen sind schon
-  gedreht, es bräuchte noch eine dritte Richtung oder echtes Rauschen.
-- **Die Helligkeit schwankt** zwischen 50 und 105 (Mittelwert des Bildes,
-  0–255). Das ist der Wechsel zwischen Sonnen- und Schattenseite bei
-  jeder Kehre – fließend, aber kräftig. Ob es am Gerät als Blinken
-  auffällt, muss der Nutzer sagen.
-- **Das Wolkenmeer** ist bisher kaum zu sehen: es liegt zwischen 58 und
-  77 Höheneinheiten und nur weiter als 135 von der Achse. Beim Blick nach
-  unten vom Gipfel müsste es wirken, der Blick geht aber nach oben.
+- **Große Schneeflächen sind noch glatt.** In der Nähe greift das Korn,
+  auf einer ganzen Flanke fehlt die mittlere Größenordnung. Sastrugi
+  (windgefräste Rippen quer zum Hang) in der Normalen statt nur in der
+  Farbe wären der nächste Schritt.
+- **Die Helligkeit schwankt** noch um das Doppelte (60 bis 126). Das ist
+  jetzt ein Bogen: heller Anfang, dunkler in der Rinne, hell am Gipfel –
+  also eher erwünscht. Ein Belichtungsausgleich über eine kleine Tabelle
+  wäre möglich (`uBel` ist dafür schon da und steht auf 1), ist aber
+  bewusst nicht eingebaut: die Tabelle würde bei jeder Änderung am Weg
+  oder am Shader falsch.
 - **Schneefahnen am Grat** (Spindrift) wären ein billiger, starker
   Effekt – noch nicht gebaut.
+- **Die Federwolken** sind an der Projektion zu erkennen: sie laufen
+  strahlenförmig vom Zenit weg. Fällt bei der kurzen Dauer kaum auf.
 
 ## Was nur am Gerät zu prüfen ist
 
 - **Flüssigkeit auf dem Pixel 9a.** Hier gibt es nur Software-Grafik; wie
   schnell eine Mali-G715 den Shader rechnet, lässt sich von hier nicht
-  messen. Darum die Reißleine oben.
+  messen. Darum die Reißleine oben. Falls es stockt: bitte sagen, an
+  welcher Stelle (Anfang, Mitte, kurz vor dem Gipfel) und ob die Schärfe
+  dabei sichtbar umspringt – daran lässt sich erkennen, ob die Reißleine
+  gegriffen hat.
 - **Der Ton** (ob die Fanfare beim Öffnen überhaupt erklingt – Android
   erlaubt einer installierten App meist Ton ohne Fingertipp, einer Seite
   im Browser nicht).

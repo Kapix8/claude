@@ -1747,7 +1747,7 @@ const KEY='einkaufProtein.v1';
 // Muss mit VERSION in sw.js übereinstimmen – ein Test in test/robust.test.mjs
 // wacht darüber. Ohne diese Anzeige lässt sich am Handy nicht erkennen, ob ein
 // Update schon angekommen ist; genau das war mehrmals die Frage.
-const APP_VERSION='v10', APP_DATE='2026-12-18';
+const APP_VERSION='v11', APP_DATE='2026-12-18';
 try{
   const raw=localStorage.getItem(KEY);
   // Nur zusammenführen; geradegebogen wird gleich darunter mit sanitize().
@@ -3681,6 +3681,19 @@ function ort(p) {
   return { r: r, x: Math.cos(a) * r, z: Math.sin(a) * r };
 }
 
+/** Wohin die Sonne steht. Sie steht nicht fest, sondern wandert mit dem
+    Aufstieg: immer etwa dreißig Grad seitlich hinter der Kamera. Nur so
+    hat jeder Hang eine helle und eine dunkle Seite. Stand sie fest, lag
+    der halbe Weg im Gegenlicht und war fast schwarz – gemessen schwankte
+    die Bildhelligkeit dabei um das Vierfache, jetzt noch um das Doppelte.
+    Die Bewegung folgt nur der großen Schleife, nicht dem Zickzack,
+    sonst flackerte das Licht im Takt der Kehren. */
+function sonne(p) {
+  const a = rinne(radius(p)) + 0.52 * (1 - stufe(0.04, 0.60, p)) + 0.55;
+  const hoch = 0.44, flach = Math.sqrt(1 - hoch * hoch);
+  return { x: Math.cos(a) * flach, y: hoch, z: Math.sin(a) * flach };
+}
+
 /** Wo die Kamera zu einem Fortschritt p (0 = am Fuß, 1 = am Gipfel) steht
     und wohin sie blickt. Die Neigung wird nicht vorgegeben, sondern so
     gerechnet, dass das Gipfelkreuz immer im oberen Drittel steht – damit
@@ -4084,14 +4097,34 @@ out vec4 frag;
 uniform vec2  uRes;
 uniform vec3  uRo;
 uniform vec2  uDir;
-uniform float uPitch, uTanH, uP, uHell;
+uniform float uPitch, uTanH, uP, uBel, uHell;
 
 const float GIPFEL = 130.0, RADIUS = 290.0, KREUZ_H = 5.4;
-const float GIPFEL_Y = 146.671, MAXH = 152.071;
-// Die Sonne steht quer zum Weg, nicht im Rücken: erst seitliches Licht
-// gibt jedem Grat eine helle und eine dunkle Seite. Tief steht sie auch,
-// damit die Schatten lang werden.
-const vec3  SONNE = vec3(0.7702, 0.4794, 0.4207);
+const float GIPFEL_Y = 146.671, MAXH = 152.071, DECKE = 157.0;
+// Die Sonne kommt vom Rechenweg mit: sie steht immer etwa 55 Grad
+// seitlich hinter der Kamera, damit jeder Hang eine helle und eine
+// dunkle Seite hat. Siehe sonne() weiter oben im Rechenteil.
+uniform vec3 uSonne;
+#define SONNE uSonne
+const vec3  SONNENLICHT = vec3(1.30, 1.19, 1.03);
+
+/* ================= Rauschen =================
+   Ein Wertrauschen mit glatter Überblendung. Daraus wird alles gebaut,
+   was nach Stein und Schnee aussehen soll: echtes Gelände wiederholt
+   dieselbe Form in jeder Grösse, Sinuswellen tun das nicht – die sahen
+   darum aus wie zerknittertes Tuch. */
+float wuerfel(vec2 p){
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z) * 2.0 - 1.0;
+}
+float rausch(vec2 x){
+  vec2 i = floor(x), f = x - i;
+  vec2 u = f*f*(3.0 - 2.0*f);
+  return mix(mix(wuerfel(i),            wuerfel(i+vec2(1.0,0.0)), u.x),
+             mix(wuerfel(i+vec2(0.0,1.0)), wuerfel(i+vec2(1.0,1.0)), u.x), u.y);
+}
+const mat2 DREH = mat2(0.804, 0.595, -0.595, 0.804);
 
 /* ================= Der Berg =================
    Dieselbe Formel wie auf dem Rechenweg: ein Kegel mit sechs Graten,
@@ -4116,103 +4149,157 @@ float hBasis(vec2 p){
   }
   return h;
 }
+/* Zacken für die Umrisslinie. Ein Grat entsteht, wo eine Welle ihre
+   Nulllinie kreuzt – abgerundet, sonst springt der Marsch darüber hinweg.
+   Sie stehen überall gleich: ließ man sie nahe der Kamera auslaufen, sackte
+   der Boden im Näherkommen ab, und das sah man. Sie reichen von −0,1 bis
+   +2,5 Einheiten; der Kamera bleiben damit immer noch gut dreieinhalb
+   Einheiten Luft (ohne Zacken gemessen: 6,07). */
+float zacke(float x){ return 1.0 - sqrt(x*x + 0.06); }
+float zacken(vec2 p){
+  float a = sin(p.x*0.0585 + cos(p.y*0.0431)*2.3);
+  float b = sin(p.y*0.1390 - cos(p.x*0.0970)*1.9 + a*0.8);
+  return zacke(a)*2.30 + zacke(b)*0.95;
+}
+/* Dasselbe für die Schattierung, aber ausgeblendet, sobald ein Bildpunkt
+   breiter wird als die Zacke selbst. */
+float zackenB(vec2 p, float fp){
+  float a = sin(p.x*0.0585 + cos(p.y*0.0431)*2.3);
+  float b = sin(p.y*0.1390 - cos(p.x*0.0970)*1.9 + a*0.8);
+  return zacke(a)*2.30*(1.0-smoothstep(24.0,58.0,fp))
+       + zacke(b)*0.95*(1.0-smoothstep(10.0,26.0,fp));
+}
+
 /* Die zwei gröbsten Wellen laufen beim Marschieren mit: sie prägen die
    Umrisslinie. Die feineren nicht – die sieht man nur aus der Nähe. */
 float hGrob(vec2 p){
   return max(hBasis(p) + sin(p.x*0.097+cos(p.y*0.061)*2.2)*1.3
-                       + sin(p.x*0.27-p.y*0.23)*0.5, 0.5);
+                       + sin(p.x*0.27-p.y*0.23)*0.5
+                       + zacken(p), 0.5);
 }
 /* Feine Struktur, jede Welle einzeln ausgeblendet, sobald ein Bildpunkt
    breiter wird als die halbe Wellenlänge. Genau daran lag das Gitterflimmern:
    eine Welle, die kürzer ist als der Abstand zweier Proben, wird zu Moiré. */
 float hFein(vec2 p, float fp){
   return sin(p.x*0.097+cos(p.y*0.061)*2.2)*1.3  * (1.0-smoothstep(19.0,46.0,fp))
-       + sin(p.x*0.27-p.y*0.23)*0.5             * (1.0-smoothstep( 7.0,17.0,fp))
-       + sin(p.x*0.71+p.y*0.63)*0.18            * (1.0-smoothstep( 2.7, 6.4,fp))
-       + sin(p.x*1.63-p.y*1.41+cos(p.x*0.31)*1.8)*0.072*(1.0-smoothstep(1.2,2.8,fp))
-       + sin(p.x*3.07+p.y*2.71)*0.028           * (1.0-smoothstep( 0.6, 1.5,fp));
+       + sin(p.x*0.27-p.y*0.23)*0.5             * (1.0-smoothstep( 7.0,17.0,fp));
 }
 /* Das Korn der Oberfläche. Nicht im Marsch, nur in der Schattierung:
    so bekommt der Fels Bruch und Kanten, ohne dass sich der Weg ändert.
-   Jede Welle verbiegt die nächste – darum entsteht kein Streifenmuster. */
-float korn(vec2 p, float fp, float art){
-  vec2 d = vec2(p.x*0.78 - p.y*0.63, p.x*0.63 + p.y*0.78);   // zweite Lage gedreht
-  float w1 = sin(p.x*0.52 + cos(p.y*0.47)*2.3);
-  float w2 = sin(d.y*0.61 - cos(d.x*0.43)*2.1);
-  // Der Betrag macht aus einer Welle einen Grat: Fels bricht in Kanten,
-  // er wellt sich nicht.
-  float g  = 1.0 - abs(w1*w2);
-  float f2 = 1.0 - abs(sin(d.x*1.31 + w1*2.2) * sin(p.y*1.19 + w2*2.0));
-  float f3 = 1.0 - abs(sin(p.y*2.90 + f2*1.7) * cos(d.x*2.70 - w1*1.4));
-  return art*( (g -0.52)*0.78*(1.0-smoothstep(1.5,3.8,fp))
-             + (f2-0.52)*0.30*(1.0-smoothstep(0.7,1.9,fp))
-             + (f3-0.52)*0.11*(1.0-smoothstep(0.35,0.95,fp)) );
+   Fünf Lagen, jede halb so gross und halb so hoch wie die davor – und
+   jede fällt weg, sobald ein Bildpunkt breiter wird als sie selbst.
+   kante = 1 macht aus jeder Welle einen Grat (Fels), kante = 0 lässt sie
+   rund (Schnee und Firn). */
+float korn(vec2 p, float fp, float kante){
+  vec2 q = p * 0.1111;         // erste Lage: eine Welle auf neun Einheiten
+  float lam = 9.0, a = 1.12, s = 0.0;
+  vec2 schief = vec2(0.0);     // jede Lage verzieht die nächste
+  for (int i = 0; i < 7; i++){
+    float g = 1.0 - smoothstep(lam*0.55, lam*1.45, fp);
+    if (g > 0.003){
+      float n = rausch(q + schief);
+      // Ohne das Verziehen bleiben die Formen rund, und runde Formen in
+      // Reihe sehen aus wie Knautschpapier, nicht wie Fels.
+      schief = vec2(n*0.62, -n*0.47);
+      s += a * g * mix(n, (0.80 - 1.60*abs(n))*0.80, kante*0.72);
+    }
+    q = DREH * q * 2.07;  lam *= 0.483;  a *= 0.505;
+  }
+  return s;
 }
-float H(vec2 p, float fp){ return max(hBasis(p)+hFein(p,fp), 0.5); }
-float HK(vec2 p, float fp, float art){ return H(p,fp) + korn(p,fp,art); }
+float H(vec2 p, float fp){ return max(hBasis(p)+hFein(p,fp)+zackenB(p,fp), 0.5); }
+float HK(vec2 p, float fp, float kante){ return H(p,fp) + korn(p,fp,kante); }
 
-/* ================= Himmel ================= */
-const vec3 HIM_OBEN  = vec3(0.010,0.030,0.095);
-const vec3 HIM_UNTEN = vec3(0.155,0.330,0.520);
-vec3 himmel(vec3 rd){
-  float h = clamp(rd.y*1.30+0.13, 0.0, 1.0);
-  vec3 c = mix(HIM_UNTEN, HIM_OBEN, pow(h, 0.62));
+/* ================= Himmel =================
+   Ein Morgenhimmel: oben tiefes Blau, zum Rand hin warm, dazu die Sonne
+   selbst und ein Schleier hoher Wolken. */
+const vec3 HIM_OBEN  = vec3(0.012,0.045,0.160);
+const vec3 HIM_MITTE = vec3(0.080,0.195,0.425);
+const vec3 HIM_UNTEN = vec3(0.255,0.375,0.560);
+float schleier(vec3 rd){
+  if (rd.y < 0.025) return 0.0;
+  vec2 p = rd.xz/rd.y * 46.0;            // Blick auf eine hohe Schicht
+  // Federwolken liegen in Bändern, nicht in Flecken: darum quer gestaucht.
+  vec2 q = vec2(p.x*0.085 + p.y*0.038, p.y*0.26);
+  float s = 0.0, a = 0.58;
+  for (int i=0;i<5;i++){ s += a*rausch(q); q = DREH*q*2.17; a *= 0.50; }
+  return smoothstep(0.26, 0.86, s) * smoothstep(0.045, 0.40, rd.y);
+}
+vec3 himmelGrund(vec3 rd){
+  float h = clamp(rd.y*1.22+0.10, 0.0, 1.0);
+  vec3 c = mix(HIM_UNTEN, HIM_MITTE, smoothstep(0.0, 0.42, h));
+  c = mix(c, HIM_OBEN, smoothstep(0.30, 1.0, h));
   float s = max(dot(rd, SONNE), 0.0);
   // Am Morgen wird der ganze Horizont hell, nicht nur dort, wo die Sonne
   // steht. Darum zuerst ein Saum rundum, dann der Schein der Sonne selbst.
-  float saum = exp(-max(rd.y,0.0)*5.5) * smoothstep(-0.14, 0.05, rd.y);
-  c += vec3(0.30,0.20,0.13) * saum * 0.80;
-  c += vec3(0.44,0.24,0.11) * pow(s, 6.0) * 0.70;
-  c += vec3(0.60,0.34,0.16) * pow(s,34.0) * 0.60;
+  float saum = exp(-max(rd.y,0.0)*4.6) * smoothstep(-0.16, 0.06, rd.y);
+  c += vec3(0.30,0.28,0.26) * saum * 0.40;
+  c += vec3(0.62,0.36,0.18) * pow(s, 5.0) * 0.80;
+  c += vec3(0.95,0.62,0.30) * pow(s,38.0) * 1.30;
+  // Die Sonnenscheibe selbst, mit weichem Rand.
+  c += vec3(2.40,1.90,1.35) * smoothstep(0.99955, 0.99990, s);
   // Der Venusgürtel: gegenüber der tiefstehenden Sonne liegt ein rosa
   // Band über dem Horizont, darunter der Schatten der Erde selbst.
   float gegen = max(-dot(normalize(vec3(rd.x,0.0,rd.z)), normalize(vec3(SONNE.x,0.0,SONNE.z))), 0.0);
-  float band = exp(-pow((rd.y-0.075)/0.11, 2.0));
-  c += vec3(0.46,0.23,0.27) * band * pow(gegen, 0.8) * 0.48;
-  c = mix(c, c*vec3(0.56,0.64,0.84), smoothstep(0.04,-0.07,rd.y)*pow(gegen,0.9)*0.60);
+  float band = exp(-pow((rd.y-0.085)/0.12, 2.0));
+  c += vec3(0.50,0.26,0.32) * band * pow(gegen, 0.8) * 0.15;
+  c = mix(c, c*vec3(0.66,0.74,0.92), smoothstep(0.05,-0.08,rd.y)*pow(gegen,0.9)*0.45);
+  return c;
+}
+vec3 himmel(vec3 rd){
+  vec3 c = himmelGrund(rd);
+  float w = schleier(rd);
+  if (w > 0.0){
+    float s = max(dot(rd, SONNE), 0.0);
+    // Federwolken sind hell und schmal. Als graue Decke über dem halben
+    // Himmel sahen sie aus wie Hochnebel – darum nur wenig und sehr weiss.
+    vec3 wc = mix(vec3(0.62,0.70,0.86), vec3(1.70,1.30,0.95), pow(s,1.4)*0.85+0.06);
+    c = mix(c, wc, w*0.52);
+  }
   return c;
 }
 float sterne(vec3 rd){
-  if (rd.y < 0.015) return 0.0;
+  if (rd.y < 0.22) return 0.0;
   vec3 q = rd*300.0;
   vec3 i = floor(q), f = q - i;
   float n = fract(sin(dot(i, vec3(127.1,311.7,74.7)))*43758.5453);
-  if (n < 0.9962) return 0.0;
+  if (n < 0.9972) return 0.0;
   vec3 c = vec3(fract(n*131.7), fract(n*417.3), fract(n*733.1));
   return smoothstep(0.40, 0.02, length(f-c)) * (0.3+0.7*fract(n*911.0))
-       * smoothstep(0.02, 0.35, rd.y);
+       * smoothstep(0.22, 0.62, rd.y);
 }
 
 /* ================= Farbzonen =================
-   Von unten nach oben: feuchte Matten, Gras, Geröll, kalter Fels, Firn,
-   Gletschereis, Gipfelschnee. Dieselben Grenzen wie auf dem Rechenweg. */
+   Von unten nach oben: feuchte Matten, Gras, Geröll, warmer Fels,
+   kalter Fels, Firn, Gletschereis, Gipfelschnee. */
 vec3 zone(float z){
-  vec3 c =        vec3(0.118,0.220,0.157);
-  c = mix(c, vec3(0.173,0.298,0.188), smoothstep(0.00,0.10,z));
-  c = mix(c, vec3(0.267,0.275,0.275), smoothstep(0.10,0.19,z));
-  c = mix(c, vec3(0.157,0.196,0.267), smoothstep(0.19,0.31,z));
-  c = mix(c, vec3(0.541,0.675,0.796), smoothstep(0.31,0.45,z));
-  c = mix(c, vec3(0.369,0.635,0.863), smoothstep(0.45,0.60,z));
-  c = mix(c, vec3(0.827,0.898,0.961), smoothstep(0.60,0.78,z));
+  vec3 c =        vec3(0.062,0.122,0.066);
+  c = mix(c, vec3(0.112,0.205,0.098), smoothstep(0.00,0.11,z));
+  c = mix(c, vec3(0.178,0.205,0.132), smoothstep(0.11,0.20,z));
+  c = mix(c, vec3(0.225,0.215,0.192), smoothstep(0.20,0.27,z));
+  c = mix(c, vec3(0.216,0.230,0.258), smoothstep(0.27,0.34,z));
+  c = mix(c, vec3(0.570,0.650,0.745), smoothstep(0.34,0.44,z));
+  c = mix(c, vec3(0.300,0.560,0.820), smoothstep(0.44,0.57,z));
+  c = mix(c, vec3(0.855,0.895,0.950), smoothstep(0.57,0.74,z));
   return c;
 }
 /* Gletscherspalten: dunkle, geschwungene Linien im Eis – die Nulllinie
    eines Wellenprodukts, nicht dessen Spitzen. Spitzen gäben Flecken. */
 float spalte(vec2 p, float hf){
-  if (hf < 0.28 || hf > 0.80) return 0.0;
+  if (hf < 0.40 || hf > 0.74) return 0.0;
   float v = sin(p.x*0.115+cos(p.y*0.07)*3.1) * cos(p.y*0.062+sin(p.x*0.043)*2.2);
   float s = abs(v);
   if (s > 0.085) return 0.0;
   float kern = 1.0 - s/0.085;
-  return kern*kern*min(min(1.0,(hf-0.28)/0.1),(0.80-hf)/0.1);
+  return kern*kern*min(min(1.0,(hf-0.40)/0.07),(0.74-hf)/0.07);
 }
 
 /* ================= Schatten ================= */
 float schatten(vec3 p){
   float s = 1.0, t = 2.5;
-  for (int i=0;i<16;i++){
+  for (int i=0;i<12;i++){
     vec3 q = p + SONNE*t;
-    if (q.y > MAXH) break;
+    if (q.y > DECKE) break;
     float d = q.y - hGrob(q.xz);
     s = min(s, 6.0*d/t);
     if (s < 0.03) return 0.0;
@@ -4220,28 +4307,50 @@ float schatten(vec3 p){
   }
   return clamp(s, 0.0, 1.0);
 }
+/* Wie frei ein Punkt zum Himmel steht. In vier Richtungen, immer weiter
+   weg, wird gefragt: wie hoch ragt der Berg von hier aus auf? Steht man
+   in einer Rinne, ist der halbe Himmel zu – und genau dort ist es dunkler.
+   Über die Senkrechte zu messen ging schief: die Fläche der Schattierung
+   ist nicht dieselbe wie die des Marsches, und dann lag jeder Punkt
+   scheinbar im Berg. */
+float frei(vec3 p, vec3 n){
+  float o = 0.0, w = 1.0, g = 0.0;
+  for (int i=1;i<=4;i++){
+    float d = 1.15*float(i*i);
+    float a = float(i)*2.3994;
+    vec2 off = vec2(cos(a),sin(a))*d;
+    // Gefragt ist nicht, ob es steil ist, sondern ob mehr davorsteht, als
+    // der Hang an dieser Stelle selbst hergibt. Sonst wäre jede Wand dunkel.
+    float eben = p.y - dot(n.xz, off)/max(n.y, 0.28);
+    o += w * clamp((hGrob(p.xz + off) - eben)/d, 0.0, 1.0);
+    g += w; w *= 0.72;
+  }
+  return clamp(1.0 - 0.85*o/g, 0.22, 1.0);
+}
 
 /* ================= Wolkenmeer =================
    Eine Schicht zwischen zwei Höhen. Gezeichnet wird nicht ihre Oberfläche,
    sondern wie weit der Sehstrahl in ihr steckt – so stimmt das Bild von
    unten (ein Band quer über den Hang) wie von oben (ein Meer in den Tälern). */
-const float WOLKE_U = 58.0, WOLKE_O = 77.0;
+const float WOLKE_U = 3.0, WOLKE_O = 21.0;
 float wolkenWeg(vec3 ro, vec3 rd, float tEnd){
   if (abs(rd.y) < 2e-4) return (ro.y>WOLKE_U && ro.y<WOLKE_O) ? tEnd : 0.0;
   float o = WOLKE_O;
   float tTop = (o - ro.y)/rd.y;
   if (tTop > 0.0 && tTop < 2500.0){
     vec2 pp = (ro + rd*tTop).xz;
-    o += sin(pp.x*0.0115)*3.4 + sin(pp.y*0.0098+1.7)*2.8 + sin((pp.x+pp.y)*0.026)*1.6;
+    o += sin(pp.x*0.0115)*4.6 + sin(pp.y*0.0098+1.7)*3.6 + sin((pp.x+pp.y)*0.026)*2.2
+       + rausch(pp*0.0065)*5.0;
     tTop = (o - ro.y)/rd.y;
   }
   float tu = (WOLKE_U - ro.y)/rd.y;
   float t0 = max(min(tu,tTop), 0.0), t1 = min(max(tu,tTop), tEnd);
   float weg = max(t1-t0, 0.0);
   if (weg <= 0.0) return 0.0;
-  // Nur draußen in den Tälern steht die Decke, nicht über dem Weg selbst.
-  float rm = length((ro + rd*(0.5*(t0+t1))).xz);
-  return weg * smoothstep(135.0, 215.0, rm);
+  // Die Decke liegt weit draußen in den Tälern, nie in Reichweite. Lag
+  // sie höher, sah man vom Start aus von unten dagegen – und der halbe
+  // Aufstieg spielte unter einem grauen Deckel.
+  return weg * smoothstep(165.0, 330.0, t0);
 }
 
 /* ================= Gipfelkreuz ================= */
@@ -4262,16 +4371,24 @@ void main(){
   vec3 ro = uRo;
   float bogen = 2.0*uTanH/uRes.y;          // Winkel je Bildpunkt
 
-  /* Marsch durch das Höhenfeld: grobe Schritte, dann einmal zwischen der
-     letzten und der ersten eingetauchten Probe gerade interpoliert. */
-  float t = 0.5, lh = 1e9, lt = 0.5, tr = -1.0;
-  for (int i=0;i<200;i++){
+  /* Marsch durch das Höhenfeld: grobe Schritte, danach dreimal halbieren.
+     Ohne das Nachfassen treppt jede Kante gegen den Himmel. */
+  float t = 0.6, lt = 0.6, tr = -1.0;
+  for (int i=0;i<160;i++){
     vec3 q = ro + rd*t;
-    if ((q.y > MAXH && rd.y > 0.0) || t > 1400.0) break;
-    float d = q.y - hGrob(q.xz);
-    if (d < 0.0){ tr = lt + (t-lt)*lh/max(lh-d,1e-4); break; }
-    lh = d; lt = t;
-    t += max(0.55, t*0.026);
+    if ((q.y > DECKE && rd.y > 0.0) || t > 1400.0) break;
+    if (q.y < hGrob(q.xz)){ tr = t; break; }
+    lt = t;
+    t += max(0.72, t*0.034);
+  }
+  if (tr > 0.0){
+    float a = lt, b = tr;
+    for (int i=0;i<5;i++){
+      float m = 0.5*(a+b);
+      vec3 q = ro + rd*m;
+      if (q.y < hGrob(q.xz)) b = m; else a = m;
+    }
+    tr = b;
   }
 
   vec3 col; float sicht = tr < 0.0 ? 1400.0 : tr;
@@ -4282,7 +4399,7 @@ void main(){
     // Wie breit ein Bildpunkt hier am Boden ist. Danach richtet sich,
     // wie viel feine Struktur noch gezeigt werden darf.
     float fp = tr*bogen/max(abs(rd.y), 0.09);
-    float e  = max(fp*0.7, 0.30);
+    float e  = max(fp*0.45, 0.14);
     float hg = H(q.xz, fp);
     float hf = hg/MAXH;
     // Grobe Lage zuerst, nur um zu wissen, womit man es zu tun hat:
@@ -4290,63 +4407,99 @@ void main(){
     vec3 ng = normalize(vec3(hg-H(q.xz+vec2(e,0.0),fp), e, hg-H(q.xz+vec2(0.0,e),fp)));
     float ng_n = length(ng.xz)/max(ng.y,1e-3);
     float grob = max(hf - max(ng_n-0.62,0.0)*0.30, hf*0.50);
-    float art = 1.0 - smoothstep(0.30, 0.52, grob);     // 1 = Fels, 0 = Schnee
-    art = 0.22 + 0.78*art;
+    float kante = 1.0 - smoothstep(0.30, 0.52, grob);    // 1 = Fels, 0 = Schnee
+    kante = 0.18 + 0.82*kante;
 
-    float h  = hg + korn(q.xz, fp, art);
-    vec3 nor = normalize(vec3(h-HK(q.xz+vec2(e,0.0),fp,art), e, h-HK(q.xz+vec2(0.0,e),fp,art)));
+    float det = korn(q.xz, fp, kante);
+    float h = hg + det;
+    vec3 nor = normalize(vec3(h-HK(q.xz+vec2(e,0.0),fp,kante), e,
+                              h-HK(q.xz+vec2(0.0,e),fp,kante)));
 
     float neig = length(nor.xz)/max(nor.y, 1e-3);     // Steigung als Tangens
     float wirr = sin(q.x*0.055+cos(q.z*0.041)*2.4)*0.040
                + sin(q.z*0.148-q.x*0.093)*0.020
-               + sin(q.x*0.41+q.z*0.33)*0.008;
+               + rausch(q.xz*0.085)*0.030;
     // An steilen Wänden bleibt der Fels frei, auf Flachem liegt Schnee.
     float zo = max(hf + wirr - max(ng_n-0.62,0.0)*0.30 + max(0.30-ng_n,0.0)*0.26, hf*0.50);
     vec3 base = zone(zo);
-    // Wo das Korn eine Mulde macht, kommt weniger Licht hin.
-    float hoehle = clamp(0.62 + (h-hg)*0.55, 0.34, 1.0);
+    float eis  = smoothstep(0.42, 0.55, zo);          // Gletscher
+    float schnee = smoothstep(0.37, 0.49, zo);        // Firn und Schnee
+    float fels = 1.0 - schnee;
 
     // Schichtung im Fels, schräg durch den Berg statt höhenlinienparallel.
-    if (zo > 0.17 && zo < 0.44){
+    if (zo > 0.14 && zo < 0.37){
       float lage = h*0.74 + q.x*0.26 + q.z*0.17;
       float band = sin(lage*0.96+cos(q.x*0.021)*2.1) + sin(lage*2.53+q.z*0.03)*0.42
-                 + sin(q.x*0.19-q.z*0.27)*0.35;
-      base *= 1.0 + band*min(neig,1.0)*0.055*(1.0-smoothstep(3.0,9.0,fp));
+                 + rausch(vec2(lage*0.55, q.x*0.08))*0.80;
+      base *= 1.0 + band*min(neig,1.2)*0.075*(1.0-smoothstep(3.0,9.0,fp))*(1.0-schnee);
     }
-    // Windrippen im Schnee.
-    if (zo > 0.42){
-      float rip = sin(q.x*0.40+q.z*0.26+cos(q.z*0.11)*2.1) + sin(q.x*0.13-q.z*0.19)*0.7
-                + sin(q.x*1.05+q.z*0.88)*0.25;
-      base *= 1.0 + rip*0.030*(1.0-smoothstep(1.6,4.2,fp));
+    // Windgestreifter Schnee: die Fahnen laufen quer zum Hang.
+    if (schnee > 0.02){
+      vec2 fall = normalize(nor.xz + vec2(1e-4));
+      vec2 quer = vec2(-fall.y, fall.x);
+      float st = rausch(vec2(dot(q.xz,quer)*0.30, dot(q.xz,fall)*0.10));
+      float st2 = rausch(vec2(dot(q.xz,quer)*0.78, dot(q.xz,fall)*0.26) + 7.1);
+      base *= 1.0 + (st*0.030 + st2*0.018)*schnee*(1.0-smoothstep(1.4,4.0,fp));
     }
     // Gletscherspalten.
-    float sp = spalte(q.xz, hf)*(1.0-smoothstep(0.8,2.4,fp));
-    base = mix(base, vec3(0.153,0.306,0.478), sp*0.62);
+    float sp = spalte(q.xz, hf)*(1.0-smoothstep(0.8,2.4,fp))*smoothstep(0.38,0.48,zo);
+    base = mix(base, vec3(0.085,0.225,0.400), sp*0.70);
 
+    // ---- Licht ----
     float dif = max(dot(nor, SONNE), 0.0);
-        // Im Schatten ist es nicht schwarz: von den Wänden gegenüber kommt
-    // immer noch Licht zurück.
-    float sch = tr < 500.0 ? 0.15 + 0.85*schatten(q + nor*0.4 + vec3(0.0,0.25,0.0)) : 1.0;
-    // Das Licht: die tiefe Sonne, dazu der Himmel von oben und ein
-    // schwacher Rückwurf vom Hang gegenüber.
-    vec3 lic = vec3(1.00,0.93,0.82) * dif * sch * 1.02
-             + vec3(0.37,0.53,0.82) * (0.64 + 0.38*nor.y) * hoehle
-             + vec3(0.30,0.25,0.19) * max(-dot(nor,SONNE),0.0) * 0.14;
+    float sch = tr < 520.0 ? 0.20 + 0.80*schatten(q + nor*0.4 + vec3(0.0,0.25,0.0)) : 1.0;
+    float ao  = tr < 300.0 ? frei(q, ng) : 1.0;
+    // Wo das Korn eine Mulde macht, kommt weniger Licht hin.
+    float mulde = clamp(0.70 + (h-hg)*0.20, 0.42, 1.08);
+    // Vier Lichter, und jedes hat seinen Grund:
+    //  – die Sonne, die allein die Form zeigt,
+    //  – der Himmel von oben, kalt und blau,
+    //  – der Rückwurf vom Schnee unterhalb, der in den Alpen fast so
+    //    stark ist wie der Himmel; ohne ihn wird jede Wand schwarz,
+    //  – ein schwaches Licht aus der Blickrichtung. Das ist kein Licht
+    //    der Natur, aber es hält die Wände lesbar, an denen man in der
+    //    Rinne entlangzieht; ohne es war eine halbe Sekunde nur Schwarz.
+    float obenAuf  = 0.5 + 0.5*nor.y;
+    float untenZu  = 0.5 - 0.5*nor.y;
+    float zumAuge  = 0.30 + 0.70*max(dot(nor, -rd), 0.0);
+    float ringsum  = ao * mulde;
+    float weiss    = smoothstep(0.26, 0.52, hf);     // wie viel Schnee ringsum
+
+    vec3 lic = SONNENLICHT * dif * sch
+             + vec3(0.34,0.47,0.78) * obenAuf * ringsum * (0.86 + 0.50*schnee)
+             + mix(vec3(0.30,0.28,0.26), vec3(0.52,0.58,0.70), weiss) * untenZu * ringsum * 0.85
+             + vec3(0.22,0.26,0.34) * zumAuge * ao * 0.52;
     col = base * lic;
+
+    // Glanz: Eis spiegelt scharf, Firn breit, Fels kaum.
+    vec3 hv = normalize(SONNE - rd);
+    float glanz = pow(max(dot(nor,hv),0.0), mix(14.0, 110.0, eis));
+    col += SONNENLICHT * glanz * sch * (0.05 + 0.40*eis + 0.10*schnee);
     // Streiflicht auf den Graten.
-    col += vec3(1.0,0.72,0.42) * pow(dif,0.6) * sch * smoothstep(0.55,1.1,neig) * 0.10;
+    col += vec3(1.0,0.76,0.46) * pow(dif,0.6) * sch * smoothstep(0.55,1.15,neig) * 0.10;
+    // Schnee leuchtet im Gegenlicht ein wenig durch.
+    col += vec3(0.55,0.70,0.95) * schnee * pow(max(dot(rd,SONNE),0.0),3.0) * sch * 0.14;
   }
 
   /* Das Wolkenmeer legt sich über alles, was dahinter liegt. */
   float weg = wolkenWeg(ro, rd, sicht);
   if (weg > 0.0){
-    float wf = 1.0 - exp(-weg*0.030);
+    float wf = 1.0 - exp(-weg*0.021);
     float sn = max(dot(rd, SONNE), 0.0);
-    vec3 wc = mix(vec3(0.46,0.54,0.67), vec3(1.00,0.93,0.84), 0.30+0.70*pow(sn,2.2));
+    vec3 wc = mix(vec3(0.70,0.78,0.92), vec3(1.70,1.38,1.05), 0.30+0.70*pow(sn,2.0));
     col = mix(col, wc, wf);
   }
-  /* Dunst in die Ferne – erst dadurch bekommt der Berg Tiefe. */
-  if (tr > 0.0) col = mix(col, himmel(rd)*1.04, (1.0-exp(-tr*0.0013))*0.82);
+  /* Luft in die Ferne. Zwei Anteile: der blaue Dunst, der überall gleich
+     streut, und der helle Schein um die Sonne herum. Erst dadurch liegen
+     die Grate in Schichten hintereinander, statt flach übereinander. */
+  if (tr > 0.0){
+    float sn = max(dot(rd, SONNE), 0.0);
+    // Ein Berg verschwindet nicht in Milch, er nimmt die Farbe des Himmels
+    // hinter sich an – mit einem warmen Schein dort, wo die Sonne steht.
+    float ext = 1.0 - exp(-tr*0.00135 - tr*tr*0.9e-7);
+    vec3 dunst = himmelGrund(rd)*0.95 + vec3(0.55,0.38,0.22)*pow(sn,5.0)*0.45;
+    col = mix(col, dunst, clamp(ext*0.88, 0.0, 0.92));
+  }
 
   /* Das Gipfelkreuz, zwei Quader, mit eigenem Licht. */
   vec3 kn, kn2;
@@ -4356,28 +4509,36 @@ void main(){
   if (tb >= 0.0 && (tk < 0.0 || tb < tk)) kn = kn2;
   if (tkr > 0.0 && (tr < 0.0 || tkr < tr)){
     float d = max(dot(kn, SONNE), 0.0);
-    col = vec3(0.30,0.36,0.46) + vec3(0.95,0.88,0.78)*d*1.1;
+    col = vec3(0.16,0.20,0.28) + SONNENLICHT*d*0.85 + vec3(0.22,0.30,0.46)*(0.5+0.5*kn.y);
   }
   /* Ein Schein um das Kreuz, der mit der Nähe wächst. */
   {
     vec3 zu = vec3(0.0, GIPFEL_Y+KREUZ_H*0.62, 0.0) - ro;
     float dk = length(zu);
-    float gl = pow(max(dot(rd, zu/dk),0.0), 7000.0/max(dk,7.0));
-    col += vec3(0.66,0.80,1.00)*gl*0.55;
+    // Je weiter weg, desto enger der Schein – sonst wird er in der Ferne
+    // zu einem Nebelfleck über dem halben Bild.
+    float gl = pow(max(dot(rd, zu/dk),0.0), 90.0 + dk*dk*0.55);
+    col += vec3(0.70,0.84,1.00)*gl*0.30;
   }
 
   // Belichtung: die Lichter laufen weich aus, statt bei Weiß abzureißen.
   // Ohne das wird jedes besonnte Schneefeld eine Fläche ohne Zeichnung.
-  col = max(col, 0.0);
-  col = col*(1.0 + col*0.42)/(1.0 + col);
-  col = pow(col, vec3(0.92));
+  col = max(col, 0.0) * uBel * 0.98;
+  col = (col*(2.51*col + 0.03)) / (col*(2.43*col + 0.59) + 0.14);
+  // Ein wenig mehr Farbe, und die Ränder dunkler – das Auge geht dann
+  // von selbst in die Bildmitte.
+  float grau = dot(col, vec3(0.2126,0.7152,0.0722));
+  col = clamp(mix(vec3(grau), col, 1.09), 0.0, 1.0);
+  vec2 vg = (gl_FragCoord.xy/uRes - 0.5);
+  col *= 1.0 - dot(vg,vg)*0.42;
+  col = pow(col, vec3(0.955));
   // Ein Hauch Rauschen gegen die Ringe im Himmelsverlauf: acht Bit
   // reichen für einen so langsamen Übergang sonst nicht.
   col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233)))*43758.5453)-0.5)/255.0;
-  // Zum Schluss hellt das Bild auf und geht in die App über.
   col = mix(col, vec3(0.886,0.953,1.0), uHell);
   frag = vec4(col, 1.0);
-}`;
+}
+`;
 
   function übersetze(typ, quelle) {
     const sh = gl.createShader(typ);
@@ -4407,7 +4568,7 @@ void main(){
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
   const U = {};
-  const namen = ['uRes', 'uRo', 'uDir', 'uPitch', 'uTanH', 'uP', 'uHell'];
+  const namen = ['uRes', 'uRo', 'uDir', 'uPitch', 'uTanH', 'uP', 'uHell', 'uBel', 'uSonne'];
   for (let i = 0; i < namen.length; i++) U[namen[i]] = gl.getUniformLocation(pr, namen[i]);
   const TANH_V = Math.tan(VFOV / 2);
 
@@ -4432,6 +4593,9 @@ void main(){
     gl.uniform1f(U.uTanH, TANH_V);
     gl.uniform1f(U.uP, k.p);
     gl.uniform1f(U.uHell, hell || 0);
+    gl.uniform1f(U.uBel, 1);
+    const so = sonne(k.p);
+    gl.uniform3f(U.uSonne, so.x, so.y, so.z);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return true;
   }
@@ -4640,7 +4804,7 @@ function introSpielen(huelle, o) {
   /* Zuerst die Grafikeinheit versuchen. Die Leinwand wird per CSS auf die
      volle Grösse gezogen, darum darf intern gröber gerechnet werden – das
      Gerät skaliert weich nach, und zwar umsonst. */
-  const GL_STUFEN = [0.95, 0.72, 0.54];
+  const GL_STUFEN = [0.86, 0.66, 0.50];
   let glStufe = 0;
   try { glr = GLBerg(gross) } catch (e) { glr = null }
   function setzGL() {
@@ -4876,7 +5040,7 @@ window.__app={parseEntry,splitEntries,parseLabel,wordsToDigits,num,
   hexNorm,hexToHsl,hslToHex,kontrast,luminanz,themePalette,pruefePalette,themeSanitize,
   aktuellesSchema:t=>aktuellesSchema(t),applyTheme,THEME_STD,PALETTE,
   weightClean,weightTage,weightTagEintraege,weightTagWert,weightWeeks,weightTrend,weightId,
-  introSanitize,introDauer,INTRO_STD,introZeigen,introKamera:kamera,introTempo:tempo,
+  introSanitize,introDauer,INTRO_STD,introZeigen,introKamera:kamera,introTempo:tempo,introSonne:sonne,
   introRenderer:Renderer,introHoehe:höhe,introGipfelY:GIPFEL_Y,introGL:GLBerg,introOrt:ort,
   S:()=>S,setS:o=>{setState(sanitize(o));save();applyTheme();render();renderSearch()}};
 }
