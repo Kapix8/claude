@@ -325,12 +325,22 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
         await page.click('#stockList .item[data-id]');
       }],
       ['Listeneintrag bearbeiten', async () => {
-        await page.click('#edClose').catch(() => {});
+        await page.click('#edClose', { timeout: 1000 }).catch(() => {});
         await page.click('.tabs button[data-v="einkauf"]');
         await page.click('#shopList [data-edit]');
       }],
+      ['Monatsblatt', async () => {
+        await page.click('#edClose', { timeout: 1000 }).catch(() => {});
+        await page.click('.tabs button[data-v="heute"]');
+        await page.click('#monatAuf');
+        await page.waitForSelector('#monat[open]');
+        // ein Tag mit Werten, damit die Zeilen mit Punkten dastehen
+        const z = await page.$('#mGrid .mz.genau, #mGrid .mz.ungefaehr, #mGrid .mz.verfehlt');
+        if (z) await z.click();
+      }],
       ['Einstellungen', async () => {
-        await page.click('#edClose').catch(() => {});
+        await page.click('#mZu', { timeout: 1000 }).catch(() => {});
+        await page.click('#edClose', { timeout: 1000 }).catch(() => {});
         await page.click('#cogBtn');
         await page.waitForSelector('#setup[open]');
       }],
@@ -353,8 +363,8 @@ test('Lesbarkeit der gerenderten Oberfläche', { skip: !chromium, concurrency: f
         }
       }
     }
-    await page.click('#setupClose').catch(() => {});
-    await page.click('#edClose').catch(() => {});
+    await page.click('#setupClose', { timeout: 1000 }).catch(() => {});
+    await page.click('#edClose', { timeout: 1000 }).catch(() => {});
     // Die Zusage: meldet die Rechnerei nichts, darf auch das Bild nichts hergeben.
     if (!rechnerisch.length && befunde.length > vorher) {
       befunde.push(`${name}: pruefePalette meldet nichts, gerendert aber ${befunde.length - vorher} Befunde`);

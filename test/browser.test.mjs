@@ -231,6 +231,75 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.close();
   });
 
+  await t.test('Monatsblatt: Tage gefärbt, blättern, wischen, Tag ansehen, Kosten im Schnitt', async () => {
+    const { ctx, page } = await open();
+    await page.evaluate(() => {
+      const a = window.__app, t = a.today();
+      // 200 g pro Tag à 100 kcal/100 g: 200 kcal, 20 g Eiweiß, 2 € pro Tag
+      a.setS({
+        goals: { kcal: 200, prot: 20, carb: 20, fat: 2, sugar: 2, weight: 0 }, modus: 'bulk',
+        items: [{ id: 'm1', name: 'Reis', qty: 1000, unit: 'g', portion: 100, per: 2, start: a.addDays(t, -2), price: 10,
+          n: { kcal: 100, prot: 10, carb: 10, sugar: 1, fat: 1, fiber: 0 } }],
+      });
+    });
+    await page.click('#monatAuf');
+    await page.waitForSelector('#monat[open]');
+    const info = await page.evaluate(() => {
+      const t = window.__app.today();
+      const d = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate();
+      const zelle = document.querySelector(`#mGrid [data-mtag="${t}"]`);
+      return { tage: document.querySelectorAll('#mGrid [data-mtag]').length, soll: d, heute: zelle.className, kosten: zelle.textContent };
+    });
+    assert.equal(info.tage, info.soll, 'jeder Tag des Monats hat ein Feld');
+    assert.match(info.heute, /\bgenau\b/, 'heute ist sehr genau getroffen');
+    assert.match(info.heute, /\bsel\b/, 'und gewählt');
+    assert.match(info.kosten, /2 €/, 'Essenskosten des Tages');
+    assert.equal(await page.locator(`#mGrid [data-mtag="${await page.evaluate(() => window.__app.today())}"] .pk i`).count(), 5,
+      'im Bulk fünf Punkte, je Wert einer');
+    assert.match(await page.textContent('#mInfo'), /sehr genau/);
+    assert.match(await page.textContent('#mInfo'), /Kalorien/);
+
+    // Kosten im Schnitt: 2 € pro Tag, als Woche 14 €
+    assert.match(await page.textContent('#kZahl'), /2,00/);
+    await page.click('#kSeg [data-k="woche"]');
+    assert.match(await page.textContent('#kZahl'), /14,00/);
+    assert.equal(await page.evaluate(() => localStorage.getItem('einkaufProtein.v1.kosten')), 'woche', 'Wahl bleibt');
+
+    // blättern und wischen
+    const titel = await page.textContent('#mTitel');
+    await page.click('#mNach');
+    assert.notEqual(await page.textContent('#mTitel'), titel);
+    const box = await page.locator('#mFlaeche').boundingBox();
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width - 30, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 40, y, { steps: 6 });
+    await page.mouse.up();
+    assert.notEqual(await page.textContent('#mTitel'), titel, 'Wischen nach links blättert vor');
+    await page.mouse.move(box.x + 30, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width - 40, y, { steps: 6 });
+    await page.mouse.up();
+    await page.mouse.move(box.x + 30, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width - 40, y, { steps: 6 });
+    await page.mouse.up();
+    assert.equal(await page.textContent('#mTitel'), titel, 'zweimal zurück: wieder der Monat von heute');
+
+    // gestern antippen und öffnen
+    const gestern = await page.evaluate(() => window.__app.addDays(window.__app.today(), -1));
+    if (await page.locator(`#mGrid [data-mtag="${gestern}"]`).count()) {
+      await page.click(`#mGrid [data-mtag="${gestern}"]`);
+      await page.click('#mOeffnen');
+      assert.equal(await page.isVisible('#monat'), false);
+      assert.match(await page.textContent('#dLabel'), /Gestern|\d/);
+    } else {
+      await page.click('#mZu');
+    }
+    assert.equal(await page.evaluate(() => document.getElementById('monat').open), false);
+    await ctx.close();
+  });
+
   await t.test('Barcode-Suche mit nachgestellter Antwort', async () => {
     const { ctx, page } = await open();
     await page.route('**://world.openfoodfacts.org/api/v2/product/**', (route) => route.fulfill({
