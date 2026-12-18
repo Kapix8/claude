@@ -3503,7 +3503,7 @@ function höhe(x, z, fein) {
     // und Gipfel. Dadurch führt der letzte Teil des Weges durch eine
     // Schlucht: links und rechts steht eine Wand.
     const g = 1 - (r > 72 ? r - 72 : 72 - r) / 72;
-    if (g > 0) h += Math.sin(a * 6 + r * 0.012) * GIPFEL * 0.20 * g * g * achse;
+    if (g > 0) h += Math.sin(a * 6 + r * 0.012) * GIPFEL * 0.168 * g * g * achse;
   }
   // Feine Struktur nur dort, wo das Auge sie auflöst. In der Ferne würde
   // sie zu Flimmern – die Schritte des Strahls sind dort länger als die
@@ -3799,7 +3799,7 @@ function Renderer(klein) {
             // Ohne das bleibt jede beschattete Wand eine tote Fläche – mit
             // ihm behält sie ihre Form, auch wenn die Sonne sie nicht
             // trifft.
-            licht = 0.25 + 0.22 * (d / nl) + 1.00 * dot;
+            licht = 0.19 + 0.34 * (d / nl) + 1.00 * dot;
             if (licht > 1.06) licht = 1.06;
             neig = Math.sqrt(hx * hx + hz2 * hz2) / d;
           } else {
