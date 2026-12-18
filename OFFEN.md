@@ -1,6 +1,6 @@
 # Offene Punkte
 
-Stand: 18.12.2026, 04:00 — App-Version **v9**
+Stand: 18.12.2026, 05:40 — App-Version **v9**
 
 Diese Datei ist der Zettel für den nächsten Arbeitsgang. Sie wird gelöscht,
 sobald alles abgehakt ist.
@@ -40,8 +40,13 @@ sobald alles abgehakt ist.
 
 ## Noch zu tun
 
-1. Live-Seite https://kapix8.github.io/claude/ nach dem Deploy prüfen.
-2. Diese Datei löschen, wenn alles abgehakt ist.
+Nichts. Die Live-Seite ist geprüft: sie liefert v9, ist Byte für Byte
+dieselbe Datei wie hier, die Animation läuft dort in 3,4 Sekunden durch,
+das Zahnrad beim Gewicht hat seine drei Regeln, die Einstellung für die
+Startanimation ihre drei Knöpfe, und es kommt kein einziger Skriptfehler.
+
+Diese Datei kann weg, sobald die Punkte unter „Was noch schöner werden
+könnte" entschieden sind.
 
 ## Was noch schöner werden könnte (keine Fehler)
 
