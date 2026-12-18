@@ -3486,6 +3486,16 @@ const GIPFEL = 130;     // Höhe des Berges in Welteinheiten
 const RADIUS = 290;     // wo der Fuß des Berges liegt
 const KREUZ_H = 5.4;    // Höhe des Gipfelkreuzes
 
+/** Wie weit die Grate an einer Stelle seitlich ausgebogen sind. Steht
+    getrennt, weil der Weg nach oben dieselbe Kurve braucht: er läuft im
+    Tiefsten zwischen zwei Graten, und das Tiefste wandert mit. Der Faktor
+    70/(r+55) hält den Schwenk über die ganze Strecke gleich schräg – ohne
+    ihn wäre der Weg unten ein Zickzack und oben schnurgerade. */
+function knick(r) {
+  return Math.sin(r * 0.055) * 0.19 * (70 / (r + 55))
+       + Math.cos(r * 0.0075 + 1.1) * 0.19;
+}
+
 /** Die Höhe des Geländes an einer Stelle. Reine Rechnung, kein Datensatz:
     ein steiler Kegel mit abgerundeter Spitze, darüber sechs Grate, Absätze
     und feine Struktur. Immer dasselbe Ergebnis – der Berg sieht bei jedem
@@ -3502,14 +3512,21 @@ function höhe(x, z, fein) {
   // Der Berg selbst
   const k = r < RADIUS ? 1 - r / RADIUS : 0;
   if (k > 0) {
-    const a = Math.atan2(z, x);
+    // Die Grate laufen nicht wie Speichen vom Gipfel weg, sondern biegen
+    // sich auf dem Weg nach unten aus. Daraus entsteht der Zickzack des
+    // Aufstiegs: nicht die Kamera schlängelt sich über einen geraden Hang,
+    // sondern die Rinne selbst windet sich den Berg hinauf. Ohne das sähe
+    // der Berg aus wie ein Faltenrock.
+    const a = Math.atan2(z, x) + knick(r);
     h += GIPFEL * k * Math.sqrt(k) * (0.74 + 0.26 * k);
-    // Grate laufen vom Gipfel nach unten. Nahe der Achse müssen sie
-    // ausklingen: dort dreht sich der Winkel auf wenigen Metern einmal
-    // herum, und aus der Spitze würde ein Nadelkissen.
-    const achse = r < 34 ? r / 34 : 1;
+    // Nahe der Achse müssen die Grate ausklingen: dort dreht sich der
+    // Winkel auf wenigen Metern einmal herum, und aus der Spitze würde
+    // ein Nadelkissen.
+    const achse = r < 22 ? r / 22 : 1;
     h += Math.sin(a * 6 + r * 0.012) * GIPFEL * 0.55 * k * (1 - k) * achse;
-    h += Math.sin(a * 11 - r * 0.028) * GIPFEL * 0.045 * k * achse;
+    // Die feinere Gratwelle nur weiter unten: oben stünden elf Falten auf
+    // wenigen Metern Umfang, und das sieht nach Kordhose aus.
+    h += Math.sin(a * 11 - r * 0.028) * GIPFEL * 0.045 * k * achse * (r < 110 ? r / 110 : 1);
     // Die Rinne zum Gipfel. Der Term darüber verschwindet zur Spitze hin –
     // aus dem oberen Drittel würde sonst eine glatte Haube. Hier treten die
     // Grate noch einmal hervor, am stärksten auf halbem Weg zwischen Mitte
@@ -3600,14 +3617,39 @@ function stufe(a, b, u) {
   return t * t * (3 - 2 * t);
 }
 
-/** Das Tempo des Aufstiegs: vier Schübe mit Verschnaufpausen dazwischen –
-    „mit schnelleren und langsameren Bewegungen“. Zu einem Zeitanteil 0..1
-    gibt es den zurückgelegten Anteil 0..1. */
+/** Die Eile zu einem Zeitpunkt. Sie schwankt – schnellere und langsamere
+    Abschnitte, wie gewünscht –, wird aber nie null. Genau das war der
+    Fehler der ersten Fassung: dort stand der Lauf viermal für eine
+    Fünftelsekunde völlig still und sprang dann wieder an. Das sieht man
+    als Ruckeln, auch wenn jedes einzelne Bild rechtzeitig fertig ist. */
+function eile(u) {
+  let v = 0.86
+    + 0.30 * Math.sin(u * Math.PI * 2.1 - 1.05)
+    + 0.12 * Math.sin(u * Math.PI * 5.3 + 0.60)
+    + 0.34 * stufe(0.52, 0.86, u);      // im Couloir wird es schnell
+  v *= 0.30 + 0.70 * stufe(0, 0.13, u); // ruhig anlaufen
+  v *= 1 - 0.52 * stufe(0.90, 1, u);    // oben auslaufen
+  return v > 0.10 ? v : 0.10;
+}
+// Der zurückgelegte Anteil ist das Integral der Eile. Einmal beim Laden
+// aufsummiert; dazwischen wird gerade interpoliert. So ist der Weg
+// garantiert stetig und läuft garantiert von 0 bis 1.
+const TEMPO_N = 192;
+const TEMPO_TAB = (function () {
+  const s = new Float64Array(TEMPO_N + 1);
+  for (let i = 1; i <= TEMPO_N; i++) {
+    s[i] = s[i - 1] + (eile((i - 1) / TEMPO_N) + eile(i / TEMPO_N)) / 2;
+  }
+  const g = s[TEMPO_N];
+  for (let i = 0; i <= TEMPO_N; i++) s[i] /= g;
+  return s;
+})();
+/** Zu einem Zeitanteil 0..1 der zurückgelegte Anteil 0..1. */
 function tempo(u) {
-  return 0.30 * stufe(0.00, 0.15, u)
-       + 0.20 * stufe(0.21, 0.39, u)
-       + 0.22 * stufe(0.46, 0.64, u)
-       + 0.28 * stufe(0.70, 0.94, u);
+  if (!(u > 0)) return 0;
+  if (u >= 1) return 1;
+  const f = u * TEMPO_N, i = f | 0;
+  return TEMPO_TAB[i] + (TEMPO_TAB[i + 1] - TEMPO_TAB[i]) * (f - i);
 }
 
 // Wie weit der Blick senkrecht reicht, und was daraus für die Projektion
@@ -3617,51 +3659,85 @@ function tempo(u) {
 const VFOV = 1.14;
 const K = 1 / (2 * Math.tan(VFOV / 2));
 
+/** Das Tiefste zwischen zwei Graten – dort führt der Weg entlang. Eine
+    einzige glatte Kurve, ohne Runden und ohne Fallunterscheidung: die
+    erste Fassung suchte sich die nächste Rinne mit Math.round, und bei
+    jedem Wechsel sprang die Kamera 60 Grad weit – gemessen bis zu 105
+    Einheiten in einem einzigen Bild. Das war der zweite Grund fürs
+    Ruckeln. */
+function rinne(r) { return (-Math.PI / 2 - r * 0.012) / 6 - knick(r) }
+/** Wie weit die Kamera noch von der Bergachse weg ist. */
+function radius(p) { return 219 * Math.pow(1 - p, 1.30) + 21 }
+/** Der Takt der eigenen Schritte innerhalb der Rinne. */
+function takt(p) { return Math.PI * (3.6 * p + 1.9 * p * p) - 0.5 }
+/** Wo der Weg bei einem Fortschritt p über Grund liegt. */
+function ort(p) {
+  const r = radius(p);
+  // Unten läuft man noch frei über die Flanke, oben zieht die Rinne an.
+  const ab = 0.52 * (1 - stufe(0.04, 0.60, p));
+  // Das eigene Ausweichen innerhalb der Rinne bleibt klein – die große
+  // Bewegung macht die Rinne selbst.
+  const a = rinne(r) + ab + Math.sin(takt(p)) * (0.085 * r + 4) / r;
+  return { r: r, x: Math.cos(a) * r, z: Math.sin(a) * r };
+}
+
 /** Wo die Kamera zu einem Fortschritt p (0 = am Fuß, 1 = am Gipfel) steht
     und wohin sie blickt. Die Neigung wird nicht vorgegeben, sondern so
     gerechnet, dass das Gipfelkreuz immer im oberen Drittel steht – damit
     stimmt der Bildausschnitt auf jedem Seitenverhältnis. */
 function kamera(p) {
-  // Der Abstand zur Bergachse schrumpft: man kommt der Spitze näher.
-  const r = (RADIUS * 1.18 - 24) * Math.pow(1 - p, 1.4) + 24;
-  // Zickzack: dreieinhalb Kehren um den Berg herum, dazu eine Drehung.
-  const frei = -2.2 + p * 1.35 + Math.sin(p * Math.PI * 3.5) * 0.62;
-  // Weiter oben läuft der Weg nicht mehr frei über den Hang, sondern durch
-  // die Rinne. Die Grate liegen dort, wo sin(a*6 + r*0.012) am größten ist;
-  // genau dazwischen, im Tiefsten, muss die Kamera bleiben. Sonst steht ihr
-  // auf halbem Weg eine Wand im Bild und man sieht nichts als eine Fläche.
-  // Der Zickzack bleibt – nur enger und schneller, zwischen den Wänden.
-  const n = Math.round((frei * 6 + r * 0.012 + Math.PI / 2) / (Math.PI * 2));
-  const rinne = (-Math.PI / 2 + 2 * Math.PI * n - r * 0.012) / 6
-              + Math.sin(p * Math.PI * 7.5) * 0.16;
-  const bindung = stufe(0.30, 0.58, p);
-  const a = frei + (rinne - frei) * bindung;
-  const x = Math.cos(a) * r;
-  const z = Math.sin(a) * r;
-  // Der Blick wandert nur leicht: bei einem Bildwinkel von gut 30 Grad
-  // schöbe ein größeres Schwenken den Gipfel aus dem Bild. Das Zickzack
-  // steckt in der Position, nicht im Blick.
-  const yaw = Math.atan2(-z, -x) + Math.sin(p * Math.PI * 4.2) * 0.085;
-  // Die Augenhöhe liegt über der nächsten Geländekante, nicht nur über
-  // dem Boden unter den Füßen. Sonst steckt die Kamera am Steilhang mit
-  // der Nase in der Wand und man sieht nichts als eine blaue Fläche.
-  const cos = Math.cos(yaw), sin = Math.sin(yaw);
-  let vor = 0;
-  for (const d of [10, 20, 34]) {
-    const hv = höhe(x + cos * d, z + sin * d, 0) + 2.0 + d * 0.06;
-    if (hv > vor) vor = hv;
+  const o = ort(p);
+  const x = o.x, z = o.z, r = o.r;
+
+  // Der Blick folgt dem Weg, nicht stur dem Gipfel. Die Rinne windet sich;
+  // wer dabei immer geradeaus zum Gipfel schaut, blickt in die Wand. Also
+  // die Richtung, in die es gerade geht – weich begrenzt, damit das Kreuz
+  // trotzdem im Bild bleibt. Das Fenster, über das gemittelt wird, behält
+  // seine Länge auch an den Enden: sonst stünde dort ein Ende still und
+  // das andere liefe weiter, und der Blick risse herum.
+  let pa = p - 0.09, pb = p + 0.13;
+  if (pb > 1) { pa -= pb - 1; pb = 1 }
+  if (pa < 0) { pb -= pa; pa = 0 }
+  const v1 = ort(pb), v0 = ort(pa);
+  const zumGipfel = Math.atan2(-z, -x);
+  let ab2 = Math.atan2(v1.z - v0.z, v1.x - v0.x) - zumGipfel;
+  while (ab2 > Math.PI) ab2 -= Math.PI * 2;
+  while (ab2 < -Math.PI) ab2 += Math.PI * 2;
+  const yaw = zumGipfel + 0.23 * Math.tanh(ab2 / 0.23);
+
+  // Augenhöhe: das Gelände entlang des Weges, über ein Stück davor und
+  // dahinter gemittelt. Ein Mittel kann nicht springen – ein Maximum
+  // schon, denn dort wechselt von einem Bild zum nächsten die Quelle.
+  let s = 0, g = 0;
+  for (let i = -3; i <= 5; i++) {
+    const q = p + i * 0.030;
+    const oq = ort(q < 0 ? 0 : q > 1 ? 1 : q);
+    const w = Math.exp(-i * i * 0.10);
+    s += höhe(oq.x, oq.z, 0) * w; g += w;
   }
-  const unten = höhe(x, z, 0) + 2.4;
-  // Oben braucht es die Hebung nicht mehr: dort fällt das Gelände von
-  // selbst weg. Bliebe sie, schwebte die Kamera am Schluss über dem Gipfel
-  // und blickte auf ihn herunter statt zu ihm hinauf.
-  const hebung = p < 0.50 ? 1 : 1 - (p - 0.50) * 0.62;
-  let y = vor > unten ? unten + (vor - unten) * hebung : unten;
-  // Aber nie weit über dem Boden: sonst schwebt die Kamera am Schluss über
-  // dem Gipfel und blickt auf ihn herunter, statt zu ihm hinauf. Mit dem
-  // Deckel kommt sie über die nächste Kante und bleibt doch am Berg.
-  const deckel = unten + 13;
-  if (y > deckel) y = deckel;
+  let y = s / g + 3.0;
+
+  // Der Blick zum Kreuz soll frei bleiben. Steht ein Grat davor, hebt sich
+  // der Weg so weit, dass man darüber hinwegsieht. Auch das als weiches
+  // Maximum über mehrere Punkte der Sichtlinie.
+  const kreuz = GIPFEL_Y + KREUZ_H;
+  let m = 0;
+  for (let i = 1; i <= 7; i++) {
+    const f = i / 8.5;
+    const nötig = (höhe(x * (1 - f), z * (1 - f), 0) + 1.2 - kreuz * f) / (1 - f);
+    m += Math.exp(nötig * 0.09);
+  }
+  let hub = 4 * Math.log(1 + Math.exp((Math.log(m) / 0.09 - y) / 4));
+  hub = 11 * hub / (11 + hub);          // und nie mehr als gut elf Einheiten
+  y += hub;
+
+  // Nie in den Boden: weicher Mindestabstand, damit keine Kante entsteht.
+  const boden = höhe(x, z, 0) + 2.4;
+  const d = (y - boden) / 2.5;
+  y = boden + 2.5 * (d > 8 ? d : Math.log(1 + Math.exp(d)));
+  // Ein leises Wiegen im Schritttakt.
+  y += Math.sin(takt(p) * 3.1) * 0.20 * (0.3 + 0.7 * p);
+
   // Das Kreuz soll von 0,30 (ganz unten: man schaut steil hinauf) auf 0,38
   // der Bildhöhe wandern.
   const ziel = 0.30 + 0.08 * p;
@@ -3972,6 +4048,404 @@ function Renderer(klein) {
   return { zeichne, kreuzLage, kw, kh, umriss };
 }
 
+/* ---------- Das Bild auf der Grafikeinheit ----------
+   Derselbe Berg, aber je Bildpunkt statt je Spalte gerechnet: echte
+   Flächennormalen, geworfene Schatten, Felskorn und ein Gipfelkreuz aus
+   zwei Quadern statt zwei gemalten Strichen. Das kann eine Grafikeinheit
+   nebenbei; auf dem Hauptprozessor wäre es undenkbar. Fehlt WebGL 2 oder
+   lässt sich der Shader nicht übersetzen, gibt diese Funktion null zurück
+   und der Rechenweg oben übernimmt – dann sieht es schlichter aus, läuft
+   aber. */
+function GLBerg(leinwand) {
+  let gl = null;
+  try {
+    gl = leinwand.getContext('webgl2', {
+      antialias: false, alpha: false, depth: false, stencil: false,
+      preserveDrawingBuffer: false, powerPreference: 'high-performance',
+    });
+  } catch (e) { gl = null }
+  if (!gl) return null;
+
+  // Es gibt WebGL auch ohne Grafikeinheit: dann rechnet der Hauptprozessor
+  // den Shader nach, und das ist um ein Vielfaches langsamer als der
+  // Spaltenweg weiter oben. In dem Fall lieber gar nicht erst anfangen.
+  try {
+    const d = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = d ? String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL) || '') : '';
+    if (!window.__introGLerzwingen && /swiftshader|llvmpipe|softwar|basic render|microsoft basic/i.test(name)) return null;
+  } catch (e) {}
+
+  const VERT = `#version 300 es
+in vec2 a; void main(){ gl_Position = vec4(a,0.0,1.0); }`;
+
+  const FRAG = `#version 300 es
+precision highp float;
+out vec4 frag;
+uniform vec2  uRes;
+uniform vec3  uRo;
+uniform vec2  uDir;
+uniform float uPitch, uTanH, uP, uHell;
+
+const float GIPFEL = 130.0, RADIUS = 290.0, KREUZ_H = 5.4;
+const float GIPFEL_Y = 146.671, MAXH = 152.071;
+// Die Sonne steht quer zum Weg, nicht im Rücken: erst seitliches Licht
+// gibt jedem Grat eine helle und eine dunkle Seite. Tief steht sie auch,
+// damit die Schatten lang werden.
+const vec3  SONNE = vec3(0.7702, 0.4794, 0.4207);
+
+/* ================= Der Berg =================
+   Dieselbe Formel wie auf dem Rechenweg: ein Kegel mit sechs Graten,
+   dazu Vorberge. Die feine Struktur kommt getrennt dazu, damit sie in
+   der Ferne weggelassen werden kann – sonst flimmert sie. */
+float hBasis(vec2 p){
+  float r = length(p);
+  float h = 8.0 + sin(p.x*0.0125+1.3)*cos(p.y*0.0108)*9.0
+                + sin(p.x*0.033)*cos(p.y*0.0287)*3.5;
+  if (r < RADIUS){
+    float k = 1.0 - r/RADIUS;
+    // Die Grate biegen sich auf dem Weg nach unten, statt wie Speichen
+    // vom Gipfel wegzulaufen.
+    float a = atan(p.y, p.x) + sin(r*0.055)*0.19*(70.0/(r+55.0)) + cos(r*0.0075+1.1)*0.19;
+    float achse = min(r/22.0, 1.0);
+    float w = sin(a*6.0 + r*0.012);
+    h += GIPFEL*k*sqrt(k)*(0.74+0.26*k);
+    h += w*GIPFEL*0.55*k*(1.0-k)*achse;
+    h += sin(a*11.0 - r*0.028)*GIPFEL*0.045*k*achse*min(r/110.0,1.0);
+    float g = max(1.0 - abs(r-72.0)/72.0, 0.0);
+    h += w*GIPFEL*0.168*g*g*achse;
+  }
+  return h;
+}
+/* Die zwei gröbsten Wellen laufen beim Marschieren mit: sie prägen die
+   Umrisslinie. Die feineren nicht – die sieht man nur aus der Nähe. */
+float hGrob(vec2 p){
+  return max(hBasis(p) + sin(p.x*0.097+cos(p.y*0.061)*2.2)*1.3
+                       + sin(p.x*0.27-p.y*0.23)*0.5, 0.5);
+}
+/* Feine Struktur, jede Welle einzeln ausgeblendet, sobald ein Bildpunkt
+   breiter wird als die halbe Wellenlänge. Genau daran lag das Gitterflimmern:
+   eine Welle, die kürzer ist als der Abstand zweier Proben, wird zu Moiré. */
+float hFein(vec2 p, float fp){
+  return sin(p.x*0.097+cos(p.y*0.061)*2.2)*1.3  * (1.0-smoothstep(19.0,46.0,fp))
+       + sin(p.x*0.27-p.y*0.23)*0.5             * (1.0-smoothstep( 7.0,17.0,fp))
+       + sin(p.x*0.71+p.y*0.63)*0.18            * (1.0-smoothstep( 2.7, 6.4,fp))
+       + sin(p.x*1.63-p.y*1.41+cos(p.x*0.31)*1.8)*0.072*(1.0-smoothstep(1.2,2.8,fp))
+       + sin(p.x*3.07+p.y*2.71)*0.028           * (1.0-smoothstep( 0.6, 1.5,fp));
+}
+/* Das Korn der Oberfläche. Nicht im Marsch, nur in der Schattierung:
+   so bekommt der Fels Bruch und Kanten, ohne dass sich der Weg ändert.
+   Jede Welle verbiegt die nächste – darum entsteht kein Streifenmuster. */
+float korn(vec2 p, float fp, float art){
+  vec2 d = vec2(p.x*0.78 - p.y*0.63, p.x*0.63 + p.y*0.78);   // zweite Lage gedreht
+  float w1 = sin(p.x*0.52 + cos(p.y*0.47)*2.3);
+  float w2 = sin(d.y*0.61 - cos(d.x*0.43)*2.1);
+  // Der Betrag macht aus einer Welle einen Grat: Fels bricht in Kanten,
+  // er wellt sich nicht.
+  float g  = 1.0 - abs(w1*w2);
+  float f2 = 1.0 - abs(sin(d.x*1.31 + w1*2.2) * sin(p.y*1.19 + w2*2.0));
+  float f3 = 1.0 - abs(sin(p.y*2.90 + f2*1.7) * cos(d.x*2.70 - w1*1.4));
+  return art*( (g -0.52)*0.78*(1.0-smoothstep(1.5,3.8,fp))
+             + (f2-0.52)*0.30*(1.0-smoothstep(0.7,1.9,fp))
+             + (f3-0.52)*0.11*(1.0-smoothstep(0.35,0.95,fp)) );
+}
+float H(vec2 p, float fp){ return max(hBasis(p)+hFein(p,fp), 0.5); }
+float HK(vec2 p, float fp, float art){ return H(p,fp) + korn(p,fp,art); }
+
+/* ================= Himmel ================= */
+const vec3 HIM_OBEN  = vec3(0.010,0.030,0.095);
+const vec3 HIM_UNTEN = vec3(0.155,0.330,0.520);
+vec3 himmel(vec3 rd){
+  float h = clamp(rd.y*1.30+0.13, 0.0, 1.0);
+  vec3 c = mix(HIM_UNTEN, HIM_OBEN, pow(h, 0.62));
+  float s = max(dot(rd, SONNE), 0.0);
+  // Am Morgen wird der ganze Horizont hell, nicht nur dort, wo die Sonne
+  // steht. Darum zuerst ein Saum rundum, dann der Schein der Sonne selbst.
+  float saum = exp(-max(rd.y,0.0)*5.5) * smoothstep(-0.14, 0.05, rd.y);
+  c += vec3(0.30,0.20,0.13) * saum * 0.80;
+  c += vec3(0.44,0.24,0.11) * pow(s, 6.0) * 0.70;
+  c += vec3(0.60,0.34,0.16) * pow(s,34.0) * 0.60;
+  // Der Venusgürtel: gegenüber der tiefstehenden Sonne liegt ein rosa
+  // Band über dem Horizont, darunter der Schatten der Erde selbst.
+  float gegen = max(-dot(normalize(vec3(rd.x,0.0,rd.z)), normalize(vec3(SONNE.x,0.0,SONNE.z))), 0.0);
+  float band = exp(-pow((rd.y-0.075)/0.11, 2.0));
+  c += vec3(0.46,0.23,0.27) * band * pow(gegen, 0.8) * 0.48;
+  c = mix(c, c*vec3(0.56,0.64,0.84), smoothstep(0.04,-0.07,rd.y)*pow(gegen,0.9)*0.60);
+  return c;
+}
+float sterne(vec3 rd){
+  if (rd.y < 0.015) return 0.0;
+  vec3 q = rd*300.0;
+  vec3 i = floor(q), f = q - i;
+  float n = fract(sin(dot(i, vec3(127.1,311.7,74.7)))*43758.5453);
+  if (n < 0.9962) return 0.0;
+  vec3 c = vec3(fract(n*131.7), fract(n*417.3), fract(n*733.1));
+  return smoothstep(0.40, 0.02, length(f-c)) * (0.3+0.7*fract(n*911.0))
+       * smoothstep(0.02, 0.35, rd.y);
+}
+
+/* ================= Farbzonen =================
+   Von unten nach oben: feuchte Matten, Gras, Geröll, kalter Fels, Firn,
+   Gletschereis, Gipfelschnee. Dieselben Grenzen wie auf dem Rechenweg. */
+vec3 zone(float z){
+  vec3 c =        vec3(0.118,0.220,0.157);
+  c = mix(c, vec3(0.173,0.298,0.188), smoothstep(0.00,0.10,z));
+  c = mix(c, vec3(0.267,0.275,0.275), smoothstep(0.10,0.19,z));
+  c = mix(c, vec3(0.157,0.196,0.267), smoothstep(0.19,0.31,z));
+  c = mix(c, vec3(0.541,0.675,0.796), smoothstep(0.31,0.45,z));
+  c = mix(c, vec3(0.369,0.635,0.863), smoothstep(0.45,0.60,z));
+  c = mix(c, vec3(0.827,0.898,0.961), smoothstep(0.60,0.78,z));
+  return c;
+}
+/* Gletscherspalten: dunkle, geschwungene Linien im Eis – die Nulllinie
+   eines Wellenprodukts, nicht dessen Spitzen. Spitzen gäben Flecken. */
+float spalte(vec2 p, float hf){
+  if (hf < 0.28 || hf > 0.80) return 0.0;
+  float v = sin(p.x*0.115+cos(p.y*0.07)*3.1) * cos(p.y*0.062+sin(p.x*0.043)*2.2);
+  float s = abs(v);
+  if (s > 0.085) return 0.0;
+  float kern = 1.0 - s/0.085;
+  return kern*kern*min(min(1.0,(hf-0.28)/0.1),(0.80-hf)/0.1);
+}
+
+/* ================= Schatten ================= */
+float schatten(vec3 p){
+  float s = 1.0, t = 2.5;
+  for (int i=0;i<16;i++){
+    vec3 q = p + SONNE*t;
+    if (q.y > MAXH) break;
+    float d = q.y - hGrob(q.xz);
+    s = min(s, 6.0*d/t);
+    if (s < 0.03) return 0.0;
+    t += clamp(d, 2.0, 18.0);
+  }
+  return clamp(s, 0.0, 1.0);
+}
+
+/* ================= Wolkenmeer =================
+   Eine Schicht zwischen zwei Höhen. Gezeichnet wird nicht ihre Oberfläche,
+   sondern wie weit der Sehstrahl in ihr steckt – so stimmt das Bild von
+   unten (ein Band quer über den Hang) wie von oben (ein Meer in den Tälern). */
+const float WOLKE_U = 58.0, WOLKE_O = 77.0;
+float wolkenWeg(vec3 ro, vec3 rd, float tEnd){
+  if (abs(rd.y) < 2e-4) return (ro.y>WOLKE_U && ro.y<WOLKE_O) ? tEnd : 0.0;
+  float o = WOLKE_O;
+  float tTop = (o - ro.y)/rd.y;
+  if (tTop > 0.0 && tTop < 2500.0){
+    vec2 pp = (ro + rd*tTop).xz;
+    o += sin(pp.x*0.0115)*3.4 + sin(pp.y*0.0098+1.7)*2.8 + sin((pp.x+pp.y)*0.026)*1.6;
+    tTop = (o - ro.y)/rd.y;
+  }
+  float tu = (WOLKE_U - ro.y)/rd.y;
+  float t0 = max(min(tu,tTop), 0.0), t1 = min(max(tu,tTop), tEnd);
+  float weg = max(t1-t0, 0.0);
+  if (weg <= 0.0) return 0.0;
+  // Nur draußen in den Tälern steht die Decke, nicht über dem Weg selbst.
+  float rm = length((ro + rd*(0.5*(t0+t1))).xz);
+  return weg * smoothstep(135.0, 215.0, rm);
+}
+
+/* ================= Gipfelkreuz ================= */
+float quader(vec3 ro, vec3 rd, vec3 m, vec3 halb, out vec3 nor){
+  vec3 iv = 1.0/rd, n = iv*(ro-m), k = abs(iv)*halb;
+  vec3 t1 = -n-k, t2 = -n+k;
+  float tn = max(max(t1.x,t1.y),t1.z), tf = min(min(t2.x,t2.y),t2.z);
+  nor = vec3(0.0,1.0,0.0);
+  if (tn > tf || tf < 0.0) return -1.0;
+  nor = -sign(rd)*step(t1.yzx,t1.xyz)*step(t1.zxy,t1.xyz);
+  return tn > 0.0 ? tn : tf;
+}
+
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5*uRes) / uRes.y;
+  vec2 hz = uDir + vec2(-uDir.y, uDir.x)*(uv.x*2.0*uTanH);
+  vec3 rd = normalize(vec3(hz.x, 2.0*uTanH*(uPitch + uv.y), hz.y));
+  vec3 ro = uRo;
+  float bogen = 2.0*uTanH/uRes.y;          // Winkel je Bildpunkt
+
+  /* Marsch durch das Höhenfeld: grobe Schritte, dann einmal zwischen der
+     letzten und der ersten eingetauchten Probe gerade interpoliert. */
+  float t = 0.5, lh = 1e9, lt = 0.5, tr = -1.0;
+  for (int i=0;i<200;i++){
+    vec3 q = ro + rd*t;
+    if ((q.y > MAXH && rd.y > 0.0) || t > 1400.0) break;
+    float d = q.y - hGrob(q.xz);
+    if (d < 0.0){ tr = lt + (t-lt)*lh/max(lh-d,1e-4); break; }
+    lh = d; lt = t;
+    t += max(0.55, t*0.026);
+  }
+
+  vec3 col; float sicht = tr < 0.0 ? 1400.0 : tr;
+  if (tr < 0.0){
+    col = himmel(rd) + vec3(sterne(rd));
+  } else {
+    vec3 q = ro + rd*tr;
+    // Wie breit ein Bildpunkt hier am Boden ist. Danach richtet sich,
+    // wie viel feine Struktur noch gezeigt werden darf.
+    float fp = tr*bogen/max(abs(rd.y), 0.09);
+    float e  = max(fp*0.7, 0.30);
+    float hg = H(q.xz, fp);
+    float hf = hg/MAXH;
+    // Grobe Lage zuerst, nur um zu wissen, womit man es zu tun hat:
+    // Fels bricht kantig, Firn und Eis sind glatt.
+    vec3 ng = normalize(vec3(hg-H(q.xz+vec2(e,0.0),fp), e, hg-H(q.xz+vec2(0.0,e),fp)));
+    float ng_n = length(ng.xz)/max(ng.y,1e-3);
+    float grob = max(hf - max(ng_n-0.62,0.0)*0.30, hf*0.50);
+    float art = 1.0 - smoothstep(0.30, 0.52, grob);     // 1 = Fels, 0 = Schnee
+    art = 0.22 + 0.78*art;
+
+    float h  = hg + korn(q.xz, fp, art);
+    vec3 nor = normalize(vec3(h-HK(q.xz+vec2(e,0.0),fp,art), e, h-HK(q.xz+vec2(0.0,e),fp,art)));
+
+    float neig = length(nor.xz)/max(nor.y, 1e-3);     // Steigung als Tangens
+    float wirr = sin(q.x*0.055+cos(q.z*0.041)*2.4)*0.040
+               + sin(q.z*0.148-q.x*0.093)*0.020
+               + sin(q.x*0.41+q.z*0.33)*0.008;
+    // An steilen Wänden bleibt der Fels frei, auf Flachem liegt Schnee.
+    float zo = max(hf + wirr - max(ng_n-0.62,0.0)*0.30 + max(0.30-ng_n,0.0)*0.26, hf*0.50);
+    vec3 base = zone(zo);
+    // Wo das Korn eine Mulde macht, kommt weniger Licht hin.
+    float hoehle = clamp(0.62 + (h-hg)*0.55, 0.34, 1.0);
+
+    // Schichtung im Fels, schräg durch den Berg statt höhenlinienparallel.
+    if (zo > 0.17 && zo < 0.44){
+      float lage = h*0.74 + q.x*0.26 + q.z*0.17;
+      float band = sin(lage*0.96+cos(q.x*0.021)*2.1) + sin(lage*2.53+q.z*0.03)*0.42
+                 + sin(q.x*0.19-q.z*0.27)*0.35;
+      base *= 1.0 + band*min(neig,1.0)*0.055*(1.0-smoothstep(3.0,9.0,fp));
+    }
+    // Windrippen im Schnee.
+    if (zo > 0.42){
+      float rip = sin(q.x*0.40+q.z*0.26+cos(q.z*0.11)*2.1) + sin(q.x*0.13-q.z*0.19)*0.7
+                + sin(q.x*1.05+q.z*0.88)*0.25;
+      base *= 1.0 + rip*0.030*(1.0-smoothstep(1.6,4.2,fp));
+    }
+    // Gletscherspalten.
+    float sp = spalte(q.xz, hf)*(1.0-smoothstep(0.8,2.4,fp));
+    base = mix(base, vec3(0.153,0.306,0.478), sp*0.62);
+
+    float dif = max(dot(nor, SONNE), 0.0);
+        // Im Schatten ist es nicht schwarz: von den Wänden gegenüber kommt
+    // immer noch Licht zurück.
+    float sch = tr < 500.0 ? 0.15 + 0.85*schatten(q + nor*0.4 + vec3(0.0,0.25,0.0)) : 1.0;
+    // Das Licht: die tiefe Sonne, dazu der Himmel von oben und ein
+    // schwacher Rückwurf vom Hang gegenüber.
+    vec3 lic = vec3(1.00,0.93,0.82) * dif * sch * 1.02
+             + vec3(0.37,0.53,0.82) * (0.64 + 0.38*nor.y) * hoehle
+             + vec3(0.30,0.25,0.19) * max(-dot(nor,SONNE),0.0) * 0.14;
+    col = base * lic;
+    // Streiflicht auf den Graten.
+    col += vec3(1.0,0.72,0.42) * pow(dif,0.6) * sch * smoothstep(0.55,1.1,neig) * 0.10;
+  }
+
+  /* Das Wolkenmeer legt sich über alles, was dahinter liegt. */
+  float weg = wolkenWeg(ro, rd, sicht);
+  if (weg > 0.0){
+    float wf = 1.0 - exp(-weg*0.030);
+    float sn = max(dot(rd, SONNE), 0.0);
+    vec3 wc = mix(vec3(0.46,0.54,0.67), vec3(1.00,0.93,0.84), 0.30+0.70*pow(sn,2.2));
+    col = mix(col, wc, wf);
+  }
+  /* Dunst in die Ferne – erst dadurch bekommt der Berg Tiefe. */
+  if (tr > 0.0) col = mix(col, himmel(rd)*1.04, (1.0-exp(-tr*0.0013))*0.82);
+
+  /* Das Gipfelkreuz, zwei Quader, mit eigenem Licht. */
+  vec3 kn, kn2;
+  float tk = quader(ro, rd, vec3(0.0, GIPFEL_Y+KREUZ_H*0.50, 0.0), vec3(0.17, KREUZ_H*0.50, 0.17), kn);
+  float tb = quader(ro, rd, vec3(0.0, GIPFEL_Y+KREUZ_H*0.72, 0.0), vec3(1.02, 0.20, 0.16), kn2);
+  float tkr = tk < 0.0 ? tb : (tb < 0.0 ? tk : min(tk,tb));
+  if (tb >= 0.0 && (tk < 0.0 || tb < tk)) kn = kn2;
+  if (tkr > 0.0 && (tr < 0.0 || tkr < tr)){
+    float d = max(dot(kn, SONNE), 0.0);
+    col = vec3(0.30,0.36,0.46) + vec3(0.95,0.88,0.78)*d*1.1;
+  }
+  /* Ein Schein um das Kreuz, der mit der Nähe wächst. */
+  {
+    vec3 zu = vec3(0.0, GIPFEL_Y+KREUZ_H*0.62, 0.0) - ro;
+    float dk = length(zu);
+    float gl = pow(max(dot(rd, zu/dk),0.0), 7000.0/max(dk,7.0));
+    col += vec3(0.66,0.80,1.00)*gl*0.55;
+  }
+
+  // Belichtung: die Lichter laufen weich aus, statt bei Weiß abzureißen.
+  // Ohne das wird jedes besonnte Schneefeld eine Fläche ohne Zeichnung.
+  col = max(col, 0.0);
+  col = col*(1.0 + col*0.42)/(1.0 + col);
+  col = pow(col, vec3(0.92));
+  // Ein Hauch Rauschen gegen die Ringe im Himmelsverlauf: acht Bit
+  // reichen für einen so langsamen Übergang sonst nicht.
+  col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233)))*43758.5453)-0.5)/255.0;
+  // Zum Schluss hellt das Bild auf und geht in die App über.
+  col = mix(col, vec3(0.886,0.953,1.0), uHell);
+  frag = vec4(col, 1.0);
+}`;
+
+  function übersetze(typ, quelle) {
+    const sh = gl.createShader(typ);
+    gl.shaderSource(sh, quelle);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { gl.deleteShader(sh); return null }
+    return sh;
+  }
+  const vs = übersetze(gl.VERTEX_SHADER, VERT);
+  const fs = vs ? übersetze(gl.FRAGMENT_SHADER, FRAG) : null;
+  if (!vs || !fs) return null;
+
+  const pr = gl.createProgram();
+  gl.attachShader(pr, vs); gl.attachShader(pr, fs);
+  gl.bindAttribLocation(pr, 0, 'a');
+  gl.linkProgram(pr);
+  gl.deleteShader(vs); gl.deleteShader(fs);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { gl.deleteProgram(pr); return null }
+  gl.useProgram(pr);
+
+  // Ein einziges Dreieck, grösser als das Bild: billiger als zwei und
+  // ohne Naht in der Mitte.
+  const vb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  const U = {};
+  const namen = ['uRes', 'uRo', 'uDir', 'uPitch', 'uTanH', 'uP', 'uHell'];
+  for (let i = 0; i < namen.length; i++) U[namen[i]] = gl.getUniformLocation(pr, namen[i]);
+  const TANH_V = Math.tan(VFOV / 2);
+
+  // Geht der Grafikkontext verloren – das kann jederzeit passieren, etwa
+  // wenn das Telefon Speicher braucht –, muss das auffallen, statt dass
+  // ein schwarzes Bild stehen bleibt.
+  let verloren = false;
+  const aufVerlust = (e) => { e.preventDefault(); verloren = true };
+  leinwand.addEventListener('webglcontextlost', aufVerlust, false);
+
+  function setz(w, h) {
+    if (leinwand.width !== w || leinwand.height !== h) { leinwand.width = w; leinwand.height = h }
+    gl.viewport(0, 0, w, h);
+  }
+  /** Ein Bild zeichnen. Gibt false zurück, wenn nichts mehr geht. */
+  function zeichne(k, hell) {
+    if (verloren || gl.isContextLost()) return false;
+    gl.uniform2f(U.uRes, leinwand.width, leinwand.height);
+    gl.uniform3f(U.uRo, k.x, k.y, k.z);
+    gl.uniform2f(U.uDir, Math.cos(k.yaw), Math.sin(k.yaw));
+    gl.uniform1f(U.uPitch, k.pitch);
+    gl.uniform1f(U.uTanH, TANH_V);
+    gl.uniform1f(U.uP, k.p);
+    gl.uniform1f(U.uHell, hell || 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return true;
+  }
+  function frei() {
+    leinwand.removeEventListener('webglcontextlost', aufVerlust, false);
+    try {
+      gl.deleteProgram(pr); gl.deleteBuffer(vb);
+      const v = gl.getExtension('WEBGL_lose_context');
+      if (v) v.loseContext();
+    } catch (e) {}
+  }
+  return { setz, zeichne, frei };
+}
+
 /* ---------- Musik ---------- */
 /** Eine kurze Fanfare, im Code erzeugt: Pauke, ein aufsteigendes Motiv und
     ein heller Akkord am Gipfel. Keine Datei, kein Nachladen, kein Dienst. */
@@ -4081,39 +4555,39 @@ function introSpielen(huelle, o) {
 
   const gross = huelle.querySelector('canvas');
   const titel = huelle.querySelector('.introTitel');
-  const bctx = gross.getContext('2d');
-  let tot = false, raf = 0, actx = null;
-  const kosten = [];
+  let tot = false, raf = 0, actx = null, glr = null;
 
   const jetzt = () => (window.performance && performance.now ? performance.now() : Date.now());
-  const t0 = jetzt();
 
   function ende() {
     if (tot) return;
     tot = true;
     if (raf) cancelAnimationFrame(raf);
+    if (glr) { try { glr.frei() } catch (e) {} glr = null; }
     if (actx) { try { actx.close() } catch (e) {} }
     actx = null;
     if (typeof o.fertig === 'function') o.fertig();
   }
+  if (!gross) { ende(); return ende }
 
-  if (!bctx) { ende(); return ende }
+  const cssB = Math.max(1, huelle.clientWidth || 360);
+  const cssH = Math.max(1, huelle.clientHeight || 640);
 
-  // Die Zeichenfläche braucht nicht die volle Pixeldichte: das Bild wird
-  // ohnehin aus 210 Spalten hochgezogen. Bei doppelter Dichte wäre allein das
-  // Hochziehen viermal so teuer, ohne dass man mehr sähe.
-  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
-  const bw = Math.max(1, Math.round((huelle.clientWidth || 360) * dpr));
-  const bh = Math.max(1, Math.round((huelle.clientHeight || 640) * dpr));
-  gross.width = bw; gross.height = bh;
+  /* Zuerst die Grafikeinheit versuchen. Die Leinwand wird per CSS auf die
+     volle Grösse gezogen, darum darf intern gröber gerechnet werden – das
+     Gerät skaliert weich nach, und zwar umsonst. */
+  const GL_STUFEN = [0.95, 0.72, 0.54];
+  let glStufe = 0;
+  try { glr = GLBerg(gross) } catch (e) { glr = null }
+  function setzGL() {
+    const f = GL_STUFEN[glStufe];
+    glr.setz(Math.max(1, Math.round(cssB * f)), Math.max(1, Math.round(cssH * f)));
+  }
 
-  // Auf einem langsamen Gerät wird die Rechenauflösung gesenkt, statt dass
-  // die Bewegung stockt. Welches Telefon wie schnell ist, lässt sich nicht
-  // vorher wissen – also wird gemessen: nach ein paar Bildern einmal, nach
-  // zwanzig noch einmal. Die Breite bleibt dieselbe, nur gröber gerechnet.
+  /* Der Rechenweg als Rückfall: ohne WebGL, mit 210 Spalten. */
+  let bctx = null, klein = null, r = null, bw = 0, bh = 0, dpr = 1;
   const STUFEN = [210, 150, 108];
   let stufe_i = 0;
-  let klein = null, r = null;
   function machRenderer() {
     const kw = STUFEN[stufe_i];
     const kh = Math.max(1, Math.round((kw * bh) / bw));
@@ -4121,7 +4595,29 @@ function introSpielen(huelle, o) {
     klein.width = kw; klein.height = kh;
     r = Renderer(klein);
   }
-  machRenderer();
+  function aufRechenweg() {
+    if (glr) { try { glr.frei() } catch (e) {} glr = null; }
+    // Eine Leinwand, die einmal WebGL hatte, gibt keinen 2D-Kontext mehr
+    // her. Also eine frische an ihre Stelle setzen.
+    const neuL = document.createElement('canvas');
+    if (gross.parentNode) gross.parentNode.replaceChild(neuL, gross);
+    bctx = neuL.getContext('2d');
+    if (!bctx) return false;
+    dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    bw = Math.max(1, Math.round(cssB * dpr));
+    bh = Math.max(1, Math.round(cssH * dpr));
+    neuL.width = bw; neuL.height = bh;
+    machRenderer();
+    return true;
+  }
+
+  if (glr) {
+    setzGL();
+    // Ein Bild vorweg, bevor die Uhr läuft: das Übersetzen des Shaders
+    // kostet auf manchen Geräten hunderte Millisekunden. Fiele das in die
+    // laufende Zeit, hätten wir das Stocken wieder, das gerade weg ist.
+    if (!glr.zeichne(kamera(VON), 0)) { if (!aufRechenweg()) { ende(); return ende } }
+  } else if (!aufRechenweg()) { ende(); return ende }
 
   if (o.ton) {
     try {
@@ -4141,39 +4637,66 @@ function introSpielen(huelle, o) {
     } catch (e) { actx = null }
   }
 
+  const t0 = jetzt();
+  let letztes = t0;
+  const abstand = [];       // wie lange ein Bild wirklich gebraucht hat
+
   function bild() {
     if (tot) return;
     try {
-      const u = Math.min(1, (jetzt() - t0) / DAUER);
+      const nun = jetzt();
+      const u = Math.min(1, (nun - t0) / DAUER);
       const p = VON + (1 - VON) * tempo(u);
       const k = kamera(p > 0.995 ? 0.995 : p);
+      // Zum Schluss aufhellen und wegblenden
+      const hell = Math.max(0, (u - 0.86) / 0.14) * 0.62;
 
-      const vorm = jetzt();
-      r.zeichne(k, (u * DAUER) / 1000);
-      bctx.imageSmoothingEnabled = true;
-      bctx.drawImage(klein, 0, 0, klein.width, klein.height, 0, 0, bw, bh);
-      kosten.push(jetzt() - vorm);
-      // Zweimal nachsehen, ob das Gerät mitkommt – mehr nicht, sonst flackert
-      // die Auflösung hin und her.
-      if ((kosten.length === 7 || kosten.length === 22) && stufe_i < STUFEN.length - 1) {
-        const letzte = kosten.slice(-5).sort((a, c) => a - c)[2];
-        if (letzte > 15) { stufe_i += 1; machRenderer() }
+      if (glr) {
+        abstand.push(nun - letztes);
+        if (!glr.zeichne(k, hell)) { if (!aufRechenweg()) { ende(); return } }
+        // Kommt das Gerät nicht mit, wird gröber gerechnet statt zu
+        // stocken. Gemessen wird der Abstand zwischen den Bildern – was
+        // der Zeichenbefehl selbst kostet, sagt bei einer Grafikeinheit
+        // nichts, denn er kehrt zurück, bevor gerechnet wurde.
+        if (abstand.length === 12 || abstand.length === 30) {
+          const l = abstand.slice(-8).sort((a, c) => a - c)[4];
+          // Ganz langsam: der Spaltenweg ist dann die bessere Wahl.
+          if (l > 38) { if (!aufRechenweg()) { ende(); return } }
+          else if (l > 21 && glStufe < GL_STUFEN.length - 1) { glStufe += 1; setzGL() }
+        }
+        letztes = nun;
       }
-
-      // Gipfelkreuz – nur, soweit der Berg es nicht verdeckt
-      const kl = r.kreuzLage(k, bw, bh);
-      if (kl && kl.hoch > 3 && kl.fuss - kl.hoch < kl.grenze) {
-        const g = kl.hoch, dicke = Math.max(1.4 * dpr, g * 0.085);
-        bctx.save();
-        bctx.beginPath();
-        bctx.rect(0, 0, bw, kl.grenze);
-        bctx.clip();
-        bctx.shadowColor = 'rgba(190,230,255,.95)';
-        bctx.shadowBlur = Math.min(18 * dpr, g * 0.24);
-        bctx.fillStyle = '#f4fcff';
-        bctx.fillRect(kl.x - dicke / 2, kl.fuss - g, dicke, g);
-        bctx.fillRect(kl.x - g * 0.21, kl.fuss - g * 0.72, g * 0.42, dicke);
-        bctx.restore();
+      if (!glr) {
+        abstand.push(nun - letztes);
+        r.zeichne(k, (u * DAUER) / 1000);
+        bctx.imageSmoothingEnabled = true;
+        bctx.drawImage(klein, 0, 0, klein.width, klein.height, 0, 0, bw, bh);
+        if ((abstand.length === 7 || abstand.length === 22) && stufe_i < STUFEN.length - 1) {
+          const l = abstand.slice(-5).sort((a, c) => a - c)[2];
+          if (l > 24) { stufe_i += 1; machRenderer() }
+        }
+        letztes = nun;
+        // Gipfelkreuz – nur, soweit der Berg es nicht verdeckt. Auf der
+        // Grafikeinheit steht es als Körper in der Landschaft; hier wird
+        // es gemalt, weil ein Strahl je Spalte es nicht treffen würde.
+        const kl = r.kreuzLage(k, bw, bh);
+        if (kl && kl.hoch > 3 && kl.fuss - kl.hoch < kl.grenze) {
+          const g = kl.hoch, dicke = Math.max(1.4 * dpr, g * 0.085);
+          bctx.save();
+          bctx.beginPath();
+          bctx.rect(0, 0, bw, kl.grenze);
+          bctx.clip();
+          bctx.shadowColor = 'rgba(190,230,255,.95)';
+          bctx.shadowBlur = Math.min(18 * dpr, g * 0.24);
+          bctx.fillStyle = '#f4fcff';
+          bctx.fillRect(kl.x - dicke / 2, kl.fuss - g, dicke, g);
+          bctx.fillRect(kl.x - g * 0.21, kl.fuss - g * 0.72, g * 0.42, dicke);
+          bctx.restore();
+        }
+        if (hell > 0) {
+          bctx.fillStyle = 'rgba(226,243,255,' + hell.toFixed(3) + ')';
+          bctx.fillRect(0, 0, bw, bh);
+        }
       }
 
       // Der Name blendet zum Schluss auf
@@ -4182,14 +4705,7 @@ function introSpielen(huelle, o) {
         titel.style.opacity = String(ein);
         titel.style.transform = 'translateY(' + (12 - 12 * ein).toFixed(1) + 'px)';
       }
-
-      // Zum Schluss aufhellen und wegblenden
-      const schluss = Math.max(0, (u - 0.86) / 0.14);
-      if (schluss > 0) {
-        bctx.fillStyle = 'rgba(226,243,255,' + (schluss * 0.6).toFixed(3) + ')';
-        bctx.fillRect(0, 0, bw, bh);
-        huelle.style.opacity = String(Math.max(0, 1 - Math.max(0, (u - 0.93) / 0.07)));
-      }
+      if (u > 0.93) huelle.style.opacity = String(Math.max(0, 1 - (u - 0.93) / 0.07));
 
       if (u >= 1) { ende(); return }
       raf = requestAnimationFrame(bild);
@@ -4296,7 +4812,7 @@ window.__app={parseEntry,splitEntries,parseLabel,wordsToDigits,num,
   aktuellesSchema:t=>aktuellesSchema(t),applyTheme,THEME_STD,PALETTE,
   weightClean,weightTage,weightTagEintraege,weightTagWert,weightWeeks,weightTrend,weightId,
   introSanitize,introDauer,INTRO_STD,introZeigen,introKamera:kamera,introTempo:tempo,
-  introRenderer:Renderer,introHoehe:höhe,introGipfelY:GIPFEL_Y,
+  introRenderer:Renderer,introHoehe:höhe,introGipfelY:GIPFEL_Y,introGL:GLBerg,introOrt:ort,
   S:()=>S,setS:o=>{setState(sanitize(o));save();applyTheme();render();renderSearch()}};
 }
 </script>
