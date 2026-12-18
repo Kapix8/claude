@@ -3497,6 +3497,13 @@ function höhe(x, z, fein) {
     const achse = r < 34 ? r / 34 : 1;
     h += Math.sin(a * 6 + r * 0.012) * GIPFEL * 0.55 * k * (1 - k) * achse;
     h += Math.sin(a * 11 - r * 0.028) * GIPFEL * 0.045 * k * achse;
+    // Die Rinne zum Gipfel. Der Term darüber verschwindet zur Spitze hin –
+    // aus dem oberen Drittel würde sonst eine glatte Haube. Hier treten die
+    // Grate noch einmal hervor, am stärksten auf halbem Weg zwischen Mitte
+    // und Gipfel. Dadurch führt der letzte Teil des Weges durch eine
+    // Schlucht: links und rechts steht eine Wand.
+    const g = 1 - (r > 72 ? r - 72 : 72 - r) / 72;
+    if (g > 0) h += Math.sin(a * 6 + r * 0.012) * GIPFEL * 0.20 * g * g * achse;
   }
   // Feine Struktur nur dort, wo das Auge sie auflöst. In der Ferne würde
   // sie zu Flimmern – die Schritte des Strahls sind dort länger als die
@@ -3505,7 +3512,13 @@ function höhe(x, z, fein) {
   if (f > 0) {
     h += (Math.sin(x * 0.097 + Math.cos(z * 0.061) * 2.2) * 1.3
         + Math.sin(x * 0.27 - z * 0.23) * 0.5
-        + Math.sin(x * 0.71 + z * 0.63) * 0.18) * f;
+        + Math.sin(x * 0.71 + z * 0.63) * 0.18
+        // Die zwei feinsten Wellen sieht man nur aus nächster Nähe. Ohne
+        // sie wirkt jeder Hang, der das Bild füllt, wie aus Knetmasse:
+        // die Flächennormale wird über rund zwei Einheiten gemessen, und
+        // darunter gäbe es sonst nichts mehr zu messen.
+        + Math.sin(x * 1.63 - z * 1.41 + Math.cos(x * 0.31) * 1.8) * 0.072
+        + Math.sin(x * 3.07 + z * 2.71) * 0.028) * f;
   }
   return h > 0.5 ? h : 0.5;
 }
@@ -3537,11 +3550,28 @@ const RISS = [8, 28, 58];
 // Hälfte des Berges eine flache weisse Fläche ohne jede Form.
 const SCHATTEN = [34, 62, 108];
 
+/** Die Höhenzonen des Berges, von unten nach oben: feuchte Matten, Gras,
+    Geröll, kalter Fels, Firn, Gletschereis, Gipfelschnee. Der erste Wert
+    ist die Höhe (0 = Talboden, 1 = Gipfel), bei der die Zone gilt;
+    dazwischen wird übergeblendet. Die Grenzen laufen nicht waagrecht
+    durch den Berg – darum kümmert sich das Rauschen weiter unten. */
+const ZONEN = [
+  [0.00, [30,  56,  40]],   // feuchte Matten im Talgrund
+  [0.10, [44,  76,  48]],   // Gras an den Hängen
+  [0.19, [68,  70,  70]],   // Geröll und Schutt
+  [0.31, [40,  50,  68]],   // kalter Fels
+  [0.45, [138, 172, 203]],  // Firn, der alte Schnee
+  [0.60, [ 94, 162, 220]],  // Gletschereis
+  [0.78, [211, 229, 245]],  // Gipfelschnee
+  [1.40, [226, 240, 252]],
+];
+
 const klemm = (v) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
 
 // Woher das Licht kommt: tief von links hinten, wie kurz vor Sonnenaufgang.
 // Das gibt den Hängen Form, ohne dass der Nachthimmel unglaubwürdig wird.
 const SONNE_X = -0.52, SONNE_Y = 0.60, SONNE_Z = -0.61;
+const SONNE_A = Math.atan2(SONNE_Z, SONNE_X);   // wo sie am Horizont steht
 
 /* ---------- Der Weg nach oben ---------- */
 /** Weiche Stufe zwischen zwei Punkten. */
@@ -3577,7 +3607,17 @@ function kamera(p) {
   // Der Abstand zur Bergachse schrumpft: man kommt der Spitze näher.
   const r = (RADIUS * 1.18 - 24) * Math.pow(1 - p, 1.4) + 24;
   // Zickzack: dreieinhalb Kehren um den Berg herum, dazu eine Drehung.
-  const a = -2.2 + p * 1.35 + Math.sin(p * Math.PI * 3.5) * 0.62;
+  const frei = -2.2 + p * 1.35 + Math.sin(p * Math.PI * 3.5) * 0.62;
+  // Weiter oben läuft der Weg nicht mehr frei über den Hang, sondern durch
+  // die Rinne. Die Grate liegen dort, wo sin(a*6 + r*0.012) am größten ist;
+  // genau dazwischen, im Tiefsten, muss die Kamera bleiben. Sonst steht ihr
+  // auf halbem Weg eine Wand im Bild und man sieht nichts als eine Fläche.
+  // Der Zickzack bleibt – nur enger und schneller, zwischen den Wänden.
+  const n = Math.round((frei * 6 + r * 0.012 + Math.PI / 2) / (Math.PI * 2));
+  const rinne = (-Math.PI / 2 + 2 * Math.PI * n - r * 0.012) / 6
+              + Math.sin(p * Math.PI * 7.5) * 0.16;
+  const bindung = stufe(0.42, 0.70, p);
+  const a = frei + (rinne - frei) * bindung;
   const x = Math.cos(a) * r;
   const z = Math.sin(a) * r;
   // Der Blick wandert nur leicht: bei einem Bildwinkel von gut 30 Grad
@@ -3597,8 +3637,13 @@ function kamera(p) {
   // Oben braucht es die Hebung nicht mehr: dort fällt das Gelände von
   // selbst weg. Bliebe sie, schwebte die Kamera am Schluss über dem Gipfel
   // und blickte auf ihn herunter statt zu ihm hinauf.
-  const hebung = p < 0.55 ? 1 : p > 0.9 ? 0 : (0.9 - p) / 0.35;
-  const y = vor > unten ? unten + (vor - unten) * hebung : unten;
+  const hebung = p < 0.50 ? 1 : 1 - (p - 0.50) * 0.62;
+  let y = vor > unten ? unten + (vor - unten) * hebung : unten;
+  // Aber nie weit über dem Boden: sonst schwebt die Kamera am Schluss über
+  // dem Gipfel und blickt auf ihn herunter, statt zu ihm hinauf. Mit dem
+  // Deckel kommt sie über die nächste Kante und bleibt doch am Berg.
+  const deckel = unten + 13;
+  if (y > deckel) y = deckel;
   // Das Kreuz soll von 0,30 (ganz unten: man schaut steil hinauf) auf 0,38
   // der Bildhöhe wandern.
   const ziel = 0.30 + 0.08 * p;
@@ -3652,6 +3697,36 @@ function Renderer(klein) {
     }
     const horizont = kh * (0.5 + k.pitch);
 
+    // Dämmerung. Dort, wo die Sonne gleich aufgeht, liegt ein breiter,
+    // weicher Schein über dem Grat – mehr nicht. Gerechnet wird nur der
+    // Fleck selbst, nicht der ganze Himmel, sonst kostet er mehr als der
+    // Berg. Das Gelände wird danach darübergemalt und deckt ihn unten zu.
+    let dsa = SONNE_A - k.yaw;
+    while (dsa > Math.PI) dsa -= Math.PI * 2;
+    while (dsa < -Math.PI) dsa += Math.PI * 2;
+    if (dsa < 1.45 && dsa > -1.45) {
+      const sx = kw / 2 + (Math.tan(dsa) / TANH) * (kw / 2);
+      const rx = kw * 0.52, ry = kh * 0.20;
+      const y0 = Math.max(0, Math.round(horizont - ry));
+      const y1 = Math.min(kh - 1, Math.round(horizont + ry * 0.4));
+      const x0 = Math.max(0, Math.round(sx - rx));
+      const x1 = Math.min(kw - 1, Math.round(sx + rx));
+      for (let y = y0; y <= y1; y++) {
+        const hc = himmelRGB[y], z0 = y * kw;
+        const fy = (y - horizont) / ry;
+        for (let x = x0; x <= x1; x++) {
+          const fx = (x - sx) / rx;
+          let d = 1 - (fx * fx + fy * fy);
+          if (d <= 0) continue;
+          d *= d * 0.85;
+          buf[z0 + x] = (255 << 24)
+            | (klemm(hc[2] + 70 * d) << 16)
+            | (klemm(hc[1] + 66 * d) << 8)
+            | klemm(hc[0] + 96 * d);
+        }
+      }
+    }
+
     // Sterne
     for (let i = 0; i < sterne.length; i++) {
       const st = sterne[i];
@@ -3683,6 +3758,7 @@ function Renderer(klein) {
 
       let höchste = kh;
       let t = 1.0, schritt = 0.5, vorH = k.y;
+      let vorR = 0, vorG = 0, vorB = 0, hatVor = false;
       while (t < WEIT && höchste > 0) {
         // Liegt der Strahl an dieser Stelle schon über dem höchsten Punkt
         // der Landschaft, kann weiter hinten nichts mehr auftauchen.
@@ -3693,39 +3769,90 @@ function Renderer(klein) {
         const sy = horizont - ((h - k.y) / t) * PROJ;
         if (sy < höchste) {
           const hf = h / GIPFEL_Y;
-          let cr, cg, cb;
-          if (hf < 0.40) {
-            const f = hf / 0.40;
-            cr = FELS[0] + (EIS[0] - FELS[0]) * f;
-            cg = FELS[1] + (EIS[1] - FELS[1]) * f;
-            cb = FELS[2] + (EIS[2] - FELS[2]) * f;
-          } else {
-            const f = Math.min(1, (hf - 0.40) / 0.48);
-            cr = EIS[0] + (SCHNEE[0] - EIS[0]) * f;
-            cg = EIS[1] + (SCHNEE[1] - EIS[1]) * f;
-            cb = EIS[2] + (SCHNEE[2] - EIS[2]) * f;
-          }
-          // Licht. In der Nähe aus der echten Flächenneigung: zwei
-          // zusätzliche Höhenwerte ergeben die Normale, daraus der Winkel
-          // zur Sonne. Weiter weg genügt die Steigung entlang des Strahls –
+          // Licht und Neigung. In der Nähe aus der echten Flächennormale:
+          // zwei zusätzliche Höhenwerte ergeben sie, daraus der Winkel zur
+          // Sonne. Weiter weg genügt die Steigung entlang des Strahls –
           // dort ist ohnehin fast alles Dunst, und zwei weitere Rechnungen
-          // je Pixel wären auf einem Telefon zu viel.
-          let licht;
+          // je Pixel wären auf einem Telefon zu viel. Die Neigung wird auch
+          // für die Farbe gebraucht: an einer senkrechten Wand bleibt kein
+          // Schnee liegen, auch weit oben nicht.
+          let licht, neig, sonnig = 0;
           if (t < 95) {
             // Die Normale über eine längere Strecke messen: über zwei
             // Einheiten würde jede kleine Welle zu einem Krater.
-            const d = 5.5 + t * 0.07;
+            // Kurz messen, sonst verschwindet die feine Struktur wieder.
+            // Mit wachsender Entfernung länger: aus der Ferne wäre jede
+            // kleine Welle nur noch Flimmern.
+            const d = 2.2 + t * 0.075;
             const hx = höhe(wx + d, wz, fein) - h;
             const hz2 = höhe(wx, wz + d, fein) - h;
             const nl = Math.sqrt(hx * hx + d * d + hz2 * hz2);
             let dot = (-hx * SONNE_X + d * SONNE_Y - hz2 * SONNE_Z) / nl;
             if (dot < 0) dot = 0;
-            licht = 0.34 + 1.05 * dot;
-            if (licht > 1.0) licht = 1.0;
+            sonnig = dot;
+            // Dazu ein schwaches Licht von oben, aus dem ganzen Himmel.
+            // Ohne das bleibt jede beschattete Wand eine tote Fläche – mit
+            // ihm behält sie ihre Form, auch wenn die Sonne sie nicht
+            // trifft.
+            licht = 0.25 + 0.22 * (d / nl) + 1.00 * dot;
+            if (licht > 1.06) licht = 1.06;
+            neig = Math.sqrt(hx * hx + hz2 * hz2) / d;
           } else {
             let steil = (h - vorH) / schritt;
             if (steil > 1.1) steil = 1.1; else if (steil < -1.1) steil = -1.1;
-            licht = seite * (0.74 + steil * 0.46);
+            licht = seite * (0.78 + steil * 0.40);
+            neig = steil < 0 ? -steil : steil;
+          }
+          // Welche Zone? Die Höhe allein gäbe waagrechte Streifen quer über
+          // den Berg wie auf einer Landkarte. Darum kommt Rauschen auf die
+          // Grenze, und steile Flächen rutschen nach unten: eine Wand bleibt
+          // Fels, eine Mulde füllt sich mit Firn.
+          let zo = hf
+            + Math.sin(wx * 0.055 + Math.cos(wz * 0.041) * 2.4) * 0.062
+            + Math.sin(wz * 0.148 - wx * 0.093) * 0.034
+            + Math.sin(wx * 0.41 + wz * 0.33) * 0.013 * fein
+            - (neig > 0.50 ? (neig - 0.50) * 0.34 : 0);
+          // Nach unten begrenzt: eine senkrechte Wand soll Fels sein, auch
+          // wenn sie weit oben steht. Ohne diese Schranke zöge die Neigung
+          // die Wände bis ins Gras hinunter, und neben dem Gipfelkreuz
+          // stünde eine grüne Flanke.
+          const boden = hf * 0.42;
+          if (zo < boden) zo = boden;
+          let zi = 1;
+          while (zi < ZONEN.length - 1 && zo >= ZONEN[zi][0]) zi++;
+          const u0 = ZONEN[zi - 1], u1 = ZONEN[zi];
+          let f = (zo - u0[0]) / (u1[0] - u0[0]);
+          f = f < 0 ? 0 : f > 1 ? 1 : f;
+          f = f * f * (3 - 2 * f);
+          const a0 = u0[1], a1 = u1[1];
+          let cr = a0[0] + (a1[0] - a0[0]) * f;
+          let cg = a0[1] + (a1[1] - a0[1]) * f;
+          let cb = a0[2] + (a1[2] - a0[2]) * f;
+          // Schichtung im Fels. Waagrechte Bänder, die nur dort auffallen,
+          // wo die Wand steil genug steht – flach von oben gesehen gäbe es
+          // Ringe wie auf einer Zielscheibe.
+          if (fein > 0 && zo > 0.17 && zo < 0.44 && neig > 0.45) {
+            // Zwei Wellen mit krummem Verhältnis, sonst entsteht ein
+            // gleichmässiges Muster und die Wand sieht aus wie Kordstoff.
+            // Die Schichten liegen schräg im Berg, nicht waagrecht. Nur
+            // mit der Höhe gerechnet folgten sie den Höhenlinien, und der
+            // Hang sähe aus wie eine Wanderkarte.
+            const lage = h * 0.74 + wx * 0.26 + wz * 0.17;
+            const band = Math.sin(lage * 0.96 + Math.cos(wx * 0.021) * 2.1)
+                       + Math.sin(lage * 2.53 + wz * 0.03) * 0.42
+                       + Math.sin(wx * 0.19 - wz * 0.27) * 0.35;
+            const m = 1 + band * (neig > 1 ? 1 : neig) * 0.042 * fein;
+            cr *= m; cg *= m; cb *= m;
+          }
+          // Schnee und Firn sind nicht glatt: der Wind legt flache Rippen
+          // hinein. Ohne die wird die obere Hälfte des Berges eine Fläche
+          // wie aus Knetmasse – und genau daran erkennt man billige Bilder.
+          if (fein > 0 && zo > 0.42) {
+            const w = Math.sin(wx * 0.40 + wz * 0.26 + Math.cos(wz * 0.11) * 2.1)
+                    + Math.sin(wx * 0.13 - wz * 0.19) * 0.7
+                    + Math.sin(wx * 1.05 + wz * 0.88) * 0.25;
+            const m = 1 + w * 0.024 * fein;
+            cr *= m; cg *= m; cb *= m;
           }
           if (licht > 1.25) licht = 1.25; else if (licht < 0) licht = 0;
           if (licht < 1) {
@@ -3735,21 +3862,48 @@ function Renderer(klein) {
           } else {
             cr *= licht; cg *= licht; cb *= licht;
           }
+          // Die tiefe Sonne färbt, was sie voll trifft, ins Warme. Sehr
+          // sparsam – sonst brennt der Schnee zu einer weissen Fläche aus.
+          if (sonnig > 0.60) {
+            const w = (sonnig - 0.60) * 0.52;
+            cr += (255 - cr) * w * 0.20;
+            cg += (238 - cg) * w * 0.15;
+            cb += (204 - cb) * w * 0.05;
+          }
           // Gletscherspalte
-          const sp = fein > 0 ? spalte(wx, wz, hf) : 0;
+          const sp = fein > 0 && zo > 0.46 ? spalte(wx, wz, hf) : 0;
           if (sp > 0) {
-            const f = sp * 0.9 * fein;
-            cr += (RISS[0] - cr) * f; cg += (RISS[1] - cg) * f; cb += (RISS[2] - cb) * f;
+            const f2 = sp * 0.9 * fein;
+            cr += (RISS[0] - cr) * f2; cg += (RISS[1] - cg) * f2; cb += (RISS[2] - cb) * f2;
           }
           // Dunst in die Ferne
           const dunst = Math.pow(t / WEIT, 1.15) * 0.82;
           const hy = sy < 0 ? 0 : sy > kh - 1 ? kh - 1 : sy | 0;
           const hs = himmelRGB[hy];
           cr += (hs[0] - cr) * dunst; cg += (hs[1] - cg) * dunst; cb += (hs[2] - cb) * dunst;
-          const pix = (255 << 24) | (klemm(cb) << 16) | (klemm(cg) << 8) | klemm(cr);
+          // Zwischen zwei Proben des Strahls liegt ein Streifen. Ihn in
+          // einer einzigen Farbe zu füllen legt eine Treppenstufe quer
+          // über den Hang – das ist das, woran man ein billiges Bild
+          // sofort erkennt. Stattdessen von der Farbe der vorigen Probe
+          // zu dieser überblenden. Das kostet fast nichts, und die Stufen
+          // verschwinden, ohne dass der Strahl feiner tasten muss.
           const von = sy < 0 ? 0 : Math.round(sy);
-          for (let y = von; y < höchste; y++) buf[y * kw + i] = pix;
-          if (von < höchste) höchste = von;
+          if (von < höchste) {
+            const n = höchste - von;
+            if (n > 1 && hatVor) {
+              const dr = (vorR - cr) / n, dg = (vorG - cg) / n, db = (vorB - cb) / n;
+              let rr = cr, gg = cg, bb = cb;
+              for (let y = von; y < höchste; y++) {
+                buf[y * kw + i] = (255 << 24) | (klemm(bb) << 16) | (klemm(gg) << 8) | klemm(rr);
+                rr += dr; gg += dg; bb += db;
+              }
+            } else {
+              const pix = (255 << 24) | (klemm(cb) << 16) | (klemm(cg) << 8) | klemm(cr);
+              for (let y = von; y < höchste; y++) buf[y * kw + i] = pix;
+            }
+            höchste = von;
+            vorR = cr; vorG = cg; vorB = cb; hatVor = true;
+          }
         }
         vorH = h;
         t += schritt;
@@ -4106,6 +4260,7 @@ window.__app={parseEntry,splitEntries,parseLabel,wordsToDigits,num,
   aktuellesSchema:t=>aktuellesSchema(t),applyTheme,THEME_STD,PALETTE,
   weightClean,weightTage,weightTagEintraege,weightTagWert,weightWeeks,weightTrend,weightId,
   introSanitize,introDauer,INTRO_STD,introZeigen,introKamera:kamera,introTempo:tempo,
+  introRenderer:Renderer,introHoehe:höhe,introGipfelY:GIPFEL_Y,
   S:()=>S,setS:o=>{setState(sanitize(o));save();applyTheme();render();renderSearch()}};
 }
 </script>
