@@ -3433,8 +3433,19 @@ F('wipe').onclick=()=>{
 /* ---------- PWA ---------- */
 let swReg=null, installEvt=null;
 const swOk = location.protocol==='https:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+// Der Service Worker richtet sich ein, indem er die ganze App holt und
+// speichert. Das blockiert den Hauptfaden für ein paar Hundert Millisekunden.
+// Läuft gerade die Startanimation, wäre das mitten im Aufstieg ein Ruckler –
+// also wartet er, bis sie durch ist. `swJetzt` wird von `introWeg` gerufen.
+let swOffen=null;
+function swJetzt(){
+  if(!swOffen) return;
+  const f=swOffen; swOffen=null;
+  // Noch ein Bild Luft lassen, damit die App erst einmal dasteht.
+  setTimeout(f,80);
+}
 if('serviceWorker' in navigator && swOk){
-  window.addEventListener('load',()=>{
+  swOffen=()=>{
     navigator.serviceWorker.register('sw.js').then(r=>{
       swReg=r;
       r.addEventListener('updatefound',()=>{
@@ -3444,7 +3455,9 @@ if('serviceWorker' in navigator && swOk){
         });
       });
     }).catch(()=>{});
-  });
+  };
+  // Läuft keine Animation, geht es gleich nach dem Laden los.
+  window.addEventListener('load',()=>{ if(!introLaeuft) swJetzt() });
 }
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;F('instBtn').hidden=false});
 F('instBtn').onclick=async()=>{
@@ -4201,6 +4214,7 @@ function introWeg(){
   el.style.opacity='';
   document.documentElement.classList.remove('mitIntro');
   introLaeuft=null;
+  swJetzt();
 }
 /** Die Animation zeigen. `vorschau` ist der Knopf aus den Einstellungen: der
     läuft auch dann, wenn am Handy „Bewegung reduzieren“ eingeschaltet ist –
@@ -4234,13 +4248,6 @@ if(F('splash')){
 // dort, wo es noch vor dem ersten Bildaufbau geschieht. Hier wird sie nur noch
 // gestartet. Die App darunter ist zu diesem Zeitpunkt fertig aufgebaut und
 // sofort bedienbar, sobald die Decke weg ist.
-if(window.__intro){
-  const wunsch=introSanitize(window.__intro);
-  window.__intro=null;
-  if(!introZeigen(wunsch.art,wunsch.ton)) introWeg();
-} else {
-  introWeg();
-}
 // Dieselbe Reihenfolge wie die Knöpfe unten. Wer hier einen Bereich vergisst,
 // landet nach dem Neuladen wortlos wieder auf „Heute“.
 const VIEWS=['heute','vorrat','add','einkauf','gewicht','ziele'];
@@ -4251,6 +4258,16 @@ const fromHash=String(location.hash||'').replace('#','');
 if(VIEWS.includes(fromHash)) startView=fromHash;
 if(!VIEWS.includes(startView)) startView='heute';
 renderSearch();setView(startView);
+// Jetzt erst die Decke. Vorher wäre die Animation schon gelaufen, während
+// die App darunter noch gebaut wird – und genau das gäbe mitten im Aufstieg
+// einen Ruckler von einer Viertelsekunde.
+if(window.__intro){
+  const wunsch=introSanitize(window.__intro);
+  window.__intro=null;
+  if(!introZeigen(wunsch.art,wunsch.ton)) introWeg();
+} else {
+  introWeg();
+}
 window.addEventListener('hashchange',()=>{
   const v=String(location.hash||'').replace('#','');
   if(VIEWS.includes(v)&&v!==view) setView(v);
