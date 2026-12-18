@@ -148,6 +148,61 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.close();
   });
 
+  await t.test('Foto-Knöpfe bieten Kamera UND Galerie an (kein capture)', async () => {
+    const { ctx, page } = await open();
+    for (const id of ['fLabel', 'fBar']) {
+      assert.equal(await page.getAttribute('#' + id, 'capture'), null, `#${id} darf nicht nur die Kamera öffnen`);
+      assert.match(await page.getAttribute('#' + id, 'accept'), /image/);
+    }
+    await ctx.close();
+  });
+
+  await t.test('Teilen: ein nicht angekommenes Bild meldet sich, ohne Startanimation', async () => {
+    // Bewusst OHNE den Intro-Merker: mit ?geteilt= darf kein Berg kommen.
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: 'de-AT', serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    watch(page);
+    await page.route('**://fonts.googleapis.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+    await page.route('**://fonts.gstatic.com/**', (r) => r.abort());
+    await page.goto(url + '?geteilt=0', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.__app);
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('mitIntro')), false, 'keine Animation');
+    await page.waitForFunction(() => /nicht angekommen/.test(document.getElementById('toast').textContent));
+    assert.equal(await page.evaluate(() => location.search), '', 'der Hinweis in der Adresse ist weg');
+    await ctx.close();
+  });
+
+  await t.test('Teilen: geteiltes Bild mit Barcode öffnet das Produkt', async () => {
+    const { ctx, page } = await open();
+    await page.route('**://world.openfoodfacts.org/api/v2/product/**', (route) => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ status: 1, product: {
+        product_name_de: 'Skyr', brands: 'Testmarke', quantity: '450 g', product_quantity: 450, product_quantity_unit: 'g',
+        nutriments: { 'energy-kcal_100g': 63, proteins_100g: 11, carbohydrates_100g: 4, sugars_100g: 4, fat_100g: 0.2, fiber_100g: 0 },
+      } }),
+    }));
+    // Nachgestellter BarcodeDetector (den hat dieses Chromium nicht).
+    await ctx.addInitScript(() => {
+      window.BarcodeDetector = class { async detect() { return [{ rawValue: '9001234567890' }] } };
+    });
+    // So legt der Service Worker das geteilte Bild ab.
+    await page.evaluate(async () => {
+      const cv = document.createElement('canvas'); cv.width = 40; cv.height = 20;
+      cv.getContext('2d').fillRect(0, 0, 40, 20);
+      const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+      const c = await caches.open('basislager-teilen');
+      await c.put('geteiltes-bild', new Response(blob, { headers: { 'Content-Type': 'image/png' } }));
+    });
+    await page.goto(url + '?geteilt=1', { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#ed[open]');
+    assert.equal(await page.inputValue('#fName'), 'Testmarke Skyr');
+    assert.equal(await page.inputValue('#nProt'), '11');
+    assert.equal(await page.evaluate(() => location.search), '');
+    assert.equal(await page.evaluate(async () => !!(await (await caches.open('basislager-teilen')).match('geteiltes-bild'))), false,
+      'das Bild bleibt nicht liegen');
+    await ctx.close();
+  });
+
   await t.test('Barcode-Suche mit nachgestellter Antwort', async () => {
     const { ctx, page } = await open();
     await page.route('**://world.openfoodfacts.org/api/v2/product/**', (route) => route.fulfill({
@@ -351,6 +406,21 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
       const c = await caches.open(shell);
       return !!(await c.match(location.href)) && !!(await c.match('index.html'));
     }, 'Service Worker aktiv und App gespeichert');
+
+    // Teilen an die App: Android schickt das Bild als POST an ./teilen.
+    const geteilt = await page.evaluate(async () => {
+      const fd = new FormData();
+      fd.append('bild', new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }), 'x.png');
+      const r = await fetch('./teilen', { method: 'POST', body: fd });
+      const c = await caches.open('basislager-teilen');
+      const b = await c.match('geteiltes-bild');
+      const n = b ? (await b.arrayBuffer()).byteLength : -1;
+      await c.delete('geteiltes-bild');
+      return { url: r.url, n, typ: b && b.headers.get('Content-Type') };
+    });
+    assert.match(geteilt.url, /\?geteilt=1$/, 'weiter zur App mit Hinweis');
+    assert.equal(geteilt.n, 4, 'das Bild liegt für die App bereit');
+    assert.equal(geteilt.typ, 'image/png');
 
     // etwas eintragen, damit wir sehen, dass die Daten die Trennung überleben
     await page.evaluate(() => {

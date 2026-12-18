@@ -24,6 +24,9 @@
 const VERSION = 'v11';
 const SHELL = 'basislager-shell-' + VERSION;
 const LIBS = 'basislager-libs-v3';
+// Hier liegt ein Bild nur so lange, bis die Seite es abgeholt hat. Eigener,
+// fester Name, damit das Aufräumen beim Aktivieren es nicht wegwirft.
+const TEILEN = 'basislager-teilen';
 
 // Dateien der App. Relativ, damit es auch in einem Unterordner läuft
 // (z. B. benutzername.github.io/repo/).
@@ -59,7 +62,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k !== SHELL && k !== LIBS).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k !== SHELL && k !== LIBS && k !== TEILEN).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -93,8 +96,31 @@ async function cacheFirst(req, cacheName) {
   return res;
 }
 
+/** Ein Bild, das über „Teilen“ ankommt: ablegen, dann die App öffnen. Die
+    Seite holt es dort ab. Läuft etwas schief, öffnet sich die App trotzdem –
+    mit dem Hinweis, dass nichts angekommen ist. */
+async function teilenAnnehmen(req) {
+  let ok = false;
+  try {
+    const form = await req.formData();
+    const datei = form.get('bild');
+    if (datei && typeof datei !== 'string' && datei.size > 0) {
+      const cache = await caches.open(TEILEN);
+      await cache.put('geteiltes-bild', new Response(datei, { headers: { 'Content-Type': datei.type || 'image/jpeg' } }));
+      ok = true;
+    }
+  } catch (err) { ok = false; }
+  return Response.redirect('./?geteilt=' + (ok ? '1' : '0'), 303);
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if (req.method === 'POST') {
+    try {
+      if (new URL(req.url).pathname.endsWith('/teilen')) { e.respondWith(teilenAnnehmen(req)); }
+    } catch (err) { /* keine Adresse, nicht unsere Sache */ }
+    return;
+  }
   if (req.method !== 'GET') return;
 
   let url;
