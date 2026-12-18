@@ -4452,93 +4452,144 @@ void main(){
 function musik(ctx, lang) {
   const t0 = ctx.currentTime + 0.03;
   const aus = ctx.createGain();
-  aus.gain.value = 0.38;
+  aus.gain.value = 0.34;
   aus.connect(ctx.destination);
 
-  // Nachhall aus selbst erzeugtem Rauschen – gibt dem Ganzen Weite.
+  // Nachhall aus selbst erzeugtem Rauschen – gibt dem Ganzen die Weite
+  // eines Tals. Ohne ihn klingt jeder Ton wie aus einem Karton.
   let hall = null;
   try {
-    const n = Math.floor(ctx.sampleRate * 1.5);
+    const n = Math.floor(ctx.sampleRate * 2.2);
     const b = ctx.createBuffer(2, n, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const d = b.getChannelData(ch);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8);
+      for (let i = 0; i < n; i++) {
+        const f = 1 - i / n;
+        d[i] = (Math.random() * 2 - 1) * f * f * f * (i < n * 0.02 ? i / (n * 0.02) : 1);
+      }
     }
     hall = ctx.createConvolver();
     hall.buffer = b;
     const hg = ctx.createGain();
-    hg.gain.value = 0.5;
+    hg.gain.value = 0.55;
     hall.connect(hg); hg.connect(aus);
-  } catch (e) { hall = null; }
+  } catch (e) { hall = null }
 
-  const stimme = (typ, f, start, dauer, pegel, glide) => {
+  /** Ein Ton. Weicher Einsatz, langes Ausklingen – kein Rechteck, das
+      knackt. `rein` ist die Anschlagzeit: kurz klingt nach Anschlag,
+      lang nach Streichen. */
+  const ton = (typ, f, start, dauer, pegel, rein, bend) => {
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.type = typ;
-    o.frequency.setValueAtTime(f, t0 + start);
-    if (glide) o.frequency.exponentialRampToValueAtTime(glide, t0 + start + dauer * 0.9);
+    o.frequency.setValueAtTime(bend ? f * bend : f, t0 + start);
+    if (bend) o.frequency.exponentialRampToValueAtTime(f, t0 + start + 0.09);
+    const an = Math.min(rein, dauer * 0.4);
     g.gain.setValueAtTime(0.0001, t0 + start);
-    g.gain.exponentialRampToValueAtTime(pegel, t0 + start + Math.min(0.07, dauer * 0.25));
+    g.gain.exponentialRampToValueAtTime(pegel, t0 + start + an);
+    g.gain.setValueAtTime(pegel, t0 + start + Math.min(dauer * 0.55, an + 0.05));
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + dauer);
     o.connect(g); g.connect(aus);
     if (hall) g.connect(hall);
     o.start(t0 + start); o.stop(t0 + start + dauer + 0.05);
   };
 
-  const pauke = (start, pegel) => {
-    stimme('sine', 126, start, 0.5, pegel, 44);
+  /** Ein Horn: Grundton und Oktave, leicht verstimmt übereinander. Das
+      klingt nach Blech statt nach Synthesizer – eine einzelne Sägezahn-
+      welle klingt immer nach Spielzeug. */
+  const horn = (f, start, dauer, pegel) => {
+    ton('triangle', f, start, dauer, pegel, 0.055, 0.988);
+    ton('triangle', f * 2.002, start, dauer * 0.85, pegel * 0.30, 0.07, 0.99);
+    ton('sawtooth', f, start, dauer * 0.55, pegel * 0.14, 0.04, 0.985);
+  };
+  /** Ein getragener Flächenton. */
+  const flaeche = (f, start, dauer, pegel) => {
+    ton('triangle', f, start, dauer, pegel, 0.30, null);
+    ton('triangle', f * 1.0009, start, dauer, pegel * 0.8, 0.34, null);
+  };
+  /** Rauschen durch ein Filter – Wind, und der Anschlag der Pauke. */
+  const rauschen = (start, dauer, pegel, hz, q) => {
     try {
-      const n = Math.floor(ctx.sampleRate * 0.07);
+      const n = Math.max(1, Math.floor(ctx.sampleRate * dauer));
       const b = ctx.createBuffer(1, n, ctx.sampleRate);
       const d = b.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
-      const s = ctx.createBufferSource(); s.buffer = b;
-      const g = ctx.createGain(); g.gain.value = pegel * 0.45;
-      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1600;
-      s.connect(f); f.connect(g); g.connect(aus);
-      s.start(t0 + start);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const sq = ctx.createBufferSource(); sq.buffer = b;
+      const f = ctx.createBiquadFilter();
+      f.type = q ? 'bandpass' : 'lowpass';
+      f.frequency.value = hz; if (q) f.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0 + start);
+      g.gain.exponentialRampToValueAtTime(pegel, t0 + start + dauer * 0.25);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + dauer);
+      sq.connect(f); f.connect(g); g.connect(aus);
+      if (hall) g.connect(hall);
+      sq.start(t0 + start); sq.stop(t0 + start + dauer);
     } catch (e) {}
   };
-
-  // D-Moll nach D-Dur: unten ernst, am Gipfel hell.
-  const N = { d2: 73.42, a2: 110.00, d3: 146.83, f3: 174.61, g3: 196.00,
-              a3: 220.00, c4: 261.63, d4: 293.66, e4: 329.63,
-              fis4: 369.99, a4: 440.00, d5: 587.33, fis5: 739.99, a5: 880.00 };
-  const pad = (f, start, dauer, pegel) => {
-    stimme('triangle', f, start, dauer, pegel, null);
-    stimme('triangle', f * 1.0007, start, dauer, pegel * 0.85, null);
+  const pauke = (start, pegel) => {
+    ton('sine', 48, start, 0.85, pegel, 0.006, 2.7);
+    rauschen(start, 0.09, pegel * 0.34, 1300, 0);
   };
 
+  // D-Moll am Fuß, D-Dur am Gipfel: unten ernst, oben hell.
+  const N = { d2: 73.42, a2: 110.00, d3: 146.83, f3: 174.61, g3: 196.00,
+              a3: 220.00, b3: 233.08, c4: 261.63, d4: 293.66, e4: 329.63,
+              f4: 349.23, fis4: 369.99, g4: 392.00, a4: 440.00,
+              d5: 587.33, fis5: 739.99, a5: 880.00 };
+
   if (lang) {
-    pauke(0.00, 0.85);
-    pad(N.d2, 0.00, 3.2, 0.16);
-    pad(N.a2, 0.12, 3.0, 0.10);
-    const melodie = [
-      [0.16, N.d3, 0.40], [0.52, N.f3, 0.32], [0.80, N.a3, 0.46],
-      [1.26, N.g3, 0.28], [1.52, N.a3, 0.32], [1.82, N.c4, 0.48],
-      [2.26, N.d4, 0.32], [2.54, N.e4, 0.28], [2.80, N.fis4, 0.42],
+    // Der Anlauf ist ruhig – genau wie die Bewegung, die erst anzieht.
+    rauschen(0.00, 2.9, 0.045, 760, 0.8);           // Wind am Hang
+    flaeche(N.d2, 0.00, 3.3, 0.16);
+    flaeche(N.a2, 0.25, 3.1, 0.10);
+    // Der Weg nimmt Fahrt auf: die Schritte rücken zusammen.
+    pauke(0.42, 0.42);
+    pauke(1.10, 0.48);
+    pauke(1.62, 0.54);
+    pauke(2.02, 0.58);
+    pauke(2.34, 0.62);
+    pauke(2.62, 0.66);
+    pauke(2.84, 0.70);
+    // Die Linie steigt, zuerst in langen, dann in kurzen Schritten –
+    // so wie der Lauf ab der Mitte schneller wird.
+    const linie = [
+      [0.42, N.d3, 0.60], [1.02, N.f3, 0.52], [1.54, N.a3, 0.56],
+      [2.02, N.c4, 0.34], [2.34, N.d4, 0.30], [2.62, N.e4, 0.26],
+      [2.82, N.g4, 0.24],
     ];
-    for (let i = 0; i < melodie.length; i++) {
-      stimme('sawtooth', melodie[i][1], melodie[i][0], melodie[i][2], 0.12, null);
-    }
-    pauke(1.26, 0.55);
-    pauke(2.26, 0.62);
-    pauke(2.95, 0.95);
-    const akkord = [N.d4, N.fis4, N.a4, N.d5];
-    for (let i = 0; i < akkord.length; i++) pad(akkord[i], 2.95, 1.4, 0.11);
-    stimme('sine', N.fis5, 3.00, 1.2, 0.08, null);
-    stimme('sine', N.a5, 3.06, 1.1, 0.06, null);
+    for (let i = 0; i < linie.length; i++) horn(linie[i][1], linie[i][0], linie[i][2], 0.115);
+    flaeche(N.f3, 1.02, 2.0, 0.055);
+    flaeche(N.a3, 1.54, 1.5, 0.050);
+
+    // Der Gipfel: hier hellt auch das Bild auf. Ein Schlag, ein offener
+    // D-Dur-Akkord, darüber ein Schimmern – und das klingt in die App
+    // hinein aus, statt abgeschnitten zu werden.
+    pauke(3.02, 1.00);
+    rauschen(3.02, 0.55, 0.075, 2600, 0);
+    const akkord = [N.d3, N.a3, N.d4, N.fis4, N.a4];
+    for (let i = 0; i < akkord.length; i++) flaeche(akkord[i], 3.02, 1.7, 0.095);
+    horn(N.d5, 3.02, 1.3, 0.085);
+    ton('sine', N.fis5, 3.10, 1.2, 0.055, 0.18, null);
+    ton('sine', N.a5, 3.18, 1.1, 0.040, 0.20, null);
   } else {
-    pauke(0.00, 0.8);
-    pad(N.d2, 0.00, 1.5, 0.15);
-    stimme('sawtooth', N.d3, 0.06, 0.24, 0.12, null);
-    stimme('sawtooth', N.a3, 0.30, 0.24, 0.12, null);
-    stimme('sawtooth', N.d4, 0.52, 0.28, 0.12, null);
-    pauke(0.84, 0.9);
-    const akkord = [N.d4, N.fis4, N.a4, N.d5];
-    for (let i = 0; i < akkord.length; i++) pad(akkord[i], 0.84, 1.1, 0.11);
-    stimme('sine', N.fis5, 0.90, 0.9, 0.07, null);
+    // Die kurze Fassung setzt dort ein, wo der Aufstieg schon steil ist.
+    rauschen(0.00, 1.0, 0.045, 900, 0.8);
+    flaeche(N.d2, 0.00, 1.7, 0.15);
+    pauke(0.00, 0.55);
+    pauke(0.38, 0.62);
+    pauke(0.66, 0.70);
+    horn(N.a3, 0.02, 0.34, 0.115);
+    horn(N.c4, 0.38, 0.26, 0.115);
+    horn(N.e4, 0.62, 0.24, 0.115);
+    pauke(0.90, 1.00);
+    rauschen(0.90, 0.5, 0.07, 2600, 0);
+    const akkord = [N.d3, N.a3, N.d4, N.fis4, N.a4];
+    for (let i = 0; i < akkord.length; i++) flaeche(akkord[i], 0.90, 1.5, 0.095);
+    horn(N.d5, 0.90, 1.1, 0.080);
+    ton('sine', N.fis5, 0.98, 1.0, 0.050, 0.18, null);
   }
+  return aus;
 }
 
 /* ---------- Ablauf ---------- */
@@ -4555,7 +4606,7 @@ function introSpielen(huelle, o) {
 
   const gross = huelle.querySelector('canvas');
   const titel = huelle.querySelector('.introTitel');
-  let tot = false, raf = 0, actx = null, glr = null;
+  let tot = false, raf = 0, actx = null, glr = null, musikAus = null, letztesU = 0;
 
   const jetzt = () => (window.performance && performance.now ? performance.now() : Date.now());
 
@@ -4564,8 +4615,21 @@ function introSpielen(huelle, o) {
     tot = true;
     if (raf) cancelAnimationFrame(raf);
     if (glr) { try { glr.frei() } catch (e) {} glr = null; }
-    if (actx) { try { actx.close() } catch (e) {} }
-    actx = null;
+    if (actx) {
+      // Nicht einfach abschalten: der Schlussakkord soll in die App
+      // hinein ausklingen. Wer überspringt, hört ihn kurz verlöschen.
+      const c = actx; actx = null;
+      const ruhig = letztesU > 0.80 ? 1.15 : 0.26;
+      try {
+        if (musikAus) {
+          musikAus.gain.cancelScheduledValues(c.currentTime);
+          musikAus.gain.setValueAtTime(musikAus.gain.value, c.currentTime);
+          musikAus.gain.linearRampToValueAtTime(0.0001, c.currentTime + ruhig);
+        }
+        setTimeout(() => { try { c.close() } catch (e) {} }, ruhig * 1000 + 150);
+      } catch (e) { try { c.close() } catch (e2) {} }
+    }
+    musikAus = null;
     if (typeof o.fertig === 'function') o.fertig();
   }
   if (!gross) { ende(); return ende }
@@ -4624,7 +4688,7 @@ function introSpielen(huelle, o) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
         actx = new AC();
-        const losgehen = () => { try { musik(actx, lang) } catch (e) {} };
+        const losgehen = () => { try { musikAus = musik(actx, lang) } catch (e) {} };
         if (actx.state === 'running') losgehen();
         else if (actx.resume) {
           // Ohne Fingertipp darf eine Seite im Browser nicht tönen. Eine
@@ -4646,6 +4710,7 @@ function introSpielen(huelle, o) {
     try {
       const nun = jetzt();
       const u = Math.min(1, (nun - t0) / DAUER);
+      letztesU = u;
       const p = VON + (1 - VON) * tempo(u);
       const k = kamera(p > 0.995 ? 0.995 : p);
       // Zum Schluss aufhellen und wegblenden
