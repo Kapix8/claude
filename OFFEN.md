@@ -206,36 +206,39 @@ einen neuen Abschnitt 9 für den Aufstieg.
 
 ---
 
-## Nächste Runde (v12): Plan, Stand 18.12.2026
+## Nächste Runde (v12): Plan, entschieden am 18.12.2026
 
-Wunsch des Nutzers (sinngemäß): Monatskalender mit Zielerreichung, Kosten-
-Durchschnitte, Galerie/Teilen für Barcode und Nährwerttabelle, Farben nur
-nach Bestätigung, Ring mit Kalorien zuerst (wischbar), Designvorschläge.
-Die Fragen dazu blieben unbeantwortet; es gelten bis zur Korrektur diese
-**Annahmen**:
+Wunsch des Nutzers: Monatskalender mit Zielerreichung, Kosten-Durchschnitte,
+Teilen/Galerie für Barcode und Nährwerttabelle, Farben nur nach Bestätigung,
+Ring mit Kalorien (nicht wischbar), dezente Designverbesserungen.
 
-- Toleranz ±5 % „sehr genau“, ±10 % „ungefähr“ (2 % wären bei 2600 kcal
-  nur ±52 kcal), später einstellbar.
-- Cut/Bulk: ein Schalter in den Einstellungen, gilt ab sofort.
-- Regeln. Cut: Kalorien ≤ Ziel, Kohlenhydrate ≤ Ziel, Eiweiß ≥ Ziel,
-  Zucker < Ziel. Bulk: Kalorien ≥ Ziel, Eiweiß ≥ Ziel, Fett im Ziel,
-  Zucker < Ziel. Tagesfarbe = schlechtester zählender Wert.
-- Tage ohne Eintrag: grau („nichts eingetragen“), nicht als verfehlt.
-- Teilen: automatisch erkennen (erst Barcode, dann Tabelle).
+### Entschieden (wörtlich vom Nutzer, nicht mehr fragen)
 
-### Schritte (je ein Commit, je Tests grün, `KEY` bleibt unverändert)
+- **Toleranz:** ±5 % sehr genau, ±10 % ungefähr, sonst nicht erreicht.
+- **Cut/Bulk:** Standard für die ganze Zeit, dazu Zeiträume mit Start- und
+  Enddatum (Monate oder Wochen), die den Standard überschreiben.
+- **Cut zählt:** Kalorien als Band ±5/±10 um das Ziel (zu wenig ist auch
+  nicht erreicht), Kohlenhydrate höchstens Ziel, Eiweiß mindestens Ziel,
+  Zucker höchstens Ziel. Fett zählt nicht. Alle gleich gewichtet.
+- **Bulk zählt:** Kalorien, Eiweiß, Kohlenhydrate, Fett mindestens Ziel,
+  Zucker höchstens Ziel.
+- „Mindestens“: ≥95 % sehr genau, ≥90 % ungefähr. „Höchstens“: ≤105 % sehr
+  genau, ≤110 % ungefähr. Drüber bzw. drunter ist kein Fehler im Sinne der
+  Richtung.
+- **Anzeige:** Gesamtfarbe = schlechtester Wert, dazu je Wert ein Punkt.
+  Vier Zustände: sehr genau, ungefähr, nicht erreicht, nichts eingetragen
+  (grau, neutral).
+- **Jeder Tag merkt sich sein Ziel und seinen Modus** (Ziele ändern alte
+  Farben nicht).
+- **Teilen:** Share Target, automatisch erkennen (Barcode, sonst Tabelle).
+  App einmal neu installieren.
+- **Ring:** nicht wischbar; Kreis = Kalorien, kleiner Balken = Eiweiß.
+- **Design:** Tagesabschluss-Satz, Serien, Jahresüberblick, dazu *sehr*
+  dezent mehr Charakter bei Schrift und leeren Seiten. Nicht übertreiben.
 
-1. **Ring**: Seite 1 Kalorien, Seite 2 Eiweiß, wischbar, mit Punkten.
-2. **Farben**: Knopf „Farben bearbeiten“ öffnet ein Popup statt
-   offener Regler in den Einstellungen.
-3. **Foto-Knöpfe**: `capture` entfernen, damit Android Kamera *oder*
-   Galerie anbietet (heute öffnen beide nur die Kamera). Dann Share
-   Target: `share_target` im Manifest, Service Worker nimmt das Bild an,
-   Erkennung Barcode → Tabelle. App einmal neu installieren nötig.
-4. **Modus + Regeln**: Cut/Bulk, Toleranz, Auswertung als reine
-   Funktion im `@core`-Block (mit Tests).
-5. **Monatsblatt**: Fenster über „Diese Woche“, Monate wischbar, je Tag
-   ein Feld in 4 Zuständen, darunter Essenskosten des Tages.
-6. **Kosten**: Durchschnitt je Tag/Woche/Monat/Jahr, umschaltbar.
-7. **Politur**: Designvorschläge (Typografie, Ruhe, Wortwahl), Doku,
-   v12, ZIP.
+### Schritte (je ein Commit, Tests grün, `KEY` bleibt unverändert)
+
+1. Ring tauschen. 2. Farben-Popup. 3. Foto-Knöpfe ohne `capture`, dann
+Share Target. 4. Modus, Zeiträume, Auswertung als reine Funktion im
+`@core`-Block mit Tests. 5. Monatsblatt. 6. Kosten-Durchschnitte.
+7. Tagesabschluss, Serien, Jahresüberblick, Feinschliff, Doku, v12, ZIP.
