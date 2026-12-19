@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Base Camp</title>
-<meta name="description" content="Vorrat, Nährwerte und Wochen-Protein planen. Barcode scannen, Nährwert-Foto lesen, per Sprache eintragen, Preis-Richtwerte für Vorarlberg und Kaufland.">
+<meta name="description" content="Vorrat, Nährwerte und Wochen-Protein planen. Barcode scannen, Barcode oder Nährwerte aus einem Foto lesen, per Sprache eintragen, Preis-Richtwerte für Vorarlberg und Kaufland.">
 <meta name="theme-color" content="#004225">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192-v2.png" sizes="192x192" type="image/png">
@@ -179,6 +179,10 @@ textarea{min-height:88px;resize:vertical}
 .big-actions button{flex-direction:column;min-height:96px;font-size:15px;text-align:center;background:var(--card);border:0}
 .big-actions button svg{width:30px;height:30px;stroke:var(--acc-t)}
 .big-actions button small{display:block;font-size:12px;color:var(--mute);font-weight:400;margin-top:2px}
+/* Drei Knöpfe: die zwei mit der Kamera oben nebeneinander, „Selbst
+   eintragen“ als flache Zeile über die ganze Breite darunter. */
+.big-actions #aManual{grid-column:1/-1;flex-direction:row;min-height:56px}
+.big-actions #aManual svg{width:24px;height:24px}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 /* Sechs statt fünf: auf 412 px bleiben 68 px je Knopf, auf 320 px noch 53.
    Darum 11 px Schrift und kein Umbruch – „Einkauf“ ist das längste Wort. */
@@ -564,15 +568,16 @@ html.mitIntro #splash{display:block;animation:splashNotbremse 7s forwards}
     <div class="chips" id="recent"></div>
   </div>
   <div class="big-actions">
-    <button id="aScan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>Barcode scannen</button>
-    <button id="aLabel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z"/><circle cx="12" cy="13" r="4"/></svg>Nährwert-Foto<small>liest die Tabelle</small></button>
-    <button id="aBarPhoto"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9v6M10 9v6M14 9v6M17 9v6"/></svg>Barcode aus Foto<small>liest nur die Nummer</small></button>
+    <button id="aScan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>Barcode scannen<small>live mit der Kamera</small></button>
+    <button id="aFoto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z"/><circle cx="12" cy="13" r="4"/></svg>Foto lesen<small>Barcode oder Nährwerttabelle</small></button>
     <button id="aManual"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Selbst eintragen</button>
   </div>
   <!-- Bewusst ohne capture: so fragt Android, ob die Kamera oder die Galerie
-       gemeint ist. Mit capture öffnete sich immer nur die Kamera. -->
+       gemeint ist. Mit capture öffnete sich immer nur die Kamera.
+       fFoto ist der eine Foto-Knopf (erkennt selbst, was drauf ist),
+       fLabel gehört zum Knopf „Werte aus Foto lesen“ im Produkt. -->
+  <input type="file" id="fFoto" accept="image/*" hidden>
   <input type="file" id="fLabel" accept="image/*" hidden>
-  <input type="file" id="fBar" accept="image/*" hidden>
 
   <div class="card" id="scanCard" hidden style="margin-top:12px">
     <div class="scanbox"><video id="vid" playsinline muted autoplay></video></div>
@@ -2266,7 +2271,12 @@ const srcW = b=>b.videoWidth||b.naturalWidth||b.width||0;
 const srcH = b=>b.videoHeight||b.naturalHeight||b.height||0;
 
 /* ---------- Open Food Facts ---------- */
-async function lookupBarcode(code){
+/** Barcode in Open Food Facts nachschlagen und das Produkt öffnen.
+    `bild` ist das Foto, auf dem der Barcode gefunden wurde (falls es eines
+    gibt). Kennt die Datenbank das Produkt nicht, hat sie keine Nährwerte
+    dazu oder ist kein Netz da, wird auf demselben Foto die Nährwerttabelle
+    gelesen – oft ist sie ja mit drauf. */
+async function lookupBarcode(code,bild){
   code=String(code||'').replace(/\D/g,'');
   if(code.length<8){toast('Ungültige Barcode-Nummer');return}
   if(S.products[code]){openEditor(productToItem(S.products[code],code),'Barcode '+code+' (schon einmal gescannt)');return}
@@ -2279,6 +2289,9 @@ async function lookupBarcode(code){
     const j=await r.json();
     busy(false);
     if(j.status!==1||!j.product){
+      if(bild) return ausTabelle(bild,{name:'',barcode:code},
+        'Barcode '+code+' ist nicht in der Datenbank. Die Werte stammen aus der Nährwerttabelle auf dem Foto, bitte prüfen.',
+        'Barcode '+code+' ist nicht in der Datenbank.');
       openEditor({name:'',barcode:code},'Barcode '+code+' ist nicht in der Datenbank.');
       return;
     }
@@ -2297,13 +2310,30 @@ async function lookupBarcode(code){
       const pe=parseEntry(String(p.quantity));
       prod.qty=pe.qty; prod.unit=pe.unit==='stk'?'g':pe.unit;
     }
+    // Die Datenbank kennt das Produkt, aber ohne Nährwerte: Name und Packung
+    // von dort, die Werte vom Foto.
+    const ohneWerte=!(prod.n.kcal>0||prod.n.prot>0||prod.n.carb>0||prod.n.fat>0);
+    if(ohneWerte&&bild) return ausTabelle(bild,productToItem(prod,code),
+      'Name aus Open Food Facts, Nährwerte aus der Tabelle auf dem Foto. Bitte prüfen.',
+      'Gefunden über Barcode '+code+' (Open Food Facts), aber ohne Nährwerte.');
     S.products[code]=prod;save();
     openEditor(productToItem(prod,code),'Gefunden über Barcode '+code+' (Open Food Facts)');
   }catch(e){
     clearTimeout(to);busy(false);
     const aborted=e&&e.name==='AbortError';
+    if(bild&&!aborted) return ausTabelle(bild,{name:'',barcode:code},
+      'Keine Verbindung zur Datenbank. Die Werte stammen aus der Nährwerttabelle auf dem Foto, bitte prüfen.',
+      'Keine Verbindung zur Datenbank. Werte bitte eintragen.');
     openEditor({name:'',barcode:code},aborted?'Suche abgebrochen. Trag die Werte selbst ein.':'Keine Verbindung zur Datenbank. Werte bitte eintragen oder ein Foto der Nährwerte nehmen.');
   }
+}
+/** Nährwerttabelle vom Foto lesen und mit dem zusammenlegen, was schon
+    bekannt ist (Barcode, vielleicht Name und Packung). */
+async function ausTabelle(bild,basis,hinweisMit,hinweisOhne){
+  toast('Ich lese die Nährwerttabelle auf dem Foto …');
+  const n=await readLabel(bild);
+  if(n) openEditor({...basis,n:{...(basis.n||{}),...n}},hinweisMit);
+  else openEditor(basis,hinweisOhne);
 }
 function productToItem(p,code){
   const name=produktName(p.brand,p.name,code);
@@ -2369,8 +2399,8 @@ async function startScan(){
   const card=F('scanCard'),v=F('vid');
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){
     toast(location.protocol==='https:'||location.hostname==='localhost'
-      ? 'Dieser Browser kann die Kamera nicht live lesen. Nimm „Barcode aus Foto“.'
-      : 'Live-Kamera braucht HTTPS. Nimm „Barcode aus Foto“ oder tipp die Nummer ein.');
+      ? 'Dieser Browser kann die Kamera nicht live lesen. Nimm „Foto lesen“.'
+      : 'Live-Kamera braucht HTTPS. Nimm „Foto lesen“ oder tipp die Nummer ein.');
     return;
   }
   card.hidden=false;F('scanMsg').textContent='Kamera wird gestartet …';
@@ -2401,7 +2431,7 @@ async function startScan(){
               if(++nativeFehler>=3){
                 native=null;
                 try{await loadScript(ZXING)}
-                catch(e2){stopScan();toast('Live-Scan geht hier nicht. Nimm „Barcode aus Foto“.');return}
+                catch(e2){stopScan();toast('Live-Scan geht hier nicht. Nimm „Foto lesen“.');return}
               }
             }
           }else{
@@ -2418,8 +2448,8 @@ async function startScan(){
   }catch(e){
     stopScan();
     toast(e&&e.name==='NotAllowedError'
-      ? 'Kamera nicht erlaubt. Nimm „Barcode aus Foto“.'
-      : 'Live-Scan geht hier nicht. Nimm „Barcode aus Foto“ oder tipp die Nummer ein.');
+      ? 'Kamera nicht erlaubt. Nimm „Foto lesen“.'
+      : 'Live-Scan geht hier nicht. Nimm „Foto lesen“ oder tipp die Nummer ein.');
   }
 }
 function stopScan(){
@@ -2447,20 +2477,23 @@ async function findeBarcode(file){
   }
   return code;
 }
-async function barcodeFromPhoto(file){
-  busy(true,'Lese Barcode …');
-  try{
-    const code=await findeBarcode(file);
-    busy(false);
-    if(code) lookupBarcode(code);
-    else toast('Kein Barcode erkannt. Näher ran, gerade halten, gutes Licht.');
-  }catch(e){
-    busy(false);
-    toast('Barcode-Leser konnte nicht geladen werden (Internet?).');
-  }
+/** Ein Foto – aus der Kamera, aus der Galerie oder an die App geteilt.
+    Zuerst ein Barcode; ist keiner zu sehen, die Nährwerttabelle. Kennt die
+    Datenbank den Barcode nicht, liest lookupBarcode die Tabelle auf
+    demselben Foto. Dazwischen muss man nichts entscheiden. */
+async function bildLesen(f){
+  if(view!=='add') setView('add');
+  busy(true,'Suche Barcode …');
+  let code=null;
+  try{ code=await findeBarcode(f) }catch(e){ code=null }
+  busy(false);
+  if(code){ lookupBarcode(code,f); return }
+  toast('Kein Barcode, ich lese die Nährwerttabelle …');
+  labelTarget='new';
+  labelAusDatei(f);
 }
 
-/* ---------- Nährwert-Foto (OCR, läuft auf dem Gerät) ---------- */
+/* ---------- Nährwerttabelle vom Foto (OCR, läuft auf dem Gerät) ---------- */
 async function shrink(file,max=1600,gray=true){
   try{
     const bmp=await toBitmap(file);
@@ -3264,10 +3297,9 @@ document.body.addEventListener('keydown',e=>{
 F('dPrev').onclick=()=>setDay(addDays(day,-1));
 F('dNext').onclick=()=>setDay(addDays(day,1));
 F('aScan').onclick=startScan;F('scanStop').onclick=stopScan;
-F('aBarPhoto').onclick=()=>F('fBar').click();
-F('fBar').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)barcodeFromPhoto(f)};
+F('aFoto').onclick=()=>F('fFoto').click();
+F('fFoto').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)bildLesen(f)};
 let labelTarget='new';
-F('aLabel').onclick=()=>{labelTarget='new';F('fLabel').click()};
 F('edPhoto').onclick=()=>{labelTarget='editor';F('fLabel').click()};
 F('fLabel').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -3286,20 +3318,6 @@ async function labelAusDatei(f){
     openEditor({n},'Aus dem Foto gelesen, bitte prüfen. Name und Menge ergänzen.');
   }
 }
-/** Ein Bild, das aus der Galerie mit der App geteilt wurde. Erst ein Barcode;
-    ist keiner zu sehen, die Nährwerttabelle. Dazwischen muss man nichts
-    entscheiden. */
-async function geteiltesBild(f){
-  setView('add');
-  busy(true,'Suche Barcode …');
-  let code=null;
-  try{ code=await findeBarcode(f) }catch(e){ code=null }
-  busy(false);
-  if(code){ lookupBarcode(code); return }
-  toast('Kein Barcode, ich versuche die Nährwerttabelle …');
-  labelTarget='new';
-  labelAusDatei(f);
-}
 /** Beim Start nachsehen, ob der Service Worker ein geteiltes Bild abgelegt hat. */
 async function geteiltesAbholen(){
   const m=/[?&]geteilt=([01])/.exec(location.search);
@@ -3312,7 +3330,7 @@ async function geteiltesAbholen(){
     if(!r){ toast('Das geteilte Bild ist nicht mehr da. Bitte noch einmal teilen.'); return }
     const blob=await r.blob();
     await c.delete('geteiltes-bild');
-    geteiltesBild(new File([blob],'geteilt.jpg',{type:blob.type||'image/jpeg'}));
+    bildLesen(new File([blob],'geteilt.jpg',{type:blob.type||'image/jpeg'}));
   }catch(e){ toast('Das geteilte Bild konnte nicht gelesen werden.') }
 }
 

@@ -148,9 +148,12 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.close();
   });
 
-  await t.test('Foto-Knöpfe bieten Kamera UND Galerie an (kein capture)', async () => {
+  await t.test('ein Foto-Knopf, der Kamera UND Galerie anbietet (kein capture)', async () => {
     const { ctx, page } = await open();
-    for (const id of ['fLabel', 'fBar']) {
+    assert.equal(await page.locator('#aFoto').count(), 1, 'der eine Foto-Knopf');
+    assert.equal(await page.locator('#aLabel, #aBarPhoto, #fBar').count(), 0, 'die zwei alten Knöpfe sind weg');
+    assert.match(await page.textContent('#aFoto'), /Barcode oder Nährwerttabelle/);
+    for (const id of ['fFoto', 'fLabel']) {
       assert.equal(await page.getAttribute('#' + id, 'capture'), null, `#${id} darf nicht nur die Kamera öffnen`);
       assert.match(await page.getAttribute('#' + id, 'accept'), /image/);
     }
@@ -456,12 +459,78 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     }));
     await page.click('.tabs button[data-v="add"]');
     // 1×1-PNG als Foto
-    await page.setInputFiles('#fBar', {
+    await page.setInputFiles('#fFoto', {
       name: 'barcode.png', mimeType: 'image/png',
       buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
     });
     await page.waitForSelector('#ed[open]');
     assert.equal(await page.inputValue('#fName'), 'Aus Foto');
+    await ctx.close();
+  });
+
+  /** Nachgestellte Texterkennung: liefert eine österreichische Tabelle. */
+  const TESS_ATTRAPPE = `window.Tesseract={recognize:async function(){window.__ocrLief=(window.__ocrLief||0)+1;
+    return {data:{text:'Durchschnittliche Nährwerte pro 100 g\\nEnergie 1046 kJ / 250 kcal\\nFett 8 g\\ndavon gesättigte Fettsäuren 2 g\\nKohlenhydrate 30 g\\ndavon Zucker 5 g\\nEiweiß 12 g\\nSalz 0,5 g'}}}};`;
+  const PIXEL = { name: 'foto.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') };
+
+  await t.test('Foto lesen: Barcode unbekannt – die Tabelle auf demselben Foto wird gelesen', async () => {
+    const { ctx, page } = await open();
+    await ctx.addInitScript(() => { window.BarcodeDetector = class { async detect() { return [{ rawValue: '9009999999990' }] } } });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.__app);
+    await page.route('**://world.openfoodfacts.org/api/v2/product/**', (r) => r.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify({ status: 0 }) }));
+    await page.route('**://cdn.jsdelivr.net/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: TESS_ATTRAPPE }));
+    await page.click('.tabs button[data-v="add"]');
+    await page.setInputFiles('#fFoto', PIXEL);
+    await page.waitForSelector('#ed[open]');
+    assert.equal(await page.evaluate(() => window.__ocrLief), 1, 'die Texterkennung lief');
+    assert.equal(await page.inputValue('#nProt'), '12');
+    assert.equal(await page.inputValue('#nKcal'), '250');
+    assert.match(await page.textContent('#edSrc'), /nicht in der Datenbank/);
+    assert.match(await page.textContent('#edSrc'), /Nährwerttabelle auf dem Foto/);
+    // Der Barcode bleibt am Produkt: beim nächsten Mal kennt die App es
+    await page.fill('#fName', 'Testriegel');
+    await page.fill('#fQty', '50');
+    await page.click('#edSave');
+    assert.equal(await page.evaluate(() => window.__app.S().products['9009999999990'].n.prot), 12);
+    await ctx.close();
+  });
+
+  await t.test('Foto lesen: Produkt bekannt, aber ohne Nährwerte – Name von dort, Werte vom Foto', async () => {
+    const { ctx, page } = await open();
+    await ctx.addInitScript(() => { window.BarcodeDetector = class { async detect() { return [{ rawValue: '9008888888880' }] } } });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.__app);
+    await page.route('**://world.openfoodfacts.org/api/v2/product/**', (r) => r.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ status: 1, product: { product_name: 'Bergkäse', brands: 'Alma', product_quantity: 200, nutriments: {} } }) }));
+    await page.route('**://cdn.jsdelivr.net/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: TESS_ATTRAPPE }));
+    await page.click('.tabs button[data-v="add"]');
+    await page.setInputFiles('#fFoto', PIXEL);
+    await page.waitForSelector('#ed[open]');
+    assert.equal(await page.inputValue('#fName'), 'Alma Bergkäse', 'Name aus der Datenbank');
+    assert.equal(await page.inputValue('#fQty'), '200', 'Packung aus der Datenbank');
+    assert.equal(await page.inputValue('#nProt'), '12', 'Werte vom Foto');
+    assert.match(await page.textContent('#edSrc'), /Name aus Open Food Facts, Nährwerte aus der Tabelle/);
+    await ctx.close();
+  });
+
+  await t.test('Foto lesen: kein Barcode – gleich die Nährwerttabelle', async () => {
+    const { ctx, page } = await open();
+    await ctx.addInitScript(() => { window.BarcodeDetector = class { async detect() { return [] } } });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.__app);
+    let offGefragt = 0;
+    await page.route('**://world.openfoodfacts.org/**', (r) => { offGefragt++; r.abort() });
+    await page.route('**://cdn.jsdelivr.net/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: TESS_ATTRAPPE }));
+    await page.click('.tabs button[data-v="add"]');
+    await page.setInputFiles('#fFoto', PIXEL);
+    await page.waitForSelector('#ed[open]');
+    assert.equal(await page.inputValue('#nCarb'), '30');
+    assert.equal(offGefragt, 0, 'ohne Barcode wird die Datenbank nicht gefragt');
+    assert.match(await page.textContent('#edSrc'), /Aus dem Foto gelesen/);
     await ctx.close();
   });
 
