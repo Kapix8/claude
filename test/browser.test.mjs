@@ -324,7 +324,10 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
       const t = window.__app.today();
       return t.slice(5, 7) === '01' ? t.slice(0, 4) + '-02-10' : t.slice(0, 4) + '-01-10';
     });
-    await page.click(`#mJahr [data-jtag="${ziel}"]`, { force: true });
+    // Ohne Koordinaten: das Blatt fährt beim Öffnen noch hoch, und ein
+    // Kästchen ist nur ein paar Pixel groß – ein Klick auf eine Stelle träfe
+    // unter Last das Nachbarkästchen.
+    await page.dispatchEvent(`#mJahr [data-jtag="${ziel}"]`, 'click');
     assert.equal(await page.getAttribute('#mGrid .mz.sel', 'data-mtag'), ziel);
     await ctx.close();
   });
