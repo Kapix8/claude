@@ -84,13 +84,20 @@ bleiben dabei in jedem Fall erhalten.
 
 Fotos: Kamera, Galerie oder teilen
 ----------------------------------
-Unter "Neu" gibt es zwei Foto-Knoepfe:
+Unter "Neu" gibt es einen Knopf "Foto lesen". Er fragt, ob du ein Foto
+machen oder eines aus der Galerie nehmen willst. Den Rest erledigt die
+App selbst:
 
-  Naehrwert-Foto     liest die Naehrwerttabelle (Texterkennung am Handy)
-  Barcode aus Foto   liest nur die Nummer und holt die Werte aus dem Netz
+  - Ist ein Barcode drauf, holt sie die Werte aus dem Netz.
+  - Ist keiner drauf, liest sie die Naehrwerttabelle (Texterkennung am
+    Handy).
+  - Kennt die Datenbank das Produkt nicht, oder fehlen dort die
+    Naehrwerte, liest sie die Tabelle auf demselben Foto.
 
-Beide fragen jetzt, ob du ein Foto machen oder eines aus der Galerie
-nehmen willst.
+Am besten also Barcode und Tabelle zusammen aufs Bild - dann passt es in
+jedem Fall. "Barcode scannen" daneben liest den Strichcode live mit der
+Kamera. Und im Formular eines Produkts gibt es weiterhin "Werte aus Foto
+lesen" fuer die Tabelle allein.
 
 Noch schneller: In Google Fotos ein Bild oeffnen, auf "Teilen" tippen
 und "Base Camp" waehlen. Die App sucht dann selbst zuerst einen Barcode
@@ -109,10 +116,12 @@ Damit "Base Camp" im Teilen-Menue auftaucht, einmal Folgendes:
 Monatskalender, Cut und Bulk
 ----------------------------
 Unter "Heute", in der Karte "Diese Woche", steht "Monat ansehen". Das
-oeffnet von unten ein Blatt mit dem ganzen Monat. Mit dem Finger nach
-links oder rechts wischen blaettert die Monate (oder die Pfeile oben).
-Am Griff oben nach unten ziehen, daneben tippen oder das Kreuz
-schliesst es.
+oeffnet den ganzen Monat ueber den ganzen Bildschirm. Die Pfeile oben
+blaettern die Monate, mit dem Finger nach links oder rechts wischen
+geht auch. Hoch und runter scrollst du wie auf jeder Seite, die Zeile
+mit Pfeilen und Kreuz bleibt dabei oben stehen. Zu geht die Seite nur
+mit dem Kreuz oben rechts oder mit der Zurueck-Geste des Handys -
+nach unten wischen schliesst sie nicht mehr.
 
 Jeder Tag hat eine Farbe:
 
@@ -257,11 +266,21 @@ Unter dem Zahnrad oben rechts, gleich ueber den Farben, steht
 "Startanimation":
 
   Aufstieg   3,5 Sekunden, der ganze Weg (so ist es eingestellt)
+  Logo       3 Sekunden, das App-Symbol setzt sich zusammen
   Kurz       1,5 Sekunden, nur das letzte Stueck zum Gipfel
   Aus        die App startet sofort, ohne Vorspann
 
 Daneben "Mit Musik" - Haekchen weg, dann laeuft sie stumm. Und
 "Jetzt ansehen" spielt sie dir sofort vor, zum Ausprobieren.
+
+Das Logo: Zuerst siehst du den Gipfel ganz nah, dann zieht das Bild
+schnell zurueck, der Ring laeuft einmal herum, das Zelt springt auf, die
+Sterne gehen an, und "BASE CAMP" kommt Buchstabe fuer Buchstabe. Ein
+Lichtschein streicht darueber, dann oeffnet sich der Ring wie eine Luke
+und dahinter liegt die App. Dazu ein eigener Klang: ein Rauschen beim
+Zurueckziehen, helle Toene mit dem Ring, ein Plopp fuers Zelt und ein
+warmer Akkord unter dem Namen. Auch das ist nicht gefilmt, sondern wird
+jedes Mal gezeichnet.
 
 Zwei Dinge, die nicht an der App liegen:
 

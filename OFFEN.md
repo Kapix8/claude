@@ -200,7 +200,7 @@ einen neuen Abschnitt 9 für den Aufstieg.
   erlaubt einer installierten App meist Ton ohne Fingertipp, einer Seite
   im Browser nicht).
 - **Datumsformat** von `<input type="date">` (hier nur `en-US`).
-- **Nährwert-Foto** mit zweispaltiger Tabelle über die echte Kamera.
+- **Foto lesen** mit zweispaltiger Nährwerttabelle über die echte Kamera.
 - **Pinch-to-Zoom in der Gewichtskurve** – die Frage danach ist noch
   unbeantwortet.
 
@@ -272,9 +272,8 @@ Erledigt, mit Tests (Rechenteil in `test/wertung.test.mjs`, Oberfläche in
   Monat bisher gekostet hat.
 - **Die drei Farben sind fest** (Grün, Gelb, Rot) und folgen nicht dem
   eigenen Thema: Rot als Hauptfarbe soll nicht „sehr genau“ heißen.
-- **Die zwei Foto-Knöpfe bleiben**, haben aber eine kleine Zeile darunter
-  („liest die Tabelle“, „liest nur die Nummer“). Wer nicht wählen will,
-  teilt das Bild an die App, die erkennt selbst.
+- ~~**Die zwei Foto-Knöpfe bleiben**~~ – in v13 auf Wunsch des Nutzers
+  durch einen Knopf „Foto lesen“ ersetzt (siehe unten).
 - **Dezent:** ein kleiner Linien-Berg über leeren Seiten, gleich breite
   Ziffern in Balken und Kennzahlen, Überschriften eine Spur enger.
 
@@ -288,3 +287,46 @@ getrennt ist; ob die Zurück-Geste das Blatt schließt.
 Share Target. 4. Modus, Zeiträume, Auswertung als reine Funktion im
 `@core`-Block mit Tests. 5. Monatsblatt. 6. Kosten-Durchschnitte.
 7. Tagesabschluss, Serien, Jahresüberblick, Feinschliff, Doku, v12, ZIP.
+
+---
+
+## v13 (19.12.2026)
+
+Wunsch des Nutzers: das Monatsblatt ganz öffnen, ohne Griff und ohne
+Schließen durch Wischen nach unten; Barcode und Nährwerttabelle aus der
+Galerie in einem einzigen Knopf; ein Logo-Intro im eigenen Design, in den
+Einstellungen wählbar.
+
+- **Monatsblatt im Vollbild.** Kein freier Streifen oben, kein Griff. Die
+  Zeile mit Monat, Pfeilen und Kreuz bleibt beim Scrollen oben stehen. Zu
+  geht es nur mit dem Kreuz oder der Zurück-Geste; ein Tipp neben das
+  Blatt gibt es nicht mehr, weil es keinen Rand mehr hat.
+- **Ein Knopf „Foto lesen“** statt zwei. Er sucht zuerst einen Barcode.
+  Findet er keinen, liest er die Tabelle. Findet er einen, aber die
+  Datenbank kennt das Produkt nicht, hat es dort keine Nährwerte oder ist
+  das Netz weg, liest er die Tabelle auf **demselben** Foto; Name und
+  Packungsgröße aus der Datenbank bleiben dabei erhalten. Geteilte Bilder
+  laufen denselben Weg.
+- **Startanimation „Logo“, 3,1 s.** Gezeichnet nach den Maßen des
+  App-Symbols (Ring mit 256°-Bogen und seinem Farbverlauf, beide Berge
+  samt Schneekappen, Zelt mit Tür, drei Sterne). Ablauf: Gipfel ganz nah,
+  Aufziehen mit echter Bewegungsunschärfe (mehrere Teilbilder gemittelt),
+  Ring mit leuchtendem Kopf, Zelt springt auf, Sterne, Name mit
+  Unschärfe und sich schließender Sperrung, Zeile darunter, Glanz, dann
+  die Luke: die Mitte wird durchsichtig, der Ring zieht auf, bis die App
+  frei liegt. Eigener Klang, so laut wie die Musik des Aufstiegs.
+  `logoBild` ist rein und wird Bild für Bild getestet.
+
+**Von mir entschieden, bitte bestätigen oder ändern:**
+
+- **Wischen zur Seite blättert weiter die Monate.** Gewünscht war, das
+  Wischen nach unten zu entfernen; das seitliche stört nicht und ist
+  schnell.
+- **Ab Werk bleibt der Aufstieg.** Das Logo ist eine zusätzliche Wahl, wer
+  schon etwas eingestellt hat, behält es.
+- **„Werte aus Foto lesen“ im Produktformular bleibt** – dort ist das
+  Produkt schon da, es geht nur noch um die Tabelle.
+
+**Nur am Gerät zu prüfen:** ob die Unschärfe am Anfang auf dem Pixel 9a
+flüssig läuft (die App misst die ersten Bilder und nimmt weniger
+Teilbilder, wenn es eng wird) und ob der Klang zum Bild passt.

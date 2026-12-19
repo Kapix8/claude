@@ -245,6 +245,179 @@ test('Startanimation', { skip: !chromium, concurrency: false }, async (t) => {
     await ctx.close();
   });
 
+  /* ---------- Die Logo-Fassung ---------- */
+
+  const MIT_LOGO = () => {
+    localStorage.setItem('einkaufProtein.v1', JSON.stringify({ intro: { art: 'logo', ton: false } }));
+  };
+
+  await t.test('die Logo-Fassung läuft und gibt am Ende die App frei', async () => {
+    const { ctx, page } = await open({}, MIT_LOGO);
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    assert.ok(await deckeDa(page), 'der Kopf der Seite kennt die Fassung');
+    await page.waitForFunction(() => !!document.querySelector('#splash canvas.logo'));
+    const waehrend = await page.evaluate(() => ({
+      grund: document.getElementById('splash').style.background,
+      alt: getComputedStyle(document.querySelector('#splash canvas:not(.logo)')).visibility,
+    }));
+    // Die Decke selbst wird durchsichtig – nur so scheint am Schluss die App
+    // durch den Ring. Die Leinwand des Aufstiegs bleibt so lange verborgen.
+    assert.equal(waehrend.grund, 'transparent');
+    assert.equal(waehrend.alt, 'hidden');
+    const dauer = await warteBisWeg(page);
+    assert.ok(dauer > 2200 && dauer < 5500, `rund 3 s erwartet, gemessen ${dauer} ms`);
+    const nach = await page.evaluate(() => ({
+      leinwand: document.querySelectorAll('#splash canvas.logo').length,
+      grund: getComputedStyle(document.getElementById('splash')).backgroundColor,
+      alt: getComputedStyle(document.querySelector('#splash canvas')).visibility,
+    }));
+    assert.equal(nach.leinwand, 0, 'die eigene Leinwand ist wieder weg');
+    assert.equal(nach.grund, 'rgb(7, 20, 40)', 'die Decke ist fürs nächste Mal wieder deckend');
+    assert.equal(nach.alt, 'visible');
+    await ctx.close();
+  });
+
+  await t.test('ein Tipp überspringt auch das Logo', async () => {
+    const { ctx, page } = await open({}, MIT_LOGO);
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!document.querySelector('#splash canvas.logo'));
+    await page.waitForTimeout(250);
+    await page.mouse.click(180, 400);
+    const dauer = await warteBisWeg(page, 2000);
+    assert.ok(dauer < 900, `nach dem Tipp sofort weg, gemessen ${dauer} ms`);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#splash canvas.logo').length), 0);
+    await page.click('.tabs button[data-v="gewicht"]');
+    assert.ok(await page.locator('#wKg').isVisible(), 'die App ist danach bedienbar');
+    await ctx.close();
+  });
+
+  await t.test('in den Einstellungen wählbar, „Jetzt ansehen“ zeigt das Logo', async () => {
+    const { ctx, page } = await open();
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.mouse.click(180, 400);
+    await warteBisWeg(page, 3000);
+
+    await page.click('#cogBtn');
+    await page.waitForSelector('#introPick button[data-intro="logo"]');
+    // Vier Knöpfe, keiner abgeschnitten – auch auf einem schmalen Handy
+    const knoepfe = await page.$$eval('#introPick button', (bs) => bs.map((b) => ({
+      art: b.dataset.intro, passt: b.scrollWidth <= b.clientWidth + 1, h: b.getBoundingClientRect().height,
+    })));
+    assert.deepEqual(knoepfe.map((k) => k.art), ['lang', 'logo', 'kurz', 'aus']);
+    for (const k of knoepfe) {
+      assert.ok(k.passt, `der Text im Knopf „${k.art}“ ragt hinaus`);
+      assert.ok(k.h >= 44, `der Knopf „${k.art}“ ist mit ${k.h} px zu klein zum Tippen`);
+    }
+    await page.click('#introPick button[data-intro="logo"]');
+    assert.equal(await page.getAttribute('#introPick button[data-intro="logo"]', 'aria-pressed'), 'true');
+    assert.equal(await page.getAttribute('#introPick button[data-intro="lang"]', 'aria-pressed'), 'false');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('einkaufProtein.v1')).intro),
+      { art: 'logo', ton: true });
+
+    await page.click('#introProbe');
+    assert.ok(await deckeDa(page), 'die Animation läuft');
+    await page.waitForFunction(() => !!document.querySelector('#splash canvas.logo'));
+    await warteBisWeg(page);
+
+    // Danach läuft auch der Aufstieg wieder wie gewohnt – auf seiner Leinwand
+    await page.click('#cogBtn');
+    await page.click('#introPick button[data-intro="lang"]');
+    await page.click('#introProbe');
+    assert.ok(await deckeDa(page));
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#splash canvas.logo').length), 0);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#splash canvas')).visibility), 'visible');
+    await warteBisWeg(page);
+    await ctx.close();
+  });
+
+  await t.test('Bild für Bild: das Logo setzt sich zusammen und öffnet sich', async () => {
+    const { ctx, page } = await open({}, () => {
+      localStorage.setItem('einkaufProtein.v1', JSON.stringify({ intro: { art: 'aus', ton: false } }));
+    });
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.__app);
+    const r = await page.evaluate(() => {
+      const A = window.__app, B = 360, H = 740;
+      const c = document.createElement('canvas'); c.width = B; c.height = H;
+      const lage = document.createElement('canvas'); lage.width = B; lage.height = H;
+      const x = c.getContext('2d');
+      const bild = (t) => {
+        x.setTransform(1, 0, 0, 1, 0, 0);
+        x.clearRect(0, 0, B, H);
+        A.introLogoBild(x, B, H, t, { lage, schrift: 'sans-serif' });
+        return x.getImageData(0, 0, B, H).data;
+      };
+      const px = (d, X, Y) => { const i = (Math.round(Y) * B + Math.round(X)) * 4; return [d[i], d[i + 1], d[i + 2], d[i + 3]] };
+      const hell = (p) => Math.round(0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]);
+      // Ein Punkt des Symbols (0 bis 512) auf dem Schirm, sobald es gerade steht
+      const auf = (t, sx, sy) => { const L = A.introLogoLage(B, H, t); return [L.cx + L.s * (sx - 256), L.cy + L.s * (sy - 256)] };
+      const bogen = (t) => { const L = A.introLogoLage(B, H, t), w = 160 * Math.PI / 180; return [L.cx + 142.7 * L.s * Math.cos(w), L.cy + 142.7 * L.s * Math.sin(w)] };
+      const alle = (d, f) => { for (let i = 3; i < d.length; i += 4 * 97) if (!f(d[i])) return false; return true };
+      const out = {};
+      const d0 = bild(0);
+      out.start = px(d0, B / 2, H / 2);
+      const d06 = bild(0.6), d13 = bild(1.3);
+      out.bogenFrueh = hell(px(d06, ...bogen(0.6)));
+      out.bogenSpaet = hell(px(d13, ...bogen(1.3)));
+      const d07 = bild(0.7), d12 = bild(1.2);
+      out.zeltFrueh = hell(px(d07, ...auf(0.7, 218, 318)));
+      out.zeltSpaet = hell(px(d12, ...auf(1.2, 218, 318)));
+      const d23 = bild(2.3), T = A.introLogoText(B, H);
+      let name = 0;
+      for (let y = Math.round(T.yName - T.gross * 0.7); y < T.yName; y++) {
+        for (let X = 0; X < B; X++) if (hell(px(d23, X, y)) > 200) name++;
+      }
+      out.name = name;
+      out.deckendMitte = alle(bild(2.0), (a) => a === 255);
+      const d28 = bild(2.8), L28 = A.introLogoLage(B, H, 2.8);
+      out.luke = px(d28, L28.cx, L28.cy)[3];
+      out.ecke = px(d28, 2, H - 3)[3];
+      out.amEnde = alle(bild(A.LOGO_DAUER), (a) => a === 0);
+      const e1 = bild(1.5), e2 = bild(1.5);
+      let gleich = e1.length === e2.length;
+      for (let i = 0; gleich && i < e1.length; i++) if (e1[i] !== e2[i]) gleich = false;
+      out.gleich = gleich;
+      out.dauer = A.introDauer('logo') === A.LOGO_DAUER * 1000;
+      return out;
+    });
+    assert.deepEqual(r.start, [7, 20, 40, 255], 'beginnt genau im Blau des Startbildschirms');
+    assert.ok(r.bogenFrueh < 110, `bei 0,6 s ist der Ring noch nicht herum (Helligkeit ${r.bogenFrueh})`);
+    assert.ok(r.bogenSpaet > 170, `bei 1,3 s ist er geschlossen (Helligkeit ${r.bogenSpaet})`);
+    assert.ok(r.zeltFrueh < 120, `bei 0,7 s steht noch kein Zelt (Helligkeit ${r.zeltFrueh})`);
+    assert.ok(r.zeltSpaet > 220, `bei 1,2 s steht es weiß da (Helligkeit ${r.zeltSpaet})`);
+    assert.ok(r.name > 150, `der Name steht da (${r.name} helle Punkte)`);
+    assert.ok(r.deckendMitte, 'mitten drin deckt das Bild alles ab');
+    assert.equal(r.luke, 0, 'bei 2,8 s ist die Mitte des Rings offen');
+    assert.equal(r.ecke, 255, 'außen herum noch nicht');
+    assert.ok(r.amEnde, 'am Ende ist alles durchsichtig – die App liegt frei');
+    assert.ok(r.gleich, 'dieselbe Zeit gibt dasselbe Bild');
+    assert.ok(r.dauer, 'introDauer und LOGO_DAUER passen zusammen');
+    await ctx.close();
+  });
+
+  await t.test('der Klang zum Logo lässt sich rechnen, ist hörbar und übersteuert nicht', async () => {
+    const { ctx, page } = await open({}, () => {
+      localStorage.setItem('einkaufProtein.v1', JSON.stringify({ intro: { art: 'aus', ton: false } }));
+    });
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.__app);
+    const r = await page.evaluate(async () => {
+      const spitze = (b) => { let m = 0; for (let k = 0; k < b.numberOfChannels; k++) { const d = b.getChannelData(k); for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])) } return m };
+      const oc = new OfflineAudioContext(2, 44100 * 4, 44100);
+      window.__app.introLogoTon(oc, 0);
+      const voll = spitze(await oc.startRendering());
+      // Kommt der Ton erst später frei, fehlt nur das Vergangene
+      const oc2 = new OfflineAudioContext(1, 44100 * 3, 44100);
+      window.__app.introLogoTon(oc2, 1.5);
+      const spaet = spitze(await oc2.startRendering());
+      return { voll, spaet };
+    });
+    assert.ok(r.voll > 0.05, `zu leise: Spitze ${r.voll}`);
+    assert.ok(r.voll < 0.99, `übersteuert: Spitze ${r.voll}`);
+    assert.ok(r.spaet > 0.01, `verspätet gestartet ist er stumm: Spitze ${r.spaet}`);
+    await ctx.close();
+  });
+
   /* ---------- Die Notbremsen ---------- */
 
   await t.test('kann die Seite gar nicht zeichnen, ist die Decke sofort weg', async () => {

@@ -7,16 +7,23 @@ Eine kleine Web-App, um Vorrat, Nährwerte und das Wochen-Eiweiß zu planen.
 Läuft im Handy-Browser, kostet nichts, braucht kein Abo und keinen Server.
 Alle Daten bleiben auf dem Gerät.
 
-- **Barcode scannen** – live über die Kamera oder aus einem Foto (Kamera oder
-  Galerie). Die Nährwerte kommen von [Open Food Facts](https://world.openfoodfacts.org),
-  einer offenen, kostenlosen Datenbank.
+- **Barcode scannen** – live über die Kamera. Die Nährwerte kommen von
+  [Open Food Facts](https://world.openfoodfacts.org), einer offenen,
+  kostenlosen Datenbank.
+- **Foto lesen** – ein Knopf für Kamera oder Galerie. Die App sucht im Bild
+  zuerst einen Barcode. Findet sie keinen, kennt die Datenbank das Produkt
+  nicht oder fehlen dort die Nährwerte, liest sie die Nährwerttabelle auf
+  demselben Foto. Die Texterkennung läuft auf dem Gerät (Tesseract.js,
+  deutsch).
 - **Teilen an die App** – ein Bild aus Google Fotos mit „Teilen → Base Camp“
   schicken. Die App sucht zuerst einen Barcode und liest sonst die
   Nährwerttabelle (Web Share Target, der Service Worker nimmt das Bild an).
 - **Monatskalender** – unter „Diese Woche“. Jeder Tag in einer von vier
   Farben: sehr genau (±5 %), ungefähr (±10 %), nicht erreicht, nichts
   eingetragen; dazu ein Punkt je gezähltem Wert und die Essenskosten des Tages.
-  Monate wischen, Tag antippen für die Werte gegen sein Ziel und einen
+  Öffnet sich über den ganzen Bildschirm und schließt mit dem Kreuz oder
+  der Zurück-Geste. Monate mit den Pfeilen oder per Wischen zur Seite
+  blättern, Tag antippen für die Werte gegen sein Ziel und einen
   ehrlichen Satz dazu, Serie der Tage am Stück, Jahresüberblick mit einem
   Kästchen je Tag, Essenskosten im Schnitt pro Tag, Woche, Monat oder Jahr.
 - **Cut oder Bulk** – unter „Ziele“ ein Standard und beliebige Zeiträume, die
@@ -24,8 +31,6 @@ Alle Daten bleiben auf dem Gerät.
   Eiweiß mindestens, Kohlenhydrate und Zucker höchstens; im Bulk Kalorien,
   Eiweiß, Kohlenhydrate und Fett mindestens, Zucker höchstens. Jeder Tag
   behält die Ziele, die an ihm galten, und vergangene Tage frieren ein.
-- **Nährwert-Foto** – die Nährwerttabelle abfotografieren, die Texterkennung
-  läuft auf dem Gerät (Tesseract.js, deutsch).
 - **Sprechen oder tippen** – „Reis 2 kg 2,49 Hofer und Magerquark 500 g 1,58 Spar“.
 - **Aufteilen** – Menge, Portionen pro Tag und Portionsgröße oder Tage. Daraus
   ergeben sich Tagesbedarf, Wochen-Eiweiß und der Ring „Heute“.
@@ -38,10 +43,16 @@ Alle Daten bleiben auf dem Gerät.
   niedrigste. Kurve über Woche bis Gesamt, und je Kalenderwoche (ISO 8601)
   der Durchschnitt der Tageswerte im Vergleich zur letzten Woche, in der
   etwas steht.
-- **Startanimation** – ein Aufstieg am Berg beim Öffnen, mit im Code erzeugter
-  Fanfare. 3,5 s, 1,5 s oder aus; läuft einmal je App-Start und lässt sich
-  mit einem Tipp überspringen. Bei „Bewegung reduzieren“ bleibt sie weg.
-  Gerechnet auf der Grafikeinheit (WebGL 2, ein Strahl je Bildpunkt): echtes
+- **Startanimation** – zwei Fassungen, beide mit im Code erzeugtem Klang:
+  ein Aufstieg am Berg (3,5 s, kurz 1,5 s) oder **Logo** (3 s). Beim Logo
+  setzt sich das App-Symbol zusammen: der Gipfel ganz nah, das Bild zieht
+  mit Bewegungsunschärfe zurück, der Ring läuft herum, das Zelt springt
+  auf, „BASE CAMP“ kommt Buchstabe für Buchstabe, und zum Schluss öffnet
+  sich der Ring wie eine Luke zur App. Alles mit Pfaden auf einer
+  2D-Leinwand gezeichnet, keine Bilddatei. Wählbar unter dem Zahnrad, oder
+  aus; läuft einmal je App-Start und lässt sich mit einem Tipp
+  überspringen. Bei „Bewegung reduzieren“ bleibt sie weg. Der Aufstieg:
+  gerechnet auf der Grafikeinheit (WebGL 2, ein Strahl je Bildpunkt): echtes
   Rauschen für Fels und Schnee, geworfene Schatten, Verdeckungslicht, ein
   Wolkenmeer in den fernen Tälern, Luftperspektive und eine Sonne, die mit
   dem Aufstieg wandert, damit jeder Hang eine helle und eine dunkle Seite
@@ -135,17 +146,17 @@ Danach startet die App ohne Browserleiste und funktioniert auch ohne Internet.
 | | ohne Internet |
 | --- | --- |
 | App öffnen, Vorrat, Tagesansicht, Einkaufsliste, Gewicht, Ziele | ✅ |
-| Startanimation samt Fanfare | ✅ beides entsteht im Code |
+| Startanimation samt Klang (beide Fassungen) | ✅ alles entsteht im Code |
 | Barcode **scannen** (die Nummer lesen) | ✅ nach dem ersten Mal |
 | Nährwerte zu einem **neuen** Barcode holen | ❌ braucht Open Food Facts |
 | Barcode, der schon einmal gescannt wurde | ✅ wird im Gerät gemerkt |
-| Nährwert-Foto (Texterkennung) | ✅ nach dem ersten Mal¹ |
+| Nährwerttabelle vom Foto (Texterkennung) | ✅ nach dem ersten Mal¹ |
 | Diktieren über das Mikrofon | ❌ die Spracherkennung läuft beim Browser-Hersteller |
 
 ¹ Der Service Worker speichert die Tesseract-Programmdatei. Die rund 10 MB
 deutschen Sprachdaten legt Tesseract selbst in der Datenbank des Browsers ab,
-sobald sie einmal geladen wurden. Beides zusammen heißt: das erste Nährwert-Foto
-braucht Internet, danach nicht mehr.
+sobald sie einmal geladen wurden. Beides zusammen heißt: das erste Lesen einer
+Nährwerttabelle braucht Internet, danach nicht mehr.
 
 ## Entwickeln
 

@@ -35,7 +35,7 @@ kein Fehler der App.
       Wenn gar nichts geht, bitte melden.
 - [ ] Auf dem iPhone: dauert es länger als ~5 Sekunden, mit mehr Licht und
       5–15 cm Abstand erneut probieren. Bleibt es zäh, ist das der erwartete
-      Unterschied – dann lieber **Barcode aus Foto** nehmen.
+      Unterschied – dann lieber **Foto lesen** nehmen.
 - [ ] **Abbrechen** antippen: Bild weg, Kamera-Lämpchen aus.
 - [ ] Auf einen anderen Reiter wechseln, während der Scan läuft → Kamera geht aus.
 - [ ] Kamera **ablehnen** → verständliche Meldung, App läuft weiter.
@@ -45,12 +45,16 @@ Wenn der Live-Scan auf dem iPhone unbrauchbar ist, steht in `index.html` in
 zwischen zwei Bildern (`350` ms) verkürzen oder in `zxDecodeBitmap` die Liste
 der Bildgrößen (`[1200, 800, 1800]`) kürzen, damit jedes Bild schneller fertig wird.
 
-## 2. Barcode aus einem Foto
+## 2. Foto lesen: Barcode aus einem Foto
 
-- [ ] **Neu → Barcode aus Foto**, ein Foto von einem Barcode machen.
+- [ ] **Neu → Foto lesen**, ein Foto von einem Barcode machen.
 - [ ] Der Code wird erkannt, auch wenn das Foto **hochkant** aufgenommen wurde
       (die Drehung aus dem Foto wird berücksichtigt).
-- [ ] Ein Foto ohne Barcode → „Kein Barcode erkannt …“, kein Absturz.
+- [ ] Ein Foto ohne Barcode → „Kein Barcode, ich lese die Nährwerttabelle …“,
+      dann läuft die Texterkennung (Abschnitt 4), kein Absturz.
+- [ ] Ein Foto mit Barcode **und** Nährwerttabelle von einem Produkt, das
+      Open Food Facts nicht kennt (oder nur ohne Nährwerte) → die Werte
+      kommen aus der Tabelle auf demselben Foto, ohne zweites Foto.
 - [ ] Auf dem iPhone ein Foto aus der **Fotos-App** wählen (HEIC) → wird gelesen.
 
 ## 3. Nährwerte von Open Food Facts
@@ -74,12 +78,12 @@ der Bildgrößen (`[1200, 800, 1800]`) kürzen, damit jedes Bild schneller ferti
 - [ ] Denselben Barcode zweimal scannen → beim zweiten Mal kommt er aus dem
       Gerät („schon einmal gescannt“), auch im Flugmodus.
 
-## 4. Nährwert-Foto (Texterkennung)
+## 4. Nährwerttabelle vom Foto (Texterkennung)
 
 Beim ersten Mal werden rund 10 MB geladen – im WLAN testen.
 
-- [ ] **Neu → Nährwert-Foto**, die Nährwerttabelle einer österreichischen
-      Packung fotografieren.
+- [ ] **Neu → Foto lesen**, die Nährwerttabelle einer österreichischen
+      Packung fotografieren (ohne Barcode im Bild).
 - [ ] Während des Ladens steht „Texterkennung wird geladen …“, danach
       „Erkenne Text … 42 %“. **Abbrechen** funktioniert.
 - [ ] Die erkannten Werte landen in den Feldern. **Jeden Wert kurz prüfen** –
@@ -97,7 +101,7 @@ Diese Fälle bewusst durchspielen:
 - [ ] **„davon Zucker“** → landet im Feld Zucker, nicht bei Kohlenhydraten.
 - [ ] Ein schiefes, unscharfes Foto → „Keine Nährwerte erkannt“, kein Unsinn
       in den Feldern.
-- [ ] Nach dem ersten Mal: **Flugmodus an**, noch ein Nährwert-Foto →
+- [ ] Nach dem ersten Mal: **Flugmodus an**, noch eine Tabelle fotografieren →
       funktioniert weiter (die Sprachdaten liegen im Gerät).
 
 Kommen trotz gutem Foto falsche Zahlen an, hilft der Blick in die Konsole:
@@ -215,15 +219,32 @@ kurz vor dem Gipfel), ob die **Schärfe dabei sichtbar umspringt** (dann
 hat die Notbremse gegriffen und schaltet auf gröber) und ob der Akku
 gerade schwach war – Android drosselt dann die Grafik.
 
+### Das Logo
+
+- [ ] Unter dem Zahnrad **Logo** wählen, dann **Jetzt ansehen**. Läuft es
+      flüssig, auch ganz am Anfang, wo das Bild schnell zurückzieht und
+      verwischt?
+- [ ] **Passt der Ton?** Ein Stoß beim Zurückziehen, helle Töne mit dem
+      Ring, ein Plopp, wenn das Zelt aufspringt, ein warmer Akkord unter
+      dem Namen, ein Luftzug, wenn sich der Ring öffnet.
+- [ ] Steht „BASE CAMP“ in derselben Schrift wie oben in der App? Beim
+      allerersten Start ohne Internet kann es die Handy-Schrift sein – das
+      ist gewollt, sie wechselt dann nicht mittendrin.
+- [ ] Am Schluss öffnet sich der Ring, und dahinter liegt die App – ohne
+      blauen Blitz und ohne Sprung.
+- [ ] Mittendrin **tippen** → sofort in der App.
+- [ ] Die App wirklich schließen und neu öffnen → das Logo läuft auch
+      beim Start. Danach nach Geschmack wieder auf **Aufstieg** stellen.
+
 ---
 
 ## 10. Fotos aus der Galerie und Teilen an die App
 
-- [ ] **Galerie:** Unter „Neu“ auf „Nährwert-Foto“ tippen. Android fragt
+- [ ] **Galerie:** Unter „Neu“ auf „Foto lesen“ tippen. Android fragt
       nach Kamera oder Dateien/Galerie. Ein Bild einer Nährwerttabelle aus
       der Galerie wählen – die Werte kommen im Editor an.
-- [ ] Dasselbe mit „Barcode aus Foto“ und einem Bild, auf dem ein Barcode
-      zu sehen ist.
+- [ ] Dasselbe mit einem Bild, auf dem ein Barcode zu sehen ist – dann
+      kommen die Werte aus der Datenbank.
 - [ ] **Teilen:** App einmal neu installieren und einmal öffnen (siehe
       ANLEITUNG). Dann in Google Fotos ein Bild mit Barcode öffnen,
       „Teilen“ → „Base Camp“. Die App geht auf, ohne Startanimation, und
@@ -235,10 +256,13 @@ gerade schwach war – Android drosselt dann die Grafik.
 
 ## 11. Monatskalender
 
-- [ ] „Monat ansehen“ unter „Diese Woche“ öffnet das Blatt von unten.
-- [ ] Wischen nach links und rechts blättert die Monate, ohne dass dabei
-      ein Tag mit angetippt wird. Senkrecht scrollen geht trotzdem.
-- [ ] Am Griff nach unten ziehen schließt das Blatt, die Zurück-Geste auch.
+- [ ] „Monat ansehen“ unter „Diese Woche“ öffnet den Monat über den
+      **ganzen Bildschirm**, oben ist nichts mehr frei.
+- [ ] Die Pfeile oben blättern die Monate. Wischen nach links und rechts
+      auch, ohne dass dabei ein Tag mit angetippt wird. Senkrecht scrollen
+      geht trotzdem, und die Zeile mit Pfeilen und Kreuz bleibt oben.
+- [ ] Nach unten wischen schließt die Seite **nicht**. Das Kreuz oben
+      rechts schließt sie, die Zurück-Geste auch.
 - [ ] Die Farben passen zu dem, was du erwartest (grün, gelb, rot, grau).
       Wenn nicht: Tag antippen, Werte abschreiben und melden.
 - [ ] Unter „Ziele“ Cut wählen: Tage vor heute behalten ihre Farbe.
@@ -250,6 +274,6 @@ gerade schwach war – Android drosselt dann die Grafik.
 | Kamera startet nicht | Seite läuft über `http://` statt `https://` |
 | Kamera startet nicht, trotz HTTPS | Berechtigung früher abgelehnt → in den Website-Einstellungen zurücksetzen |
 | „Barcode-Leser konnte nicht geladen werden“ | kein Internet beim allerersten Scan |
-| Texterkennung bricht ab | kein Internet beim allerersten Nährwert-Foto |
+| Texterkennung bricht ab | kein Internet beim allerersten Lesen einer Nährwerttabelle |
 | Zahlen aus dem Foto sind falsch | Foto gerade und scharf; sonst `__app.parseLabel()` in der Konsole prüfen |
 | Preisvergleich wirkt daneben | die Preise sind Richtwerte; eigene Preise beim Kauf eintragen |

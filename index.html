@@ -85,7 +85,7 @@
     var o={};
     try{ o=JSON.parse(localStorage.getItem('einkaufProtein.v1')||'{}')||{} }catch(e){ o={} }
     var i=(o&&typeof o.intro==='object'&&o.intro)?o.intro:{};
-    var art=(i.art==='kurz'||i.art==='aus'||i.art==='lang')?i.art:'lang';
+    var art=(i.art==='kurz'||i.art==='aus'||i.art==='lang'||i.art==='logo')?i.art:'lang';
     if(art==='aus') return;
     window.__intro={art:art, ton: typeof i.ton==='boolean'?i.ton:true};
     document.documentElement.className+=' mitIntro';
@@ -455,8 +455,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 #setup .fs legend{color:var(--s-ink)}
 #setup .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
 #setup .seg.drei{grid-template-columns:repeat(3,minmax(0,1fr))}
-#setup .seg.drei button{flex-direction:column;gap:1px;padding:8px 2px;font-size:14px}
-#setup .seg.drei button small{font-size:11px;font-weight:400;opacity:.75}
+#setup .seg.drei button,#setup .seg.vier button{flex-direction:column;gap:1px;padding:8px 2px;font-size:14px}
+#setup .seg.drei button small,#setup .seg.vier button small{font-size:11px;font-weight:400;opacity:.75}
 /* ein Farbwähler */
 .pick{border:1px solid var(--s-line);border-radius:14px;padding:10px;margin-bottom:10px;background:var(--s-card)}
 .pick .head{display:flex;align-items:center;gap:10px}
@@ -512,6 +512,7 @@ video{width:100%;border-radius:14px;background:#000;max-height:50vh;object-fit:c
   overflow:hidden;touch-action:none;contain:strict}
 html.mitIntro #splash{display:block;animation:splashNotbremse 7s forwards}
 #splash canvas{display:block;width:100%;height:100%}
+#splash canvas.logo{position:absolute;inset:0}
 #splash .introTitel{position:absolute;left:0;right:0;bottom:11%;text-align:center;
   color:#eaf7ff;font:800 30px/1.1 "Schibsted Grotesk",system-ui,sans-serif;
   letter-spacing:.08em;opacity:0;text-shadow:0 2px 20px rgba(4,20,45,.95);pointer-events:none}
@@ -790,8 +791,9 @@ html.mitIntro #splash{display:block;animation:splashNotbremse 7s forwards}
     <p class="hint" id="setupWarn" role="status" hidden></p>
 
     <fieldset class="fs" id="fsIntro"><legend>Startanimation</legend>
-      <div class="seg drei" id="introPick" role="group" aria-label="Startanimation">
+      <div class="seg vier" id="introPick" role="group" aria-label="Startanimation">
         <button type="button" class="sm" data-intro="lang" aria-pressed="false">Aufstieg<small>3,5 s</small></button>
+        <button type="button" class="sm" data-intro="logo" aria-pressed="false">Logo<small>3 s</small></button>
         <button type="button" class="sm" data-intro="kurz" aria-pressed="false">Kurz<small>1,5 s</small></button>
         <button type="button" class="sm" data-intro="aus" aria-pressed="false">Aus<small>&nbsp;</small></button>
       </div>
@@ -1319,17 +1321,18 @@ function themeSanitize(o){
 }
 
 /* ---------- Startanimation: Einstellung ---------- */
-/* `art` ist die Fassung ('aus' | 'kurz' | 'lang'), `ton` schaltet die Musik.
+/* `art` ist die Fassung ('aus' | 'kurz' | 'lang' | 'logo'), `ton` schaltet die Musik.
    Die Werte stehen im selben Speicher wie alles andere, damit die Sicherung sie
    mitnimmt und kein zweiter Schluessel dazukommt. */
-const INTRO_ARTEN=[['lang','Der Aufstieg','3,5 Sekunden'],['kurz','Kurz','1,5 Sekunden'],['aus','Aus','']];
+const INTRO_ARTEN=[['lang','Der Aufstieg','3,5 Sekunden'],['logo','Logo','3 Sekunden'],['kurz','Kurz','1,5 Sekunden'],['aus','Aus','']];
 const INTRO_STD={art:'lang',ton:true};
 const introSanitize = o=>({
   art: INTRO_ARTEN.some(x=>x[0]===(o&&o.art))?o.art:INTRO_STD.art,
   ton: (o&&typeof o.ton==='boolean')?o.ton:INTRO_STD.ton,
 });
-/** Wie lange die gewaehlte Fassung dauert, in Millisekunden. 0 heisst: keine. */
-const introDauer = art=>art==='lang'?3500:art==='kurz'?1500:0;
+/** Wie lange die gewaehlte Fassung dauert, in Millisekunden. 0 heisst: keine.
+    Die Logo-Fassung: muss zu LOGO_DAUER passen (ein Test vergleicht beide). */
+const introDauer = art=>art==='lang'?3500:art==='logo'?3100:art==='kurz'?1500:0;
 
 /* ---------- Zustand ---------- */
 const DEF = ()=>({items:[],list:[],prices:[],products:{},weights:[],recent:[],lastBackup:'',wmode:'schnitt',intro:{...INTRO_STD},goals:{prot:160,kcal:2600,carb:300,fat:80,sugar:50,weight:0},theme:{...THEME_STD},modus:'bulk',phasen:[],verlauf:[],tage:{}});
@@ -2107,7 +2110,7 @@ const KEY='einkaufProtein.v1';
 // Muss mit VERSION in sw.js übereinstimmen – ein Test in test/robust.test.mjs
 // wacht darüber. Ohne diese Anzeige lässt sich am Handy nicht erkennen, ob ein
 // Update schon angekommen ist; genau das war mehrmals die Frage.
-const APP_VERSION='v12', APP_DATE='2026-12-18';
+const APP_VERSION='v13', APP_DATE='2026-12-19';
 try{
   const raw=localStorage.getItem(KEY);
   // Nur zusammenführen; geradegebogen wird gleich darunter mit sanitize().
@@ -5370,6 +5373,33 @@ function musik(ctx, lang) {
   return aus;
 }
 
+/** Einen Tonkontext öffnen; `los(ctx)` läuft, sobald er tönen darf. Ohne
+    Fingertipp darf eine Seite im Browser meist nicht tönen. Eine installierte
+    App darf es meistens; geht es nicht, läuft die Animation eben stumm – ein
+    Grund zum Abbrechen ist das nicht. Gibt den Kontext zurück oder null. */
+function tonOeffnen(los) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    const ctx = new AC();
+    if (ctx.state === 'running') los(ctx);
+    else if (ctx.resume) ctx.resume().then(() => { if (ctx.state === 'running') los(ctx) }, () => {});
+    return ctx;
+  } catch (e) { return null }
+}
+/** Nicht einfach abschalten: der Schluss soll in die App hinein ausklingen.
+    Wer überspringt, hört ihn kurz verlöschen. Danach den Kontext schließen. */
+function tonAusklingen(ctx, aus, ruhig) {
+  try {
+    if (aus) {
+      aus.gain.cancelScheduledValues(ctx.currentTime);
+      aus.gain.setValueAtTime(aus.gain.value, ctx.currentTime);
+      aus.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + ruhig);
+    }
+    setTimeout(() => { try { ctx.close() } catch (e) {} }, ruhig * 1000 + 150);
+  } catch (e) { try { ctx.close() } catch (e2) {} }
+}
+
 /* ---------- Ablauf ---------- */
 /**
  * Die Animation starten.
@@ -5393,20 +5423,7 @@ function introSpielen(huelle, o) {
     tot = true;
     if (raf) cancelAnimationFrame(raf);
     if (glr) { try { glr.frei() } catch (e) {} glr = null; }
-    if (actx) {
-      // Nicht einfach abschalten: der Schlussakkord soll in die App
-      // hinein ausklingen. Wer überspringt, hört ihn kurz verlöschen.
-      const c = actx; actx = null;
-      const ruhig = letztesU > 0.80 ? 1.15 : 0.26;
-      try {
-        if (musikAus) {
-          musikAus.gain.cancelScheduledValues(c.currentTime);
-          musikAus.gain.setValueAtTime(musikAus.gain.value, c.currentTime);
-          musikAus.gain.linearRampToValueAtTime(0.0001, c.currentTime + ruhig);
-        }
-        setTimeout(() => { try { c.close() } catch (e) {} }, ruhig * 1000 + 150);
-      } catch (e) { try { c.close() } catch (e2) {} }
-    }
+    if (actx) { const c = actx; actx = null; tonAusklingen(c, musikAus, letztesU > 0.80 ? 1.15 : 0.26) }
     musikAus = null;
     if (typeof o.fertig === 'function') o.fertig();
   }
@@ -5461,23 +5478,7 @@ function introSpielen(huelle, o) {
     if (!glr.zeichne(kamera(VON), 0)) { if (!aufRechenweg()) { ende(); return ende } }
   } else if (!aufRechenweg()) { ende(); return ende }
 
-  if (o.ton) {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) {
-        actx = new AC();
-        const losgehen = () => { try { musikAus = musik(actx, lang) } catch (e) {} };
-        if (actx.state === 'running') losgehen();
-        else if (actx.resume) {
-          // Ohne Fingertipp darf eine Seite im Browser nicht tönen. Eine
-          // installierte App darf es meistens; geht es nicht, läuft die
-          // Animation eben stumm – ein Grund zum Abbrechen ist das nicht.
-          actx.resume().then(() => { if (!tot && actx && actx.state === 'running') losgehen() },
-            () => {});
-        }
-      }
-    } catch (e) { actx = null }
-  }
+  if (o.ton) actx = tonOeffnen(k => { if (!tot) { try { musikAus = musik(k, lang) } catch (e) {} } });
 
   const t0 = jetzt();
   let letztes = t0;
@@ -5562,6 +5563,551 @@ function introSpielen(huelle, o) {
   return ende;
 }
 
+/* ---------- Startanimation „Logo“ ---------- */
+/* Die zweite Fassung, im Stil kurzer Logo-Clips: Das App-Symbol setzt sich
+   zusammen. Zuerst der Gipfel ganz nah, dann zieht das Bild auf, der Ring
+   läuft herum, das Zelt springt auf, die Sterne gehen an, und der Name kommt
+   Buchstabe für Buchstabe. Zum Schluss öffnet sich der Ring wie eine Luke,
+   und dahinter liegt die App.
+   Alles ist mit Pfaden gezeichnet, ohne Bilddatei, und bleibt darum auf
+   jedem Bildschirm scharf. `logoBild` ist rein: dieselbe Zeit gibt dasselbe
+   Bild. So lässt es sich Bild für Bild prüfen. */
+const LOGO_DAUER = 3.1;   // Sekunden
+/* Das Symbol in seinen eigenen Koordinaten (0 bis 512), vom App-Symbol
+   abgenommen. Je Fläche eine Punktliste x,y,x,y,… */
+const LG = {
+  r: 142.7, b: 31, innen: 127.2, aussen: 158.5,      // der Ring
+  von: -Math.PI / 2, bis: 165 * Math.PI / 180,          // der helle Bogen
+  berg: [242,168, 150.4,326.5, 328.8,326.5],
+  bergR: [242,168, 242,326.5, 328.8,326.5],
+  schnee: [242,168, 211.6,231, 227.5,217, 244.5,236, 261.5,217.5, 274.1,227],
+  schneeR: [242,168, 244.5,236, 261.5,217.5, 274.1,227],
+  klein: [333.4,217, 285.1,326.5, 374.9,326.5],
+  kleinSchnee: [333.4,217, 350,252, 342,247, 330.5,258, 316.5,246.5],
+  schatten: [246.5,250, 195.5,326.5, 297,326.5],
+  zelt: [246.8,255.5, 203.6,326, 293.4,326],
+  zeltR: [246.8,255.5, 246.8,326, 293.4,326],
+  tuer: [246.5,278, 228,315, 264.5,315],
+  sterne: [126,139, 384,127, 357,395],
+  zeltFuss: [246.5, 326.5],
+};
+const LOGO_NAME = 'BASE CAMP';
+const LOGO_ZEILE = 'VORRAT · NÄHRWERTE · PROTEIN';
+
+const lgK = x => (x < 0 ? 0 : x > 1 ? 1 : x);
+const lgPhase = (t, a, b) => lgK((t - a) / (b - a));
+const lgAus3 = x => 1 - Math.pow(1 - x, 3);
+const lgAus4 = x => 1 - Math.pow(1 - x, 4);
+const lgEin3 = x => x * x * x;
+const lgEinAus = x => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+/** Schießt etwas über das Ziel hinaus und federt zurück. */
+const lgFeder = x => { const k = 1.9; return x <= 0 ? 0 : 1 + (k + 1) * Math.pow(x - 1, 3) + k * Math.pow(x - 1, 2) };
+
+/**
+ * Wo das Zeichen zur Zeit t steht. Alles in Gerätepixeln.
+ * x, y: Bildschirmpunkt, auf den der Brennpunkt fx, fy des Symbols fällt;
+ * s: Pixel je Symbol-Einheit; rot: Drehung. cx, cy: wo die Ringmitte liegt.
+ */
+function logoLage(B, H, t) {
+  const D = Math.min(B * 0.60, H * 0.40);          // Ringdurchmesser, Grundgröße
+  const s0 = D / (2 * LG.aussen);
+  // Ganz nah am Schnee, einen Augenblick lang; dann zieht das Bild zurück,
+  // erst schnell, dann sanft
+  const qa = lgAus4(lgPhase(t, 0.10, 0.78));
+  const zoom = Math.pow(10, (1 - qa) * (1 - 0.04 * lgPhase(t, 0, 0.10)));
+  const fx = 238 + 18 * qa, fy = 214 + 42 * qa;
+  const rot = -0.26 * (1 - qa);
+  // Dann rückt es nach oben und wird etwas kleiner, für den Namen darunter
+  const qd = lgEinAus(lgPhase(t, 1.05, 1.70));
+  const yOben = H * 0.5 - D * 0.34;
+  const x = B / 2, y = H * 0.5 + (yOben - H * 0.5) * qd;
+  const s = s0 * zoom * (1 - 0.14 * qd);
+  const co = Math.cos(rot), si = Math.sin(rot);
+  const cx = x + s * (co * (256 - fx) - si * (256 - fy));
+  const cy = y + s * (si * (256 - fx) + co * (256 - fy));
+  return { x, y, s, rot, fx, fy, cx, cy, D, s0, yOben };
+}
+
+/** Wo Name und Zeile stehen, wenn alles fertig ist. */
+function logoTextLage(B, H) {
+  const L = logoLage(B, H, 2);
+  const unten = L.yOben + LG.aussen * L.s0 * 0.86;
+  const gross = L.D * 0.165, klein = Math.max(L.D * 0.056, 9);
+  const yName = unten + gross * 1.45;
+  return { gross, klein, yName, yZeile: yName + gross * 0.95 };
+}
+
+function lgFlaeche(c, p, farbe) {
+  c.beginPath();
+  c.moveTo(p[0], p[1]);
+  for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]);
+  c.closePath();
+  c.fillStyle = farbe;
+  c.fill();
+}
+
+/** Text mit Sperrung, Zeichen für Zeichen; `jedes(i, k)` gibt je Zeichen
+    Deckkraft, Versatz nach unten und Unschärfe zurück. */
+function lgSchrift(c, text, x0, y, sperr, jedes) {
+  const w = [];
+  let summe = 0;
+  for (const ch of text) { const b = c.measureText(ch).width; w.push(b); summe += b }
+  summe += sperr * (w.length - 1);
+  let x = x0 - summe / 2, k = 0, i = 0;
+  for (const ch of text) {
+    if (ch !== ' ') {
+      const z = jedes(i, k);
+      if (z.a > 0.002) {
+        c.globalAlpha = z.a;
+        if (z.u > 0.05) c.filter = 'blur(' + z.u.toFixed(1) + 'px)';
+        c.fillText(ch, x, y + z.dy);
+        if (z.u > 0.05) c.filter = 'none';
+      }
+      k++;
+    }
+    x += w[i] + sperr;
+    i++;
+  }
+  c.globalAlpha = 1;
+  return summe;
+}
+
+/** Das Zeichen, der Name und die Zeile – ohne Hintergrund. */
+function logoInhalt(c, B, H, t, L, o) {
+  const raus = lgPhase(t, 2.58, 2.72);              // der Inhalt geht
+  const da = 1 - lgAus3(raus);
+  // Am Schluss zieht der Ring auf, bis seine Öffnung den Schirm füllt
+  let weit = 0;
+  for (const [ex, ey] of [[0, 0], [B, 0], [0, H], [B, H]]) weit = Math.max(weit, Math.hypot(ex - L.cx, ey - L.cy));
+  const fmax = weit / (LG.innen * L.s) + 0.08;
+  const f = 1 + (fmax - 1) * lgEin3(lgPhase(t, 2.76, LOGO_DAUER));
+  const co = Math.cos(L.rot), si = Math.sin(L.rot);
+  const setz = k => {
+    const s = L.s * k;
+    c.setTransform(s * co, s * si, -s * si, s * co,
+      L.cx - s * (co * 256 - si * 256), L.cy - s * (si * 256 + co * 256));
+  };
+
+  // Der Ring: zuerst die dunkle Spur, dann läuft der helle Bogen herum
+  const spur = lgAus3(lgPhase(t, 0.30, 0.90));
+  const ring = lgEinAus(lgPhase(t, 0.30, 1.05));
+  const ende = LG.von + (LG.bis - LG.von) * ring;
+  setz(f);
+  c.lineWidth = LG.b;
+  if (spur > 0) {
+    c.globalAlpha = spur;
+    c.strokeStyle = '#32455c';
+    c.beginPath(); c.arc(256, 256, LG.r, 0, Math.PI * 2); c.stroke();
+    c.globalAlpha = 1;
+  }
+  if (ring > 0) {
+    const g = c.createLinearGradient(155.1, 155.1, 356.9, 356.9);
+    g.addColorStop(0, '#d3edfc'); g.addColorStop(1, '#65bdf2');
+    c.strokeStyle = g;
+    c.lineCap = 'round';
+    c.beginPath(); c.arc(256, 256, LG.r, LG.von, Math.max(LG.von + 0.001, ende)); c.stroke();
+    c.lineCap = 'butt';
+  }
+
+  if (da > 0.002) {
+    // Sterne: gehen nacheinander an und funkeln leise weiter
+    setz(1 + 0.12 * lgEin3(raus));
+    for (let i = 0; i < 3; i++) {
+      const p = lgPhase(t, 0.88 + 0.13 * i, 1.13 + 0.13 * i);
+      if (p <= 0) continue;
+      const x = LG.sterne[i * 2], y = LG.sterne[i * 2 + 1];
+      const funkeln = 0.82 + 0.18 * Math.sin(t * 6.5 + i * 2.1);
+      c.globalAlpha = da * lgAus3(p) * (p >= 1 ? funkeln : 1);
+      c.fillStyle = '#a9bfd8';
+      c.beginPath(); c.arc(x, y, 3.6 * (1 + 0.9 * Math.sin(Math.PI * p)), 0, Math.PI * 2); c.fill();
+      if (p < 1) {
+        // Ein kurzer Lichtstrahl in vier Richtungen, solange er angeht
+        const l = 16 * Math.sin(Math.PI * p);
+        c.globalAlpha = da * (1 - p) * 0.9;
+        c.fillStyle = '#e6f4ff';
+        c.beginPath();
+        c.moveTo(x, y - l); c.lineTo(x + 1.3, y); c.lineTo(x, y + l); c.lineTo(x - 1.3, y); c.closePath();
+        c.moveTo(x - l, y); c.lineTo(x, y + 1.3); c.lineTo(x + l, y); c.lineTo(x, y - 1.3); c.closePath();
+        c.fill();
+      }
+    }
+    c.globalAlpha = da;
+
+    // Die Berge – zuerst der kleine, der große steht davor
+    lgFlaeche(c, LG.klein, '#2a608f');
+    lgFlaeche(c, LG.kleinSchnee, '#cfe8fb');
+    lgFlaeche(c, LG.berg, '#1b4a78');
+    lgFlaeche(c, LG.bergR, '#3b84bf');
+    lgFlaeche(c, LG.schnee, '#ffffff');
+    lgFlaeche(c, LG.schneeR, '#dcefff');
+
+    // Das Zelt springt aus dem Berg
+    const zelt = t < 0.80 ? 0 : lgFeder(lgPhase(t, 0.80, 1.15));
+    if (zelt > 0.001) {
+      c.save();
+      c.translate(LG.zeltFuss[0], LG.zeltFuss[1]);
+      c.scale(zelt, zelt);
+      c.translate(-LG.zeltFuss[0], -LG.zeltFuss[1]);
+      lgFlaeche(c, LG.schatten, '#0d2644');
+      lgFlaeche(c, LG.zelt, '#ffffff');
+      lgFlaeche(c, LG.zeltR, '#c3dff4');
+      lgFlaeche(c, LG.tuer, '#12345c');
+      c.restore();
+    }
+    c.globalAlpha = 1;
+  }
+
+  // Der Kopf des Rings leuchtet, solange er läuft
+  const kopf = ring > 0 ? 1 - lgPhase(t, 1.02, 1.30) : 0;
+  if (kopf > 0.002) {
+    setz(f);
+    const hx = 256 + LG.r * Math.cos(ende), hy = 256 + LG.r * Math.sin(ende);
+    c.globalAlpha = kopf;
+    c.shadowColor = 'rgba(200,236,255,0.95)';
+    c.shadowBlur = 30 * L.s;
+    c.fillStyle = '#ffffff';
+    c.beginPath(); c.arc(hx, hy, LG.b * 0.42, 0, Math.PI * 2); c.fill();
+    c.shadowBlur = 0; c.shadowColor = 'transparent';
+    c.globalAlpha = 1;
+  }
+
+  // Der Name und die Zeile darunter
+  if (da > 0.002 && t > 1.18) {
+    const T = logoTextLage(B, H);
+    const fam = o.schrift || 'system-ui,sans-serif';
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.textBaseline = 'alphabetic';
+    c.textAlign = 'left';
+    c.fillStyle = '#eef8ff';
+    c.font = '800 ' + T.gross.toFixed(1) + 'px ' + fam;
+    const zu = lgAus3(lgPhase(t, 1.20, 1.95));       // die Sperrung zieht sich zusammen
+    lgSchrift(c, LOGO_NAME, B / 2, T.yName, (0.55 - 0.39 * zu) * T.gross, (i, k) => {
+      const q = lgAus3(lgPhase(t, 1.20 + k * 0.04, 1.62 + k * 0.04));
+      return { a: q * da, dy: (1 - q) * 0.40 * T.gross, u: (1 - q) * 0.16 * T.gross };
+    });
+    const z = lgAus3(lgPhase(t, 1.70, 2.15));
+    if (z > 0) {
+      c.font = '600 ' + T.klein.toFixed(1) + 'px ' + fam;
+      c.fillStyle = '#a9cdee';
+      lgSchrift(c, LOGO_ZEILE, B / 2, T.yZeile, (0.62 - 0.30 * z) * T.klein,
+        () => ({ a: z * da * 0.9, dy: 0, u: 0 }));
+    }
+  }
+  return { f, fmax };
+}
+
+/** Hintergrund, Zeichen, Glanz und die Luke am Schluss – ein ganzes Bild. */
+function logoSzene(c, B, H, t, o, direkt) {
+  const L = logoLage(B, H, t);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = 1;
+  c.globalCompositeOperation = 'source-over';
+  const himmel = c.createLinearGradient(0, 0, 0, H);
+  himmel.addColorStop(0, '#071428');
+  himmel.addColorStop(1, '#11325a');
+  c.fillStyle = himmel;
+  c.fillRect(0, 0, B, H);
+  // Ein Schein hinter dem Zeichen, der mit dem Ring kommt
+  const schein = lgAus3(lgPhase(t, 0.35, 1.2)) * (1 - lgPhase(t, 2.58, 2.80));
+  if (schein > 0) {
+    const r = L.D * 1.05 * (L.s / L.s0 > 1 ? 1 : L.s / L.s0);
+    const g = c.createRadialGradient(L.cx, L.cy, 0, L.cx, L.cy, Math.max(1, r));
+    g.addColorStop(0, 'rgba(90,175,240,' + (0.20 * schein).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(90,175,240,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, B, H);
+  }
+
+  // Der Glanz braucht eine eigene Ebene: er soll nur auf Zeichen und Schrift
+  // liegen, nicht auf dem Himmel.
+  const glanz = direkt && o.lage && t > 2.05 && t < 2.47;
+  let z = c;
+  if (glanz) {
+    z = o.lage.getContext('2d');
+    z.setTransform(1, 0, 0, 1, 0, 0);
+    z.globalAlpha = 1;
+    z.globalCompositeOperation = 'source-over';
+    z.clearRect(0, 0, B, H);
+  }
+  const aus = logoInhalt(z, B, H, t, L, o);
+  if (glanz) {
+    const q = lgEinAus(lgPhase(t, 2.05, 2.47));
+    const breit = L.D * 0.36;
+    const mx = -breit + q * (B + 2 * breit);
+    z.setTransform(1, 0, 0, 1, 0, 0);
+    z.globalCompositeOperation = 'source-atop';
+    const g = z.createLinearGradient(mx - breit, 0, mx + breit, breit * 0.9);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.5, 'rgba(255,255,255,0.62)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    z.fillStyle = g;
+    z.fillRect(0, 0, B, H);
+    z.globalCompositeOperation = 'source-over';
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(o.lage, 0, 0);
+  }
+
+  // Die Luke: in der Mitte des Rings wird das Bild durchsichtig – zuerst
+  // mit weichem Rand, ganz offen dann genau bis an den Ring
+  const loch = lgEinAus(lgPhase(t, 2.64, 2.86));
+  if (loch > 0) {
+    const r = (LG.innen + 0.6) * L.s * aus.f * loch;
+    const weich = 1 - loch;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'destination-out';
+    if (weich > 0.02) {
+      const g = c.createRadialGradient(L.cx, L.cy, r * (1 - 0.6 * weich), L.cx, L.cy, r);
+      g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g;
+    } else c.fillStyle = '#000';
+    c.beginPath();
+    c.arc(L.cx, L.cy, r, 0, Math.PI * 2);
+    c.fill();
+    c.globalCompositeOperation = 'source-over';
+  }
+}
+
+/**
+ * Ein Bild der Logo-Animation zur Zeit t (Sekunden) auf die Fläche c
+ * (B mal H Gerätepixel). o.lage: eine zweite Leinwand gleicher Größe für
+ * Bewegungsunschärfe und Glanz; ohne sie gibt es beides nicht.
+ * o.unschaerfe: wie viele Teilbilder beim schnellen Aufziehen (1 = keine).
+ * o.schrift: die Schriftfamilie für den Namen.
+ */
+function logoBild(c, B, H, t, o) {
+  o = o || {};
+  const n = (o.lage && t > 0.10 && t < 0.66) ? Math.max(1, Math.min(8, o.unschaerfe || 6)) : 1;
+  if (n > 1) {
+    // Mehrere Teilbilder kurz hintereinander, gemittelt: so verwischt das
+    // Aufziehen wie bei einer echten Kamera.
+    const lc = o.lage.getContext('2d');
+    for (let j = 0; j < n; j++) {
+      logoSzene(lc, B, H, Math.max(0, t - j * 0.017 / (n - 1)), o, false);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1 / (j + 1);
+      c.drawImage(o.lage, 0, 0);
+    }
+    c.globalAlpha = 1;
+  } else {
+    logoSzene(c, B, H, t, o, true);
+  }
+  if (t < 0.10) {
+    // Aus dem Blau des Startbildschirms heraus, ohne harten Schnitt
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1 - t / 0.10;
+    c.fillStyle = '#071428';
+    c.fillRect(0, 0, B, H);
+    c.globalAlpha = 1;
+  }
+}
+
+/* ---------- Klang zum Logo ---------- */
+/** Ein Rauschen beim Aufziehen, helle Töne, wo der Ring läuft, ein Plopp fürs
+    Zelt, ein warmer Akkord unter dem Namen und ein Luftzug, wenn sich der
+    Ring öffnet. `ab`: so viele Sekunden der Animation sind schon vorbei –
+    kommt der Ton verspätet frei, fehlt das Vergangene, der Rest passt. */
+function logoTon(ctx, ab) {
+  ab = ab > 0 ? ab : 0;
+  const t0 = ctx.currentTime + 0.03 - ab;
+  const aus = ctx.createGain();
+  aus.gain.value = 0.95;            // so laut wie die Musik des Aufstiegs
+  aus.connect(ctx.destination);
+  let hall = null;
+  try {
+    const n = Math.floor(ctx.sampleRate * 1.6);
+    const b = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch);
+      for (let i = 0; i < n; i++) { const f = 1 - i / n; d[i] = (Math.random() * 2 - 1) * f * f * f }
+    }
+    hall = ctx.createConvolver();
+    hall.buffer = b;
+    const hg = ctx.createGain();
+    hg.gain.value = 0.5;
+    hall.connect(hg); hg.connect(aus);
+  } catch (e) { hall = null }
+  const los = s => s >= ab - 0.001;
+  /** Ein Ton; `nach` lässt die Höhe dorthin gleiten, `halt` hält ihn so
+      lange (Anteil der Dauer), bevor er ausklingt. */
+  const ton = (typ, f, start, dauer, pegel, rein, nach, halt) => {
+    if (!los(start)) return;
+    const T = t0 + start;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = typ;
+    o.frequency.setValueAtTime(f, T);
+    if (nach) o.frequency.exponentialRampToValueAtTime(nach, T + dauer * 0.6);
+    g.gain.setValueAtTime(0.0001, T);
+    g.gain.exponentialRampToValueAtTime(pegel, T + rein);
+    if (halt) g.gain.setValueAtTime(pegel, T + Math.max(rein, dauer * halt));
+    g.gain.exponentialRampToValueAtTime(0.0001, T + dauer);
+    o.connect(g); g.connect(aus);
+    if (hall) g.connect(hall);
+    o.start(T); o.stop(T + dauer + 0.05);
+  };
+  /** Eine kleine Glocke: Grundton und zwei unharmonische Obertöne. */
+  const glocke = (f, start, dauer, pegel) => {
+    ton('sine', f, start, dauer, pegel, 0.004);
+    ton('sine', f * 2.76, start, dauer * 0.45, pegel * 0.22, 0.003);
+    ton('sine', f * 5.4, start, dauer * 0.2, pegel * 0.07, 0.002);
+  };
+  /** Rauschen durch ein wanderndes Filter – Wind und Luftzug. */
+  const rauschen = (start, dauer, pegel, von, bis, q, rein) => {
+    if (!los(start)) return;
+    try {
+      const T = t0 + start;
+      const n = Math.max(1, Math.floor(ctx.sampleRate * dauer));
+      const b = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const sq = ctx.createBufferSource(); sq.buffer = b;
+      const fl = ctx.createBiquadFilter();
+      fl.type = 'bandpass'; fl.Q.value = q;
+      fl.frequency.setValueAtTime(von, T);
+      fl.frequency.exponentialRampToValueAtTime(bis, T + dauer);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, T);
+      g.gain.exponentialRampToValueAtTime(pegel, T + dauer * rein);
+      g.gain.exponentialRampToValueAtTime(0.0001, T + dauer);
+      sq.connect(fl); fl.connect(g); g.connect(aus);
+      if (hall) g.connect(hall);
+      sq.start(T); sq.stop(T + dauer);
+    } catch (e) {}
+  };
+  const N = { d2: 73.42, d3: 146.83, a3: 220.00, d4: 293.66, fis4: 369.99, a4: 440.00,
+              d5: 587.33, e5: 659.26, fis5: 739.99, a5: 880.00, d6: 1174.66, fis6: 1479.98, a6: 1760.00 };
+
+  // Aufziehen: ein dumpfer Stoß und ein Rauschen, das mit der Bewegung fällt
+  ton('sine', 92, 0.00, 0.55, 0.42, 0.008, 44);
+  rauschen(0.00, 0.78, 0.20, 2400, 320, 0.9, 0.06);
+  // Der Ring: ein Lauf heller Töne, der ihm folgt
+  const lauf = [[0.34, N.d5], [0.47, N.fis5], [0.60, N.a5], [0.73, N.d6], [0.86, N.fis6]];
+  for (const [s, f] of lauf) glocke(f, s, 0.9, 0.055);
+  rauschen(0.30, 0.80, 0.035, 900, 5200, 1.4, 0.7);
+  // Das Zelt: Plopp
+  ton('sine', 760, 0.82, 0.16, 0.30, 0.004, 170);
+  ton('triangle', 1520, 0.82, 0.05, 0.05, 0.002, 400);
+  // Die Sterne: drei leise Funken
+  glocke(N.a6, 0.90, 0.5, 0.020);
+  glocke(N.fis6 * 2, 1.03, 0.45, 0.014);
+  glocke(N.d6 * 2, 1.16, 0.45, 0.012);
+  // Der Name: ein warmer D-Dur-Akkord, der aufblüht und in die App hineinklingt
+  for (const f of [N.d3, N.a3, N.d4, N.fis4, N.a4]) {
+    ton('triangle', f, 1.12, 2.6, 0.050, 0.55, null, 0.6);
+    ton('sine', f * 1.003, 1.12, 2.6, 0.030, 0.60, null, 0.6);
+  }
+  ton('sine', N.d2, 1.12, 2.4, 0.10, 0.40, null, 0.6);
+  glocke(N.d5, 1.22, 1.6, 0.07);
+  glocke(N.a5, 1.50, 1.4, 0.05);
+  // Der Glanz
+  glocke(N.e5 * 2, 2.08, 1.2, 0.035);
+  rauschen(2.05, 0.45, 0.02, 6000, 9000, 2, 0.5);
+  // Die Luke geht auf
+  rauschen(2.62, 0.55, 0.16, 380, 3400, 0.8, 0.7);
+  ton('sine', 58, 2.80, 0.6, 0.25, 0.02, 40);
+  return aus;
+}
+
+/**
+ * Die Logo-Fassung abspielen. Dieselbe Hülle wie beim Aufstieg, aber auf
+ * einer eigenen Leinwand: die des Aufstiegs kann schon WebGL tragen und gibt
+ * dann kein 2D mehr her.
+ * @param {HTMLElement} huelle  Die Decke (#splash).
+ * @param {Object} o  { ton:boolean, fertig:Function }
+ * @returns {Function} Abbrechen – beendet sofort und ruft `fertig`.
+ */
+function logoSpielen(huelle, o) {
+  const alt = huelle.querySelector('canvas:not(.logo)');
+  const titel = huelle.querySelector('.introTitel');
+  const lw = document.createElement('canvas');
+  lw.className = 'logo';
+  let tot = false, raf = 0, actx = null, tonAus = null, t0 = 0, letztesT = 0;
+  const jetzt = () => (window.performance && performance.now ? performance.now() : Date.now());
+
+  function ende() {
+    if (tot) return;
+    tot = true;
+    if (raf) cancelAnimationFrame(raf);
+    if (actx) { const c = actx; actx = null; tonAusklingen(c, tonAus, letztesT > 2.4 ? 1.15 : 0.26) }
+    tonAus = null;
+    if (lw.parentNode) lw.parentNode.removeChild(lw);
+    if (alt) alt.style.visibility = '';
+    huelle.style.background = '';
+    if (typeof o.fertig === 'function') o.fertig();
+  }
+
+  let c = null;
+  try { c = lw.getContext('2d') } catch (e) { c = null }
+  if (!c) { ende(); return ende }
+  // Bis zu zwei Gerätepixel je Bildpunkt: die Schrift soll scharf sein.
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const B = Math.max(1, Math.round(Math.max(1, huelle.clientWidth || 360) * dpr));
+  const H = Math.max(1, Math.round(Math.max(1, huelle.clientHeight || 640) * dpr));
+  lw.width = B; lw.height = H;
+  const lage = document.createElement('canvas');
+  lage.width = B; lage.height = H;
+  const wahl = { lage, unschaerfe: 6, schrift: '' };
+
+  // Die Schrift der App anstoßen. Welche es wird, steht fest, sobald der Name
+  // zum ersten Mal erscheint – ein Wechsel mittendrin sähe aus wie ein Fehler.
+  try {
+    document.fonts.load('800 40px "Schibsted Grotesk"', LOGO_NAME).catch(() => {});
+    document.fonts.load('600 14px "Schibsted Grotesk"', LOGO_ZEILE).catch(() => {});
+  } catch (e) {}
+  const schriftWahl = () => {
+    let da = false;
+    try {
+      document.fonts.forEach(f => {
+        if (/schibsted/i.test(f.family) && f.status === 'loaded' && String(f.weight) === '800') da = true;
+      });
+    } catch (e) {}
+    return da ? '"Schibsted Grotesk",system-ui,sans-serif' : 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  };
+
+  if (alt) alt.style.visibility = 'hidden';
+  if (titel) { titel.style.opacity = '0'; titel.style.transform = '' }
+  huelle.insertBefore(lw, huelle.firstChild);
+  // Das erste Bild sofort: erst wenn es steht, wird die Decke durchsichtig –
+  // nur so kann am Schluss die App durch den Ring scheinen.
+  logoBild(c, B, H, 0, wahl);
+  huelle.style.background = 'transparent';
+
+  if (o.ton) actx = tonOeffnen(k => { if (!tot) { try { tonAus = logoTon(k, t0 ? (jetzt() - t0) / 1000 : 0) } catch (e) {} } });
+
+  const abstand = [];
+  let letztes = 0;
+  function bild() {
+    if (tot) return;
+    try {
+      const nun = jetzt();
+      if (!t0) { t0 = nun; letztes = nun }
+      const t = Math.min(LOGO_DAUER, (nun - t0) / 1000);
+      letztesT = t;
+      if (!wahl.schrift && t > 1.1) wahl.schrift = schriftWahl();
+      // Kommt das Gerät nicht mit, wird weniger verwischt statt zu stocken.
+      abstand.push(nun - letztes);
+      letztes = nun;
+      if (abstand.length === 9 && wahl.unschaerfe > 1) {
+        const l = abstand.slice(1).sort((a, b) => a - b)[4];
+        if (l > 30) wahl.unschaerfe = 1;
+        else if (l > 20) wahl.unschaerfe = 3;
+      }
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, B, H);
+      logoBild(c, B, H, t, wahl);
+      if (t >= LOGO_DAUER) { ende(); return }
+      raf = requestAnimationFrame(bild);
+    } catch (e) {
+      // Was hier platzt, darf die App nicht aufhalten.
+      ende();
+    }
+  }
+  raf = requestAnimationFrame(bild);
+  return ende;
+}
+
 /* ---------- Startanimation: Ablauf in der App ---------- */
 // Läuft sie gerade? Dann ist hier die Abbruchfunktion hinterlegt.
 let introLaeuft=null;
@@ -5571,6 +6117,7 @@ function introWeg(){
   if(!el) return;
   el.style.display='none';
   el.style.opacity='';
+  el.style.background='';
   document.documentElement.classList.remove('mitIntro');
   introLaeuft=null;
   swJetzt();
@@ -5590,7 +6137,9 @@ function introZeigen(art,ton){
   void el.offsetWidth;
   document.documentElement.classList.add('mitIntro');
   try{
-    introLaeuft=introSpielen(el,{art,ton,fertig:introWeg});
+    introLaeuft = art==='logo'
+      ? logoSpielen(el,{ton,fertig:introWeg})
+      : introSpielen(el,{art,ton,fertig:introWeg});
   }catch(e){ introWeg(); return false }
   return true;
 }
@@ -5658,6 +6207,7 @@ window.__app={parseEntry,splitEntries,parseLabel,wordsToDigits,num,
   weightClean,weightTage,weightTagEintraege,weightTagWert,weightWeeks,weightTrend,weightId,
   introSanitize,introDauer,INTRO_STD,introZeigen,introKamera:kamera,introTempo:tempo,introSonne:sonne,
   introRenderer:Renderer,introHoehe:höhe,introGipfelY:GIPFEL_Y,introGL:GLBerg,introOrt:ort,
+  introLogoBild:logoBild,introLogoLage:logoLage,introLogoText:logoTextLage,introLogoTon:logoTon,LOGO_DAUER,
   S:()=>S,setS:o=>{setState(sanitize(o));save();applyTheme();render();renderSearch()}};
 }
 </script>

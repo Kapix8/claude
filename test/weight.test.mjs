@@ -406,7 +406,7 @@ const { introSanitize, introDauer, INTRO_STD, INTRO_ARTEN } = core;
 
 test('introSanitize nimmt nur bekannte Fassungen an', () => {
   for (const [k] of INTRO_ARTEN) assert.equal(introSanitize({ art: k, ton: true }).art, k);
-  assert.equal(INTRO_ARTEN.length, 3, 'lang, kurz, aus');
+  assert.equal(INTRO_ARTEN.length, 4, 'lang, logo, kurz, aus');
   for (const falsch of ['episch', '', null, 7, undefined]) {
     assert.equal(introSanitize({ art: falsch }).art, INTRO_STD.art, String(falsch));
   }
@@ -420,6 +420,7 @@ test('introSanitize nimmt nur bekannte Fassungen an', () => {
 
 test('introDauer gibt Millisekunden, aus gibt null', () => {
   assert.equal(introDauer('lang'), 3500);
+  assert.equal(introDauer('logo'), 3100);
   assert.equal(introDauer('kurz'), 1500);
   assert.equal(introDauer('aus'), 0);
   assert.equal(introDauer('quatsch'), 0, 'was nicht laeuft, dauert nicht');
