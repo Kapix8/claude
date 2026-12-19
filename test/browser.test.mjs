@@ -300,6 +300,48 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     await ctx.close();
   });
 
+  await t.test('Monatsblatt: ganz offen, zu nur mit dem Kreuz', async () => {
+    const { ctx, page } = await open();
+    await page.click('#monatAuf');
+    await page.waitForSelector('#monat[open]');
+    await page.waitForTimeout(400);   // das Blatt fährt kurz hoch
+    const lage = await page.evaluate(() => {
+      const r = document.getElementById('monat').getBoundingClientRect();
+      return { top: r.top, left: r.left, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight };
+    });
+    assert.ok(Math.abs(lage.top) < 1 && Math.abs(lage.left) < 1, `oben links bündig (${lage.top}/${lage.left})`);
+    assert.ok(lage.w >= lage.vw - 1 && lage.h >= lage.vh - 1, `füllt den Schirm (${lage.w}×${lage.h} von ${lage.vw}×${lage.vh})`);
+    assert.equal(await page.locator('#mGriff, .griff').count(), 0, 'kein Griff mehr');
+
+    // Ganz nach unten gescrollt: Kreuz und Pfeile bleiben oben erreichbar
+    await page.evaluate(() => { const d = document.getElementById('monat'); d.scrollTop = d.scrollHeight });
+    await page.waitForTimeout(100);
+    const kreuz = await page.evaluate(() => {
+      const r = document.getElementById('mZu').getBoundingClientRect();
+      const d = document.getElementById('monat');
+      return { top: r.top, bottom: r.bottom, gescrollt: d.scrollTop };
+    });
+    assert.ok(kreuz.gescrollt > 100, 'das Blatt ist wirklich gescrollt');
+    assert.ok(kreuz.top >= 0 && kreuz.bottom < 120, `Kreuz steht oben (${kreuz.top})`);
+    await page.click('#mNach');
+    assert.equal(await page.evaluate(() => document.getElementById('monat').open), true, 'Pfeil blättert, schließt nicht');
+
+    // Ein Tipp auf eine Lücke (das Dialog-Element selbst) schließt nicht
+    await page.evaluate(() => document.getElementById('monat').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    assert.equal(await page.evaluate(() => document.getElementById('monat').open), true, 'Lücke schließt nicht');
+    // Nach unten wischen schließt nicht
+    const box = await page.locator('.mkopf').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + 400, { steps: 8 });
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => document.getElementById('monat').open), true, 'Wischen nach unten schließt nicht');
+
+    await page.click('#mZu');
+    assert.equal(await page.evaluate(() => document.getElementById('monat').open), false, 'das Kreuz schließt');
+    await ctx.close();
+  });
+
   await t.test('Tagesabschluss auf Heute, Serie und Jahresüberblick', async () => {
     const { ctx, page } = await open();
     await page.evaluate(() => {
