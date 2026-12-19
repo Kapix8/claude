@@ -241,3 +241,26 @@ test('Tagesabschluss: ein ehrlicher Satz, das Schlimmste zuerst', () => {
   assert.equal(tagSatz(tagWertung(null, z, 'cut')), '', 'leerer Tag: kein Satz');
   assert.equal(tagSatz({ stufe: 'plan', werte: [] }), '');
 });
+
+test('Nachtragen an einem schon eingefrorenen Tag ändert ihn, Löschen nicht', () => {
+  const { tageFreigeben } = core;
+  const reis = item({ id: 'r', start: offsetDay(-3), qty: 1000, portion: 100, per: 2 });
+  setItems([reis]);
+  tageEinfrieren();
+  const S = getState();
+  const vorher = S.tage[offsetDay(-1)].kcal;
+  // Vergessene Packung für gestern nachgetragen (so ruft es der Editor auf)
+  const quark = item({ id: 'q', start: offsetDay(-1), qty: 100, portion: 100, per: 1 });
+  assert.equal(tageFreigeben(null, quark), true);
+  S.items.push(quark);
+  assert.equal(S.tage[offsetDay(-1)], undefined, 'gestern wird neu gerechnet');
+  assert.ok(S.tage[offsetDay(-2)], 'vorgestern bleibt eingefroren');
+  tageEinfrieren();
+  assert.equal(S.tage[offsetDay(-1)].kcal, vorher + 100);
+  // Gelöscht wird ohne tageFreigeben: die Tage bleiben, wie sie waren
+  S.items = [];
+  tageEinfrieren();
+  assert.equal(tagInfo(offsetDay(-1)).n.kcal, vorher + 100);
+  // Eine Packung, die erst heute beginnt, berührt keine alten Tage
+  assert.equal(tageFreigeben(null, item({ start: today() })), false);
+});

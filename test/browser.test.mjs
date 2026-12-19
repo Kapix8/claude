@@ -582,6 +582,12 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
       ];
       s.list = [{ id: 'l1', name: 'Haferflocken', done: false }];
       s.goals = { ...s.goals, prot: 185, weight: 92 };
+      // Kalender-Gedächtnis: Zeitraum, Ziel-Verlauf und ein eingefrorener Tag
+      s.modus = 'cut';
+      s.phasen = [{ id: 'ph1', von: '2026-01-01', bis: '2026-04-30', modus: 'bulk' }];
+      s.verlauf = [{ ab: '', ziel: { kcal: 2600, prot: 160, carb: 300, fat: 80, sugar: 50 }, modus: 'bulk' },
+        { ab: '2026-06-01', ziel: { kcal: 2100, prot: 185, carb: 200, fat: 70, sugar: 40 }, modus: 'cut' }];
+      s.tage = { '2026-03-03': { kcal: 2222, prot: 150, carb: 250, fat: 70, sugar: 30, cost: 7.5 } };
       window.__app.setS(s);
     });
     const vorher = await page.evaluate(() => {
@@ -627,6 +633,13 @@ test('Oberfläche im Browser', { skip: !chromium, concurrency: false }, async (t
     assert.equal(nachher.liste, 1, 'Einkaufsliste ist zurück');
     assert.equal(nachher.ziel, 185, 'Ziele sind zurück');
     assert.equal(nachher.prot, vorher.prot, 'die Rechnung stimmt wieder genauso');
+    const kal = await page.evaluate(() => {
+      const s = window.__app.S();
+      return { modus: s.modus, phase: s.phasen[0] && s.phasen[0].von, verlauf: s.verlauf.length,
+        tag: s.tage['2026-03-03'] && s.tage['2026-03-03'].kcal };
+    });
+    assert.deepEqual(kal, { modus: 'cut', phase: '2026-01-01', verlauf: 2, tag: 2222 },
+      'Modus, Zeiträume, Ziel-Verlauf und eingefrorene Tage sind mitgesichert');
 
     // Überlebt auch das Neuladen, ist also wirklich gespeichert.
     await page.reload({ waitUntil: 'domcontentloaded' });

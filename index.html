@@ -1507,6 +1507,27 @@ function tageEinfrieren(bisTag,maxTage=400){
   }
   return neu;
 }
+/** Wer eine Packung neu anlegt oder ändert, korrigiert damit bewusst die Tage,
+    an denen sie im Plan steht (alt und neu). Deren eingefrorene Werte fallen
+    weg und werden beim nächsten Zeichnen aus dem Vorrat neu gerechnet.
+    Beim Löschen wird das NICHT aufgerufen: eine aufgegessene Packung zu
+    entfernen soll alte Tage nicht ändern. */
+function tageFreigeben(alt,neu,heute){
+  heute=heute||today();
+  if(!S.tage||typeof S.tage!=='object') return false;
+  let weg=false;
+  for(const it of [alt,neu]){
+    if(!it) continue;
+    const c=coverDays(it); if(!(c>0)) continue;
+    const st=safeYmd(it.start), n=Math.ceil(c-1e-9);
+    for(let i=0;i<n&&i<1000;i++){
+      const d=addDays(st,i);
+      if(d>=heute) break;
+      if(S.tage[d]){ delete S.tage[d]; weg=true }
+    }
+  }
+  return weg;
+}
 /** Alles, was der Kalender über einen Tag wissen muss. */
 function tagInfo(tag,heute){
   heute=heute||today();
@@ -2682,6 +2703,8 @@ function saveEditor(){
   const it=readForm();
   if(!it.name){toast('Bitte einen Namen eingeben');F('fName').focus();return false}
   if(it.unit==='stk'&&!it.piece) it.piece=60;
+  // Ein Nachtrag oder eine Korrektur ändert die betroffenen vergangenen Tage.
+  tageFreigeben(it.id?S.items.find(x=>x.id===it.id):null,it);
   if(!it.id){
     it.id=uid();it.added=today();S.items.push(it);
     logPrice(it.name,it.store,it.price,grams(it));
@@ -2753,8 +2776,10 @@ function renderHeute(){
   // steht als erster Balken daneben und wird nie rot: zu viel davon ist
   // kein Fehler.
   F('ring').innerHTML=ring(t.kcal,G.kcal,'kcal');
-  const hi=tagInfo(day);
-  const satz=tagSatz(hi);
+  // Der Satz nur für heute: an vergangenen Tagen rechnen Ring und Balken mit
+  // den jetzigen Zielen, der Kalender aber mit denen von damals. Beides
+  // nebeneinander würde sich widersprechen. Alte Tage bewertet das Monatsblatt.
+  const satz=day===today()?tagSatz(tagInfo(day)):'';
   F('hSatz').hidden=!satz; F('hSatz').textContent=satz;
   const se=serie();
   F('hSerie').textContent=se>=2?se+' Tage am Stück':'';
@@ -3294,6 +3319,7 @@ const eurKurz = x=>x>=0.5?Math.round(x)+' €':'<1 €';
 const monatName = d=>d.toLocaleDateString('de-AT',{month:'long'});
 function monatOeffnen(){
   mMonat=day.slice(0,8)+'01'; mSel=day;
+  jahrStand='';   // seit dem letzten Öffnen kann sich etwas geändert haben
   renderMonat('');
   F('monat').showModal();
 }
@@ -5602,7 +5628,7 @@ setInterval(()=>{if(!document.hidden)checkRollover()},60000);
 
 // Für die Tests und zum Nachschauen in der Konsole
 window.__app={parseEntry,splitEntries,parseLabel,wordsToDigits,num,
-  tagSatz,wertStufe,tagWertung,phaseAm,phasenClean,verlaufAm,verlaufMerken,tageEinfrieren,tagInfo,serie,kostenSpanne,KOSTEN_FAKTOR,
+  tagSatz,tageFreigeben,wertStufe,tagWertung,phaseAm,phasenClean,verlaufAm,verlaufMerken,tageEinfrieren,tagInfo,serie,kostenSpanne,KOSTEN_FAKTOR,
   grams,perDayG,coverDays,activeOn,dayFactor,emptyOn,dayTotals,
   guessMeal,mealKeys,normMeals,mealPlan,mealTotals,
   findFood,priceAt,priceAuto,logPrice,addDays,diffDays,parseYmd,today,fmtDay,produktName,

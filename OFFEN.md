@@ -254,6 +254,13 @@ Erledigt, mit Tests (Rechenteil in `test/wertung.test.mjs`, Oberfläche in
   eingetragen war. Löscht man danach eine aufgegessene Packung, bleibt der
   Tag. Ein leerer vergangener Tag bleibt offen, damit man ihn nachtragen
   kann. Heute und die Zukunft rechnen immer live.
+  Wer eine Packung neu anlegt oder ändert, deren Tage in der Vergangenheit
+  liegen, korrigiert diese Tage bewusst: sie werden neu gerechnet. Rest-
+  Kante: wurde von genau so einem Tag vorher eine andere Packung gelöscht,
+  fehlt sie nach der Korrektur in diesem Tag.
+- **Der Satz unter dem Ring steht nur für heute.** Für vergangene Tage
+  rechnen Ring und Balken mit den jetzigen Zielen, der Kalender mit denen
+  von damals; beides nebeneinander würde sich widersprechen.
 - **Heute wird schon bewertet**, obwohl er noch läuft: die App plant ja den
   ganzen Tag, sie zählt nicht mit, was schon gegessen ist.
 - **Tage nach heute** sind nur „geplant“: keine Farbe, nur ein
