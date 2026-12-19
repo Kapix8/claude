@@ -291,6 +291,30 @@ test('Startanimation', { skip: !chromium, concurrency: false }, async (t) => {
     await ctx.close();
   });
 
+  await t.test('kommt das Gerät nicht mit, verwischt das Logo weniger', async () => {
+    // Nachgestellt wie am Handy: die ersten Bilder (ganz nah, noch ohne
+    // Unschärfe) sind billig, erst das Verwischen kostet. Hier braucht jedes
+    // Teilbild 8 ms. Gemessen werden darf darum nur, solange verwischt wird –
+    // wer die billigen Bilder mitzählt, schaltet nie zurück.
+    const { ctx, page } = await open({}, () => {
+      localStorage.setItem('einkaufProtein.v1', JSON.stringify({ intro: { art: 'logo', ton: false } }));
+      const echt = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (...a) {
+        const t = performance.now();
+        while (performance.now() - t < 8) { /* langsames Gerät */ }
+        return echt.apply(this, a);
+      };
+    });
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!document.querySelector('#splash canvas.logo'));
+    await page.waitForFunction(() => {
+      const c = document.querySelector('#splash canvas.logo');
+      return c && c.dataset.teilbilder === '1';
+    }, null, { timeout: 2500 });
+    await warteBisWeg(page);
+    await ctx.close();
+  });
+
   await t.test('in den Einstellungen wählbar, „Jetzt ansehen“ zeigt das Logo', async () => {
     const { ctx, page } = await open();
     await page.goto(url, { waitUntil: 'domcontentloaded' });

@@ -5783,7 +5783,7 @@ function logoInhalt(c, B, H, t, L, o) {
     const zu = lgAus3(lgPhase(t, 1.20, 1.95));       // die Sperrung zieht sich zusammen
     lgSchrift(c, LOGO_NAME, B / 2, T.yName, (0.55 - 0.39 * zu) * T.gross, (i, k) => {
       const q = lgAus3(lgPhase(t, 1.20 + k * 0.04, 1.62 + k * 0.04));
-      return { a: q * da, dy: (1 - q) * 0.40 * T.gross, u: (1 - q) * 0.16 * T.gross };
+      return { a: q * da, dy: (1 - q) * 0.40 * T.gross, u: o.schlicht ? 0 : (1 - q) * 0.16 * T.gross };
     });
     const z = lgAus3(lgPhase(t, 1.70, 2.15));
     if (z > 0) {
@@ -5874,6 +5874,7 @@ function logoSzene(c, B, H, t, o, direkt) {
  * Bewegungsunschärfe und Glanz; ohne sie gibt es beides nicht.
  * o.unschaerfe: wie viele Teilbilder beim schnellen Aufziehen (1 = keine).
  * o.schrift: die Schriftfamilie für den Namen.
+ * o.schlicht: ohne Unschärfe der Buchstaben, für langsame Geräte.
  */
 function logoBild(c, B, H, t, o) {
   o = o || {};
@@ -6046,9 +6047,10 @@ function logoSpielen(huelle, o) {
   const B = Math.max(1, Math.round(Math.max(1, huelle.clientWidth || 360) * dpr));
   const H = Math.max(1, Math.round(Math.max(1, huelle.clientHeight || 640) * dpr));
   lw.width = B; lw.height = H;
+  lw.dataset.teilbilder = '6';       // zum Nachsehen: wie stark gerade verwischt wird
   const lage = document.createElement('canvas');
   lage.width = B; lage.height = H;
-  const wahl = { lage, unschaerfe: 6, schrift: '' };
+  const wahl = { lage, unschaerfe: 6, schlicht: false, schrift: '' };
 
   // Die Schrift der App anstoßen. Welche es wird, steht fest, sobald der Name
   // zum ersten Mal erscheint – ein Wechsel mittendrin sähe aus wie ein Fehler.
@@ -6087,13 +6089,21 @@ function logoSpielen(huelle, o) {
       letztesT = t;
       if (!wahl.schrift && t > 1.1) wahl.schrift = schriftWahl();
       // Kommt das Gerät nicht mit, wird weniger verwischt statt zu stocken.
-      abstand.push(nun - letztes);
-      letztes = nun;
-      if (abstand.length === 9 && wahl.unschaerfe > 1) {
-        const l = abstand.slice(1).sort((a, b) => a - b)[4];
-        if (l > 30) wahl.unschaerfe = 1;
-        else if (l > 20) wahl.unschaerfe = 3;
+      // Gemessen wird nur, solange wirklich verwischt wird: die Bilder davor
+      // sind billig und sagen nichts. Zwei Stufen, 6 → 3 → 1 Teilbild; bei
+      // einem einzigen fällt auch die Unschärfe der Buchstaben weg.
+      if (t > 0.12 && t < 0.66 && wahl.unschaerfe > 1) {
+        abstand.push(nun - letztes);
+        if (abstand.length === 6) {
+          const l = abstand.sort((a, b) => a - b)[3];
+          abstand.length = 0;
+          if (l > 30) wahl.unschaerfe = 1;
+          else if (l > 20) wahl.unschaerfe = wahl.unschaerfe > 3 ? 3 : 1;
+          if (wahl.unschaerfe === 1) wahl.schlicht = true;
+          lw.dataset.teilbilder = String(wahl.unschaerfe);
+        }
       }
+      letztes = nun;
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, B, H);
       logoBild(c, B, H, t, wahl);
